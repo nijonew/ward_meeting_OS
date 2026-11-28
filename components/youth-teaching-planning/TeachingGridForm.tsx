@@ -73,6 +73,13 @@ function formatDate(iso: string) {
  * type "Jane Doe, John Smith" and have it save exactly as typed.
  * `SuggestedTextField.tsx` itself is deleted outright along with this
  * -- it had no other caller.
+ *
+ * **Gained a Notes column, 2026-11-28** -- the user's own request: "a
+ * populatable note field to each entry... visible from the public
+ * view." Plain free text, same shape as Teacher/Topic, shared by both
+ * Teaching Planning pages with no per-domain toggle -- unlike the
+ * read-only `TeachingGridReadOnly`, this editable form has never had a
+ * column-level opt-out for one domain vs. the other.
  */
 export function TeachingGridForm({
   teachingClass,
@@ -109,6 +116,9 @@ export function TeachingGridForm({
                 <th className="px-2 py-2 text-left font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">
                   Topic
                 </th>
+                <th className="px-2 py-2 text-left font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">
+                  Notes
+                </th>
                 <th className="px-2 py-2 text-center font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">
                   Cancelled
                 </th>
@@ -142,6 +152,14 @@ export function TeachingGridForm({
                     {row.cancelled && row.cancellationNote && (
                       <div className="mt-1 text-xs text-danger">Cancelled: {row.cancellationNote}</div>
                     )}
+                  </td>
+                  <td className="px-2 py-1.5 align-top">
+                    <input
+                      type="text"
+                      name={`${row.classDate}::notes`}
+                      defaultValue={row.notes ?? ""}
+                      className="w-full min-w-[9rem] rounded border border-rule bg-paper px-2 py-1.5 text-xs text-ink"
+                    />
                   </td>
                   <td className="px-2 py-1.5 text-center align-top">
                     <input type="hidden" name={`${row.classDate}::cancelled`} value="false" />

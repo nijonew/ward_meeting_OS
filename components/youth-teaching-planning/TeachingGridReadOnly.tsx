@@ -42,8 +42,26 @@ function formatDate(iso: string) {
  * "Cancelled" badge + reason styling `ActivitiesTable.tsx` already
  * uses for a cancelled youth activity, "shown, not hidden" rather than
  * blanking the row entirely.
+ *
+ * **Gained a Notes column, 2026-11-28** -- the user's own request: "a
+ * populatable note field... visible from the public view." New
+ * `showNotes` prop, same `showTeacher`-style opt-in (default `false`)
+ * -- passed only from `/ym-yw-lessons`, per the user's own literal
+ * scope ("the YM/YW lessons planning table"); `/adult-teaching-lessons`
+ * keeps rendering without it unless asked. A cancelled row still shows
+ * its note (unlike Teacher, which blanks to "—") -- a note written
+ * about a now-cancelled Sunday is still real information, not
+ * superseded by the cancellation the way who was teaching is.
  */
-export function TeachingGridReadOnly({ rows, showTeacher = false }: { rows: TeachingGridRow[]; showTeacher?: boolean }) {
+export function TeachingGridReadOnly({
+  rows,
+  showTeacher = false,
+  showNotes = false,
+}: {
+  rows: TeachingGridRow[];
+  showTeacher?: boolean;
+  showNotes?: boolean;
+}) {
   return (
     <div className="mt-4">
       <DualScrollbar>
@@ -59,6 +77,11 @@ export function TeachingGridReadOnly({ rows, showTeacher = false }: { rows: Teac
               {showTeacher && (
                 <th className="px-2 py-2 text-left font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">
                   Teacher
+                </th>
+              )}
+              {showNotes && (
+                <th className="px-2 py-2 text-left font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">
+                  Notes
                 </th>
               )}
             </tr>
@@ -79,6 +102,9 @@ export function TeachingGridReadOnly({ rows, showTeacher = false }: { rows: Teac
                 </td>
                 {showTeacher && (
                   <td className="px-2 py-2 align-top text-xs text-ink">{row.cancelled ? "—" : row.teacher || "—"}</td>
+                )}
+                {showNotes && (
+                  <td className="px-2 py-2 align-top text-xs text-ink">{row.notes || "—"}</td>
                 )}
               </tr>
             ))}

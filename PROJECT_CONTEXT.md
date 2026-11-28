@@ -7,7 +7,7 @@ publishing, announcements, youth activities.
 **Production domain (always test/verify here, never a Vercel preview URL):**
 https://ward-meeting-os.vercel.app
 
-## Current migration number: 110
+## Current migration number: 111
 
 This file was reconciled 2026-09-06 after two parallel sessions
 (`main` directly, and this repo's `claude/project-workflow-review-226b91`
@@ -2049,6 +2049,58 @@ avoid confusing the two.
   Table Admin grid.
 
 ## Known open items
+
+**New: a Notes field on `teaching_assignments`, visible on YM/YW
+Lessons -- migration `111`, not yet run, 2026-11-28.** The user's own
+request: "Please add a populatable note field to each entry in the
+YM/YW lessons planning table? That field would be visible from the
+public view."
+
+New `teaching_assignments.notes` column (plain text, nullable) --
+`"public view"` here means `/ym-yw-lessons` (the read-only Lessons
+page), this app's own established term for the non-editing viewer-
+facing counterpart to Planning; neither page is actually open to a
+logged-out visitor (see the 2026-11-25 entry right below, which
+narrowed both to requiring admin verification).
+
+**Editable on both Teaching Planning pages, with no per-domain
+toggle.** `TeachingGridForm.tsx` (shared verbatim by
+`/youth-teaching-planning` and `/adult-teaching-planning`) gained a
+plain Notes `<input>`, same shape as Teacher/Topic -- this component
+has never had a column-level opt-out for one domain vs. the other (both
+already show Teacher/Topic/Cancelled unconditionally), so Elders
+Quorum/Relief Society also gets an editable Notes field as a direct,
+intentional consequence of sharing this component, not a separate ask.
+`saveTeachingGrid` (`app/youth-teaching-planning/actions.ts`) gained a
+matching `notes` field, folded into the same 2026-11-22 "only write
+rows that actually changed" diffing this action already does for
+Teacher/Topic/Cancelled -- a lone note with no teacher/topic/cancelled
+flag still counts as a reason to insert a row (and, symmetrically, as
+one of the fields checked before deciding a row is unchanged), same
+treatment the cancellation sweep's own placeholder rows already get.
+
+**Read-only display is scoped to exactly what was asked, not shared
+automatically.** `TeachingGridReadOnly.tsx` gained a new `showNotes`
+prop (default `false`), the same opt-in shape `showTeacher` already
+established (2026-11-22) for "youth specifically, not adult, unless
+asked" -- `/ym-yw-lessons` passes `showNotes`; `/adult-teaching-lessons`
+does not, matching the user's own literal "YM/YW lessons" scope. A
+cancelled Sunday still shows its note (unlike Teacher, which blanks to
+"—") -- a note about a now-cancelled week is still real information,
+not superseded by the cancellation the way who was teaching is.
+
+Table Admin's existing "Teaching Assignments" raw-data fallback grid
+gained the new column too, same convention as every other column added
+to this table (e.g. `cancelled`/`cancellation_note`, migration 106).
+
+Confirmed via `tsc`/`eslint`/`next build --webpack` only, same no-live-
+database-access gap as everything else in this project -- **confirm
+migration number `111` is actually free before running it**, then ask
+the user to check: `/youth-teaching-planning` and
+`/adult-teaching-planning` both show an editable Notes column that
+saves correctly; `/ym-yw-lessons` shows that same note, read-only,
+including on a cancelled Sunday; and `/adult-teaching-lessons` is
+unaffected (still no Notes column at all).
 
 **Bug found and fixed 2026-11-25: four surfaces let a signed-in-but-
 not-yet-verified account in, no migration needed.** The user's own

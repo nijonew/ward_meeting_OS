@@ -84,6 +84,11 @@ export interface TeachingGridRow {
    *  (see getTeachingAssignmentGrid below). */
   cancelled: boolean;
   cancellationNote: string | null;
+  /** Free-text note, 2026-11-28 -- unlike every other field on this
+   *  row, visible on the read-only Lessons page too (see
+   *  `TeachingGridReadOnly`'s own `showNotes` prop), not just the
+   *  editable Planning grid. */
+  notes: string | null;
 }
 
 export interface TeachingGrid {
@@ -132,11 +137,14 @@ export async function getTeachingAssignmentGrid(throughDateISO: string, teaching
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("teaching_assignments")
-    .select("class_date, teacher_name, topic, cancelled, cancellation_note")
+    .select("class_date, teacher_name, topic, cancelled, cancellation_note, notes")
     .in("class_date", sundays)
     .eq("class_name", teachingClass);
 
-  const byDate = new Map<string, { teacher: string; topic: string; cancelled: boolean; cancellationNote: string | null }>();
+  const byDate = new Map<
+    string,
+    { teacher: string; topic: string; cancelled: boolean; cancellationNote: string | null; notes: string | null }
+  >();
   if (error) {
     // Most likely cause: migration 042 (which creates this table) hasn't
     // been run yet in this environment. Fail soft with an empty grid
@@ -151,12 +159,14 @@ export async function getTeachingAssignmentGrid(throughDateISO: string, teaching
       topic: string | null;
       cancelled: boolean;
       cancellation_note: string | null;
+      notes: string | null;
     }[]) {
       byDate.set(row.class_date, {
         teacher: row.teacher_name ?? "",
         topic: row.topic ?? "",
         cancelled: row.cancelled,
         cancellationNote: row.cancellation_note,
+        notes: row.notes,
       });
     }
   }
@@ -173,9 +183,10 @@ export async function getTeachingAssignmentGrid(throughDateISO: string, teaching
           topic: FIFTH_SUNDAY_TOPIC,
           cancelled: false,
           cancellationNote: null,
+          notes: null,
         };
       }
-      return { classDate, teacher: "", topic: "", cancelled: false, cancellationNote: null };
+      return { classDate, teacher: "", topic: "", cancelled: false, cancellationNote: null, notes: null };
     }),
   };
 }

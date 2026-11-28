@@ -631,6 +631,7 @@ export const ADMIN_TABLES: Record<string, AdminTableConfig> = {
       { column: "topic", label: "Topic", type: "text" },
       { column: "cancelled", label: "Cancelled", type: "boolean" },
       { column: "cancellation_note", label: "Cancellation Note", type: "text" },
+      { column: "notes", label: "Notes", type: "text" },
     ],
   },
 };

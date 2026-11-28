@@ -44,6 +44,12 @@ function defaultThroughDate(): string {
  * Supabase Auth login, including one `/auth/request-access` created
  * that no admin has linked to a `people` row yet via Verify Logins --
  * see `VerificationRequiredNotice`'s own comment.
+ *
+ * **Gained a Notes column, 2026-11-28** -- the user's own request: "a
+ * populatable note field to each entry in the YM/YW lessons planning
+ * table... visible from the public view." Passes `showNotes` on
+ * `TeachingGridReadOnly`; `/adult-teaching-lessons` doesn't, matching
+ * the user's own literal scope.
  */
 export default async function YmYwLessonsPage({
   searchParams,
@@ -105,7 +111,7 @@ export default async function YmYwLessonsPage({
             {grid.rows.length === 0 ? (
               <p className="mt-4 text-sm text-ink-muted">No Sundays in this range.</p>
             ) : (
-              <TeachingGridReadOnly rows={grid.rows} showTeacher />
+              <TeachingGridReadOnly rows={grid.rows} showTeacher showNotes />
             )}
           </div>
         ))}
