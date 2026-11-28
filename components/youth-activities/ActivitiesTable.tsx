@@ -73,7 +73,12 @@ const ALL_COLUMNS = [
   { key: "time", label: "Time" },
   { key: "group", label: "Group" },
   { key: "description", label: "Description" },
-  { key: "planning_group", label: "In Charge" },
+  // Relabeled "Planning Group," 2026-11-28 (the user's own request) --
+  // matches the real column name and every other place this same field
+  // is already labeled (AddActivityForm.tsx, the Manage page's own Add
+  // Activity form, Table Admin's registry.ts) -- this was the one
+  // remaining spot still calling it "In Charge."
+  { key: "planning_group", label: "Planning Group" },
   { key: "notes", label: "Notes" },
 ] as const;
 type ColumnKey = (typeof ALL_COLUMNS)[number]["key"];

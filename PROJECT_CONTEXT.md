@@ -2050,6 +2050,63 @@ avoid confusing the two.
 
 ## Known open items
 
+**"In Charge" renamed "Planning Group," and no backfill migration is
+possible -- no migration needed, 2026-11-28.** The user's own two-part
+question: "Do we also need a migration to fill the 'In Charge' field
+in activity planning? Lets change it to 'Planning Group' for the
+field title and then is the group that planned it information
+somewhere already in the database that it can be used? If it is not a
+combined of any sort no change should be made to the field values."
+
+**The rename was a one-line fix**: `ActivitiesTable.tsx`'s own
+`ALL_COLUMNS` was the only place in the app still calling this
+`planning_group`-backed column "In Charge" -- `AddActivityForm.tsx`,
+the Manage page's own Add Activity form, and Table Admin's registry
+entry (`lib/admin/registry.ts`) already said "Planning Group." No
+other change needed -- same real `key: "planning_group"`, just the
+displayed header text.
+
+**No backfill migration is possible, and none is needed -- traced
+through the actual generator code, not guessed.** Every Combined
+activity created the normal way (`generateCombinedYouthActivities`,
+`lib/data/youth-activity-schedule.ts` -- both the manual "Generate
+Combined Activities" button and the daily auto-generate sweep) already
+stamps a real `planning_group` onto the row at creation time, read
+directly from that rotation's own current member list
+(`youth_activity_rotation_members`) -- this has been true since this
+generator was first built, so nothing created through it has ever been
+missing this value.
+
+**The only other real source, `youth_activity_rotations`, is a
+forward-only rotation *definition* (an ordered member list + a
+`next_index` pointer), not a historical ledger** -- it can say who's
+up next from wherever the pointer currently sits, but it can't
+reliably answer "who was actually assigned on this specific past
+date" for a row that's missing the value, since the pointer only ever
+reflects today's state and a past assignment could have been manually
+overridden independent of the rotation's own progression. Using it to
+guess backward would risk being wrong in exactly the way this app has
+already deliberately avoided once before -- migration 069's own
+2026-01-07 Combined YW row, where three classes each had a real claim
+to it, was left with `planning_group` null on purpose rather than
+guessed at.
+
+So: nothing to backfill from safely, and per the user's own
+instruction, nothing was changed for any individual-class (non-
+Combined) row either way -- those have never had a `planning_group`
+value at all by design (an individual class's own activity has no
+other class to name as responsible for it), confirmed untouched. If
+any real Combined row turns out to be missing a Planning Group value
+in production (this assistant has no live database access to check),
+the only safe paths are: look it up in Table Admin's Youth Activities
+grid and fill it in by hand, or tell me the real answer for a specific
+date and I'll write a small migration naming it explicitly -- never a
+migration that tries to compute or guess it.
+
+Confirmed via `tsc`/`eslint` only (pure label text, no build-affecting
+change) -- ask the user to check the three Combined-group pages and
+Upcoming Activities and confirm the column now reads "Planning Group."
+
 **New: a "Daily" recurrence option for announcements -- no migration
 needed, 2026-11-28.** The user's own request: "We need to add a
 'daily' option for repeatable announcements." The recurrence feature
