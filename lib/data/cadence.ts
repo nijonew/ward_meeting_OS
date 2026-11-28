@@ -17,6 +17,19 @@ export function toISODate(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** Every date between start and end, inclusive -- a 'daily' rule, added
+ *  2026-11-28 for the Announcement recurrence feature (the simplest of
+ *  its four cadence shapes, no day-of-week/day-of-month field needed). */
+export function dailyDates(start: Date, end: Date): string[] {
+  const dates: string[] = [];
+  const d = new Date(start);
+  while (d <= end) {
+    dates.push(toISODate(d));
+    d.setDate(d.getDate() + 1);
+  }
+  return dates;
+}
+
 /** All dates matching day_of_week between start and end (inclusive), for a 'weekly' rule. */
 export function weeklyDates(start: Date, end: Date, dayOfWeek: number): string[] {
   const dates: string[] = [];

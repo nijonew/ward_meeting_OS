@@ -96,12 +96,20 @@ export const SACRAMENT_MEETING_ANNOUNCEMENT_LABEL = "Sacrament Meeting";
  * nullable = ongoing), `start_time`/`end_time` stay each occurrence's
  * own time; these three values just describe which days within that
  * window the series actually falls on, for a human-readable phrase
- * ("Weekly on Sundays," "Monthly on the 2nd Tuesday," "Monthly on the
- * 15th") instead of a date range that reads like one continuous
+ * ("Daily," "Weekly on Sundays," "Monthly on the 2nd Tuesday," "Monthly
+ * on the 15th") instead of a date range that reads like one continuous
  * event. `null`/unset means a one-time item -- the existing behavior,
  * completely unchanged.
+ *
+ * **Gained "Daily," 2026-11-28** (the user's own request) -- no
+ * day-of-week/day-of-month sub-field needed, unlike the other three:
+ * `RecurrenceFields.tsx` only renders extra fields for a recurrence
+ * value one of its own conditions matches, so "daily" simply shows
+ * none, same as this list driving its own `<select>`'s options with no
+ * other change needed there.
  */
 export const ANNOUNCEMENT_RECURRENCE_TYPES = [
+  { value: "daily", label: "Daily" },
   { value: "weekly", label: "Weekly" },
   { value: "monthly_nth_weekday", label: "Monthly (same weekday, e.g. \"2nd Tuesday\")" },
   { value: "monthly_date", label: "Monthly (same date, e.g. \"the 15th\")" },

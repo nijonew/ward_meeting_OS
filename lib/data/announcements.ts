@@ -2,7 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getMountainTimeNow } from "@/lib/data/timezone";
 import { deleteStorageImageAtUrl } from "@/lib/storage/image-cleanup";
 import { WEEKDAY_NAMES, WEEKDAY_PLURAL_NAMES, NTH_OCCURRENCE_NAMES, OTHER_VALUE } from "@/lib/data/announcement-constants";
-import { weeklyDates, nthWeekdayDates, monthlyDateDates } from "@/lib/data/cadence";
+import { dailyDates, weeklyDates, nthWeekdayDates, monthlyDateDates } from "@/lib/data/cadence";
 
 /**
  * Archives any "published" announcement whose own date range has
@@ -292,6 +292,9 @@ export function announcementOccurrenceDates(
   const effectiveEnd = seriesEnd && seriesEnd < rangeEnd ? seriesEnd : rangeEnd;
   if (effectiveStart > effectiveEnd) return [];
 
+  if (a.recurrence === "daily") {
+    return dailyDates(effectiveStart, effectiveEnd);
+  }
   if (a.recurrence === "weekly") {
     return weeklyDates(effectiveStart, effectiveEnd, a.recurrence_day_of_week ?? 0);
   }
@@ -311,6 +314,9 @@ export function announcementOccurrenceDates(
  * fall back to the plain weekday-stating date format in that case.
  */
 export function formatAnnouncementRecurrencePhrase(a: RecurrenceFields): string | null {
+  if (a.recurrence === "daily") {
+    return "Daily";
+  }
   if (a.recurrence === "weekly") {
     return `Weekly on ${WEEKDAY_PLURAL_NAMES[a.recurrence_day_of_week ?? 0]}`;
   }

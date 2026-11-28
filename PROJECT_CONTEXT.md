@@ -2050,6 +2050,99 @@ avoid confusing the two.
 
 ## Known open items
 
+**New: a "Daily" recurrence option for announcements -- no migration
+needed, 2026-11-28.** The user's own request: "We need to add a
+'daily' option for repeatable announcements." The recurrence feature
+(migration 083, 2026-10-25) had three cadence shapes (Weekly, Monthly
+same weekday, Monthly same date); this adds a fourth with no sub-field
+of its own (no day-of-week/day-of-month picker needed, unlike the
+other three). New `dailyDates(start, end)` (`lib/data/cadence.ts`) --
+every date in the range, inclusive, the simplest of the four shapes.
+`"daily"` added to `ANNOUNCEMENT_RECURRENCE_TYPES`
+(`lib/data/announcement-constants.ts`, first in the list) and wired
+into `announcementOccurrenceDates`/`formatAnnouncementRecurrencePhrase`
+(`lib/data/announcements.ts`) -- `RecurrenceFields.tsx` needed no
+change at all, since its `<select>` already reads its options straight
+from that one constant, and none of its three conditional sub-field
+blocks match `"daily"`, so none render (correctly -- there's nothing
+to pick for "every day"). `parseAnnouncementFormData` likewise needed
+no change -- its three day-of-week/nth-occurrence/day-of-month fields
+already default to `null` for any recurrence value that isn't one of
+the other three. Table Admin's own `recurrence` column
+(`lib/admin/registry.ts`) picked it up automatically too, since it
+spreads the same constant for its own options list.
+
+Confirmed via `tsc`/`eslint`/`next build --webpack` only (the build
+needed four attempts before clearing the known, unrelated transient
+Google Fonts fetch failure on `app/layout.tsx`'s own `next/font/google`
+import -- confirmed unrelated since `tsc`/`eslint` were already clean
+beforehand, same root cause as every other time this has happened in
+this project), same no-live-database-access gap as everything else in
+this project -- ask the user to check `/submit/announcement` (and the
+edit form): picking "Daily" under "How often?" needs no further field,
+and the public Announcements page/Conducting script read "Daily" as
+the cadence phrase; and that `/calendar` shows a dot for a daily
+announcement on every day within its active window, not just its
+start date.
+
+**Investigated, not yet resolved: "Ongoing Event" and a recurring
+"Single Event" now overlap in meaning, confusingly -- 2026-11-28.**
+The user's own question, right after asking for the Daily option
+above: "please review what shows in the calendar when an ongoing
+event or repeatable single event are selected. Since we added the
+repeatable option are they now the same thing and duplicative in
+function?"
+
+Traced both all the way through, not guessed. `announcement_type`
+("Single Event," "Ongoing Event," and five other values,
+`ANNOUNCEMENT_TYPES` -- `lib/admin/registry.ts`/
+`lib/data/announcement-constants.ts`, originally imported 1:1 from
+this ward's real Google Form, migration 031) has **zero effect on
+calendar display, and never has** -- confirmed by reading every
+caller of this column; it's pure descriptive metadata (shown in
+Manage Announcements/Table Admin, never read by `getCalendarItems` or
+`announcementOccurrenceDates`). The *only* thing that actually governs
+whether an announcement shows once or repeats on `/calendar` is the
+separate `recurrence` toggle (migration 083, the Daily/Weekly/Monthly
+cadence feature) -- completely independent of whatever
+`announcement_type` was picked.
+
+So the user's own suspicion is confirmed, and worse than just
+"duplicative": picking Type = "Ongoing Event" with recurrence left
+off produces a calendar dot on `start_date` only, byte-for-byte
+identical to Type = "Single Event" with recurrence off -- an admin
+reasonably expecting "Ongoing Event" to mean something keeps
+happening on the calendar would see no such thing. Meanwhile, Type =
+"Single Event" + the recurrence toggle switched on (a "repeatable
+single event," the user's own phrase) is the thing that actually DOES
+repeat -- the real "ongoing" behavior now lives entirely behind a
+field with no "ongoing" in its name at all, while the field actually
+named "Ongoing Event" does nothing mechanically.
+
+**Not fixed yet -- this needs a direction, not just a bug fix.**
+Three real options, in order of how much they change:
+1. Leave `announcement_type` exactly as it is (purely descriptive,
+   matching the real ward form it was built from) and just add a line
+   of UI help text near the Type field clarifying that calendar
+   repetition is controlled by the separate "recurring" toggle below,
+   not by Type.
+2. Give "Ongoing Event" a real, DIFFERENT calendar meaning than
+   "recurring" -- e.g., when Type is "Ongoing Event" and recurrence is
+   off but both `start_date`/`end_date` are set, show a dot on *every*
+   day in that span (a continuous run, like a multi-week sign-up
+   period), genuinely distinct from `recurrence`'s periodic
+   weekly/monthly/daily pattern rather than duplicating it.
+3. Drop "Ongoing Event" from `ANNOUNCEMENT_TYPES` outright, now that
+   real recurrence exists to express "this isn't a one-off" --
+   recommended against without asking first, since this list is tied
+   to the ward's own real, long-standing submission form vocabulary,
+   not something to remove unilaterally.
+
+Recommended option 2 to the user (makes the two genuinely different
+instead of one being an inert label) but this is a design call, not a
+mechanical bug -- no code changed for this half of the request. Ask
+the user which direction before building anything here.
+
 **New: drag-to-resize columns, tried first on Calling Planning --
 no migration needed, 2026-11-28.** The user's own exploratory question:
 "Is there a way to make the columns in the tables have adjustable

@@ -18,14 +18,17 @@ export interface RecurrenceInitial {
  * Announcement submit form (migration 083, 2026-10-25) -- the user's
  * own report: a one-time date range on a weekly class ("Sunday,
  * September 6th... Sunday, November 22nd") reads like it runs every
- * day in between, not "weekly on Sundays." Three shapes, confirmed
- * directly with the user: weekly, monthly on the same weekday ("2nd
- * Tuesday"), monthly on the same date ("the 15th") -- deliberately not
- * the full Meeting-Schedule-style cadence engine
+ * day in between, not "weekly on Sundays." Originally three shapes,
+ * confirmed directly with the user: weekly, monthly on the same
+ * weekday ("2nd Tuesday"), monthly on the same date ("the 15th") --
+ * deliberately not the full Meeting-Schedule-style cadence engine
  * (`lib/data/cadence.ts`/`CadenceFields.tsx`), which also generates
  * real calendar rows; an announcement just needs a phrase to display,
  * not individual occurrence rows, so this is its own smaller picker
- * sharing the same weekday/nth vocabulary for consistency.
+ * sharing the same weekday/nth vocabulary for consistency. Gained a
+ * fourth, "Daily" (2026-11-28, the user's own request) -- it needs no
+ * extra sub-field at all, so `RecurrenceFields` below needed no change
+ * beyond `ANNOUNCEMENT_RECURRENCE_TYPES` itself listing it.
  *
  * When off, Start/End Date/Time render with their original labels (a
  * single event's own date/time). When on, the same four inputs are
