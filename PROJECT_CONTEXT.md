@@ -2050,6 +2050,74 @@ avoid confusing the two.
 
 ## Known open items
 
+**New: drag-to-resize columns, tried first on Calling Planning --
+no migration needed, 2026-11-28.** The user's own exploratory question:
+"Is there a way to make the columns in the tables have adjustable
+widths?" -- recommended building it as shared infrastructure rather
+than a one-off, given how many "favorite grid format" tables this app
+has; the user picked Calling Planning (`/calling-planning`) to try it
+on first.
+
+**Two new shared pieces, built so a later grid doesn't need its own
+copy of either:**
+- `lib/hooks/use-resizable-columns.ts`'s `useResizableColumns` -- tracks
+  and persists a grid's own per-column pixel widths to localStorage,
+  the same hydration-safe/per-signed-in-account shape as
+  `usePersistedSortFilter` (a mount-only effect restores a saved width
+  after first render rather than reading localStorage in a lazy
+  `useState` initializer, which would mismatch the server-rendered
+  HTML; a second effect persists every change after that, gated so it
+  can't fire with the pre-restoration defaults first).
+- `components/ColumnResizeHandle.tsx` -- the actual drag strip pinned
+  to a header cell's own right edge. Uses the Pointer Events API with
+  `setPointerCapture` rather than `window`-level `mousemove`/`mouseup`
+  listeners -- the browser keeps delivering events to this exact
+  element for the rest of the drag even once the pointer leaves its
+  bounds, so no manual listener cleanup is needed, and it works the
+  same for mouse, pen, and touch. Double-click resets that one column
+  back to its own default width.
+
+**Calling Planning's own table switched from `table-layout: auto`
+(the browser sizing each column from its widest content -- exactly
+what the three fixed `min-w`/`max-w` CSS tiers from 2026-10-12/13/
+2026-11-21 were working around) to `table-layout: fixed` with a real
+`<colgroup>`** -- each column's width now comes from that `<col>`
+(driven by `useResizableColumns`), not from content or a CSS class.
+`INPUT_CLASS`/`WIDE_SELECT_CLASS` -- the two old fixed-width tiers --
+collapsed into one shared `INPUT_CLASS` (`w-full` plus styling only,
+no width constraint of its own left to fight a resize); the old
+"narrow vs. wide" distinction is now just each column's own starting
+width in `DEFAULT_COLUMN_WIDTHS`, user-adjustable from there rather
+than fixed in CSS. The table's own rendered width is computed
+explicitly as the sum of every column's current width (`table-layout:
+fixed` with an `auto`/`100%` width wouldn't give true fixed pixel
+columns -- the browser would instead scale them proportionally to
+match the container) -- narrower than the viewport, it just leaves
+blank space on the right; wider, the existing `DualScrollbar` wrapper's
+horizontal scroll takes over exactly as it already did before this.
+
+**Two columns got a higher minimum resize width than the generic
+72px floor**: "Calling" (`SearchableSelect`) and "Candidates"
+(`MultiPersonSelect`) each render their own internal content with a
+hardcoded 10rem (160px) floor of their own, regardless of the column
+around them -- `table-layout: fixed` never grows a column to fit
+overflowing content, it only lets the overflow spill out visually, so
+both are floored at 170px to match.
+
+**Not independently verified interactively** -- this is pure
+client-side drag behavior with no server round trip to check via
+`tsc`/`eslint`/a build, and this working copy's sandboxed browser
+renders any local file as a static, script-disabled snapshot (even one
+placed inside the project folder), so a hands-on repro wasn't
+possible here either; confirmed via `tsc`/`eslint`/`next build
+--webpack` only. Ask the user to check `/calling-planning` once
+deployed: dragging the thin strip at the right edge of any column
+header (hover highlights it) should resize that column smoothly,
+double-clicking it should reset it back to its own starting width, a
+page refresh should keep whatever width was last dragged, and
+Calling/Candidates specifically shouldn't be draggable narrow enough
+to visually clip their own chips/dropdown.
+
 **New: a Notes field on `teaching_assignments`, visible on YM/YW
 Lessons -- migration `111`, not yet run, 2026-11-28.** The user's own
 request: "Please add a populatable note field to each entry in the

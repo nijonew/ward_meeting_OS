@@ -2,46 +2,34 @@
 
 import { useMemo, useState, useTransition, useActionState } from "react";
 import { saveCallingPlanningGrid, deleteCallingPlanningEntry } from "@/app/calling-planning/actions";
+import { ColumnResizeHandle } from "@/components/ColumnResizeHandle";
 import { MultiPersonSelect } from "@/components/calling-planning/MultiPersonSelect";
 import { ColumnFilterDropdown } from "@/components/ColumnFilterDropdown";
 import { DualScrollbar } from "@/components/DualScrollbar";
 import { SearchableSelect } from "@/components/SearchableSelect";
 import { usePersistedSortFilter } from "@/lib/hooks/use-persisted-sort-filter";
+import { useResizableColumns } from "@/lib/hooks/use-resizable-columns";
 import type { CallingPlanningRow } from "@/lib/data/calling-planning";
 import { formatCallingOptionLabel, type CallingOption } from "@/lib/data/calling-planning-shared";
 import type { PersonOption } from "@/lib/data/people";
 import type { SelectOption } from "@/lib/data/select-options";
 
 const initialState: { error?: string; success?: boolean } = {};
-// Reduced from min-w-[9rem] and capped with a max-w (2026-10-12, the
-// user's own report that this many-column grid's horizontal scrollbar
-// is "clunky" and they'd "prefer to see the line wrapped") -- eight
-// 9rem-wide columns forced a ~72rem-wide table regardless of actual
-// content, triggering a scrollbar even when nothing was really
-// overflowing. Status/Release Status fit comfortably here -- their
-// longest real label ("To be Announced") never needs more room.
-const INPUT_CLASS = "w-full min-w-[7rem] max-w-[16rem] rounded border border-rule bg-paper px-2 py-1.5 text-xs text-ink";
-// Wider, for Calling, Release Person, and Notes (2026-10-13, the
-// user's own follow-up: "so we can see the calling and release that
-// are associated with each other... a large enough field... I can see
-// all of the information"). A <select>'s own displayed text can't
-// wrap the way a <textarea> can -- the browser just clips it -- so the
-// only real fix for a single-line field like Calling/Release Person
-// is a wider box; Notes is already a <textarea> (wraps natively) but
-// was previously capped at the narrower INPUT_CLASS despite usually
-// holding the longest freeform content on the page.
-//
-// **Bumped from max-w-[22rem], 2026-11-21** (the user's own report:
-// "calling titles plus names are very long in calling planning and
-// the field to view the calling is very small") -- the real root
-// cause for Calling specifically was a separate bug (see
-// SearchableSelect's own `displayName` fix, and this grid's own
-// `callingSelectOptions`), but a genuinely long calling title or
-// person name can still run past 22rem on its own, so a bit more
-// headroom here helps every field that uses this class, not just the
-// one that was actually broken.
-const WIDE_SELECT_CLASS = "w-full min-w-[11rem] max-w-[26rem] rounded border border-rule bg-paper px-2 py-1.5 text-xs text-ink";
+/**
+ * Every field's own width used to be governed by one of two fixed CSS
+ * tiers -- a narrow INPUT_CLASS, and a wider WIDE_SELECT_CLASS for
+ * Calling/Release Person/Notes (2026-10-12/13/2026-11-21, see this
+ * file's own git history for that reasoning in full). Superseded
+ * 2026-11-28 by real, per-column drag-to-resize widths (see
+ * DEFAULT_COLUMN_WIDTHS/useResizableColumns below): the column's own
+ * `<col>` width is now the one thing that actually varies, so every
+ * field just fills it via `w-full` -- a second, fixed width tier would
+ * only fight the resize the moment a column's dragged width disagreed
+ * with it.
+ */
+const INPUT_CLASS = "w-full rounded border border-rule bg-paper px-2 py-1.5 text-xs text-ink";
 const STORAGE_KEY = "calling-planning-grid-sort-filter";
+const WIDTHS_STORAGE_KEY = "calling-planning-grid-column-widths";
 
 const COLUMNS = [
   { key: "calling", label: "Calling" },
@@ -53,6 +41,38 @@ const COLUMNS = [
   { key: "release_status", label: "Release Status" },
 ] as const;
 type ColumnKey = (typeof COLUMNS)[number]["key"];
+
+/**
+ * Starting width (px) for each column, 2026-11-28 -- roughly matching
+ * the old fixed-tier defaults (Calling/Release Person/Notes wider,
+ * everything else narrower) now that there's a real per-column
+ * drag-to-resize instead (the user's own request: "Is there a way to
+ * make the columns in the tables have adjustable widths?"). Only ever
+ * the *first-visit* default -- once a user drags a column,
+ * useResizableColumns persists their own width across visits.
+ */
+const DEFAULT_COLUMN_WIDTHS: Record<ColumnKey, number> = {
+  calling: 260,
+  date_initiated: 140,
+  candidates: 220,
+  status: 160,
+  notes: 260,
+  release_person: 220,
+  release_status: 160,
+};
+
+/** A column can't be dragged narrower than this -- the generic
+ *  fallback. "calling" (SearchableSelect) and "candidates"
+ *  (MultiPersonSelect) each render their own internal content with a
+ *  hardcoded 10rem (160px) floor regardless of the column around them
+ *  (table-layout: fixed never grows a column to fit overflowing
+ *  content, it just lets the overflow spill visually) -- overridden
+ *  here to match, with a small buffer, so neither can be resized
+ *  narrower than what it actually needs. */
+const MIN_COLUMN_WIDTH = 72;
+const MIN_COLUMN_WIDTHS: Partial<Record<ColumnKey, number>> = { calling: 170, candidates: 170 };
+/** Fixed, non-resizable -- just wide enough for the Delete button. */
+const DELETE_COLUMN_WIDTH = 64;
 
 /** Nulls/blanks sort and filter as empty, always last when sorting --
  *  same convention as AdminTableEditor's sortable headers. */
@@ -155,6 +175,21 @@ function compareText(a: string, b: string): number {
  * elsewhere. Dropped from `EDITABLE_FIELDS`
  * (`app/calling-planning/actions.ts`) to match, since nothing can
  * submit that field name from this grid any more.
+ *
+ * **Columns gained real, drag-to-resize widths, 2026-11-28** (the
+ * user's own request, tried here first of every "favorite grid
+ * format" page in the app: "Is there a way to make the columns in the
+ * tables have adjustable widths?"). The table switched from
+ * `table-layout: auto` (the browser sizing each column from its own
+ * widest content, which is what every fixed `min-w`/`max-w` class on
+ * a field was really fighting against) to `table-layout: fixed` with
+ * an explicit `<colgroup>` -- `useResizableColumns`
+ * (`lib/hooks/use-resizable-columns.ts`) tracks and persists each
+ * column's own width (localStorage, per signed-in account, same shape
+ * as `usePersistedSortFilter`), and `ColumnResizeHandle`
+ * (`components/ColumnResizeHandle.tsx`) is the actual drag strip on
+ * each header cell's right edge -- both built as shared infrastructure
+ * so a later grid doesn't need its own copy of either.
  */
 export function CallingPlanningGridForm({
   rows,
@@ -182,6 +217,13 @@ export function CallingPlanningGridForm({
   // key) means every value showing, matching ColumnFilterDropdown's own
   // Excel-style semantics -- see that component's doc comment.
   const { sort, setSort, filters, setFilters } = usePersistedSortFilter<ColumnKey>(STORAGE_KEY, userId);
+  // Per-column drag-to-resize widths, persisted the same way -- see
+  // this component's own 2026-11-28 doc comment above.
+  const { widths, resizeColumn, resetColumn } = useResizableColumns<ColumnKey>(
+    WIDTHS_STORAGE_KEY,
+    DEFAULT_COLUMN_WIDTHS,
+    userId
+  );
   // Raw, in-progress field values, keyed by that field's own `name`
   // attribute ("<rowId>::<column>") -- captured by the form's onChange
   // below, read back by liveCellText for live filtering. See this
@@ -347,6 +389,15 @@ export function CallingPlanningGridForm({
     }
   }
 
+  // The table's own rendered width -- table-layout: fixed sizes it from
+  // the <colgroup> below, not from content, so this has to be computed
+  // explicitly rather than left to "auto" (which some browsers would
+  // otherwise try to distribute as percentages against a 100%-wide
+  // table instead of real pixel widths). Narrower than the viewport,
+  // it just leaves blank space on the right; wider, DualScrollbar's own
+  // horizontal scroll takes over, same as before this feature existed.
+  const totalTableWidth = COLUMNS.reduce((sum, c) => sum + widths[c.key], 0) + DELETE_COLUMN_WIDTH;
+
   return (
     <form
       action={formAction}
@@ -363,11 +414,20 @@ export function CallingPlanningGridForm({
     >
       <div className="mt-4">
         <DualScrollbar>
-        <table className="w-full border-collapse text-sm">
+        <table className="border-collapse text-sm" style={{ tableLayout: "fixed", width: totalTableWidth }}>
+          <colgroup>
+            {COLUMNS.map((c) => (
+              <col key={c.key} style={{ width: widths[c.key] }} />
+            ))}
+            <col style={{ width: DELETE_COLUMN_WIDTH }} />
+          </colgroup>
           <thead>
             <tr>
               {COLUMNS.map((c) => (
-                <th key={c.key} className="px-2 py-2 text-left font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">
+                <th
+                  key={c.key}
+                  className="relative py-2 pl-2 pr-4 text-left font-mono text-[10px] uppercase tracking-wider text-ink-muted/70"
+                >
                   <div className="flex items-center">
                     <button
                       type="button"
@@ -386,6 +446,10 @@ export function CallingPlanningGridForm({
                       onChange={(next) => setFilters((prev) => ({ ...prev, [c.key]: next }))}
                     />
                   </div>
+                  <ColumnResizeHandle
+                    onResize={(deltaX) => resizeColumn(c.key, deltaX, MIN_COLUMN_WIDTHS[c.key] ?? MIN_COLUMN_WIDTH)}
+                    onReset={() => resetColumn(c.key)}
+                  />
                 </th>
               ))}
               <th className="px-2 py-2" />
@@ -430,7 +494,7 @@ export function CallingPlanningGridForm({
                     defaultValue={row.calling_id}
                     required
                     onDirty={() => setDirty(true)}
-                    className={WIDE_SELECT_CLASS}
+                    className={INPUT_CLASS}
                   />
                 </td>
                 <td className="px-2 py-1.5">
@@ -466,7 +530,7 @@ export function CallingPlanningGridForm({
                     name={`${row.id}::notes`}
                     defaultValue={row.notes ?? ""}
                     rows={3}
-                    className={WIDE_SELECT_CLASS}
+                    className={INPUT_CLASS}
                   />
                 </td>
                 <td className="px-2 py-1.5">
@@ -474,7 +538,7 @@ export function CallingPlanningGridForm({
                     key={row.release_person_id ?? ""}
                     name={`${row.id}::release_person_id`}
                     defaultValue={row.release_person_id ?? ""}
-                    className={WIDE_SELECT_CLASS}
+                    className={INPUT_CLASS}
                   >
                     <option value="">None / Previously Vacant</option>
                     {people.map((p) => (
