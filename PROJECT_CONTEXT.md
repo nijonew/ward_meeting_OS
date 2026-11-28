@@ -7,7 +7,7 @@ publishing, announcements, youth activities.
 **Production domain (always test/verify here, never a Vercel preview URL):**
 https://ward-meeting-os.vercel.app
 
-## Current migration number: 111
+## Current migration number: 112
 
 This file was reconciled 2026-09-06 after two parallel sessions
 (`main` directly, and this repo's `claude/project-workflow-review-226b91`
@@ -2181,6 +2181,33 @@ reads "Event(s) (scheduled meeting, activity, long-term class,
 etc.)"; and that an already-existing announcement previously saved as
 "Ongoing Event" still opens correctly in the edit form (as "Other:
 Ongoing Event," its real original text, not silently blanked).
+
+**Reversed the same day, migration `112`, not yet run** -- the user
+changed their mind right after the above shipped: "Yes, write the
+migration and I changed my mind and lets change all 'Single Event'
+items to the new Event(s) label." `ANNOUNCEMENT_TYPES`'s own `value`
+for this option is now `"Event(s)"` (was kept as `"Single Event"`
+deliberately, per the entry just above -- no longer the case).
+Migration `112` renames every already-stored `announcement_type` of
+`'Single Event'` *or* `'Ongoing Event'` to `'Event(s)'` in one pass --
+both retired values consolidate onto the same new one, rather than
+leaving "Ongoing Event" rows stranded as an "Other" fallback while
+only "Single Event" rows got relabeled. Idempotent (a second run
+matches nothing, since no row is left with either old value after the
+first). Confirmed via grep that no other application code or live
+(not-yet-run) migration references the literal strings
+`"Single Event"`/`"Ongoing Event"` -- only already-run historical
+migration files and doc comments do, both left untouched as accurate
+historical record.
+
+Confirmed via `tsc`/`eslint`/`next build --webpack` only, same no-live-
+database-access gap as everything else in this project -- **confirm
+migration number `112` is actually free before running it**, then ask
+the user to check: every announcement previously saved as "Single
+Event" or "Ongoing Event" now shows "Event(s)" cleanly matched (not
+"Other") in both the edit form and Table Admin's Type column, and
+that submitting a brand-new announcement with this option picked
+stores `"Event(s)"` going forward.
 
 **New: drag-to-resize columns, tried first on Calling Planning --
 no migration needed, 2026-11-28.** The user's own exploratory question:

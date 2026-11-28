@@ -120,7 +120,7 @@ export const WEEKDAY_PLURAL_NAMES = ["Sundays", "Mondays", "Tuesdays", "Wednesda
 export const NTH_OCCURRENCE_NAMES = ["1st", "2nd", "3rd", "4th", "5th"] as const;
 
 /**
- * **"Ongoing Event" removed, "Single Event" relabeled "Event(s)",
+ * **"Ongoing Event" removed, "Single Event" renamed "Event(s)",
  * 2026-11-28** -- the user's own call, after confirming the two had
  * become genuinely confusing once real recurrence existed (migration
  * 083): "Ongoing Event" had no effect of its own on calendar display
@@ -131,20 +131,18 @@ export const NTH_OCCURRENCE_NAMES = ["1st", "2nd", "3rd", "4th", "5th"] as const
  * the one category covering any kind of event now, whether it happens
  * once or (via recurrence) repeats.
  *
- * `value` is deliberately left as `"Single Event"`, only `label`
- * changed -- every already-submitted announcement with this option
- * picked has that literal string stored in `announcement_type`;
- * keeping the value stable means those rows keep matching this same
- * option cleanly (showing the new label) instead of falling back to
- * an "Other: Single Event" display the moment the value changed too.
- * An already-stored `"Ongoing Event"` row isn't lost either -- same
- * fallback (`RadioSelectWithOther`'s own `defaultValue` handling,
- * `AnnouncementForm.tsx`; Table Admin's `select_with_other` column
- * type) shows it as "Other: Ongoing Event," preserving the original
- * text rather than silently reassigning it to a different category.
+ * **`value` changed too, not just `label`** -- first built keeping the
+ * stored value as `"Single Event"` (only relabeling what's shown), but
+ * the user changed their mind the same day: "lets change all 'Single
+ * Event' items to the new Event(s) label." Migration `112` renames
+ * every already-stored `"Single Event"`/`"Ongoing Event"` row's
+ * `announcement_type` to this same new value, so old and new
+ * submissions all use one consistent string going forward -- nothing
+ * is left stranded as an "Other: `<old value>`" fallback the way a
+ * value-preserving rename would leave it.
  */
 export const ANNOUNCEMENT_TYPES = [
-  { value: "Single Event", label: "Event(s) (scheduled meeting, activity, long-term class, etc.)" },
+  { value: "Event(s)", label: "Event(s) (scheduled meeting, activity, long-term class, etc.)" },
   { value: "Future - For Planning", label: "Future - For planning" },
   { value: "Action", label: "Action (e.g., “Sign up for ___,” “Bring __ on ___day”)" },
   { value: "General Information", label: "General information (meeting room/time changes, etc.)" },
