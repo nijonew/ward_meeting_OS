@@ -119,9 +119,32 @@ export const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thurs
 export const WEEKDAY_PLURAL_NAMES = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"] as const;
 export const NTH_OCCURRENCE_NAMES = ["1st", "2nd", "3rd", "4th", "5th"] as const;
 
+/**
+ * **"Ongoing Event" removed, "Single Event" relabeled "Event(s)",
+ * 2026-11-28** -- the user's own call, after confirming the two had
+ * become genuinely confusing once real recurrence existed (migration
+ * 083): "Ongoing Event" had no effect of its own on calendar display
+ * at all (it was always just this descriptive label, never read by
+ * any calendar logic), while the separate recurrence toggle was the
+ * one thing that actually made something repeat -- so "Ongoing Event"
+ * only ever looked like it did something. "Event(s)" is meant to be
+ * the one category covering any kind of event now, whether it happens
+ * once or (via recurrence) repeats.
+ *
+ * `value` is deliberately left as `"Single Event"`, only `label`
+ * changed -- every already-submitted announcement with this option
+ * picked has that literal string stored in `announcement_type`;
+ * keeping the value stable means those rows keep matching this same
+ * option cleanly (showing the new label) instead of falling back to
+ * an "Other: Single Event" display the moment the value changed too.
+ * An already-stored `"Ongoing Event"` row isn't lost either -- same
+ * fallback (`RadioSelectWithOther`'s own `defaultValue` handling,
+ * `AnnouncementForm.tsx`; Table Admin's `select_with_other` column
+ * type) shows it as "Other: Ongoing Event," preserving the original
+ * text rather than silently reassigning it to a different category.
+ */
 export const ANNOUNCEMENT_TYPES = [
-  { value: "Single Event", label: "Single Event (scheduled meeting, activity, etc.)" },
-  { value: "Ongoing Event", label: "Ongoing Event (long term class)" },
+  { value: "Single Event", label: "Event(s) (scheduled meeting, activity, long-term class, etc.)" },
   { value: "Future - For Planning", label: "Future - For planning" },
   { value: "Action", label: "Action (e.g., “Sign up for ___,” “Bring __ on ___day”)" },
   { value: "General Information", label: "General information (meeting room/time changes, etc.)" },

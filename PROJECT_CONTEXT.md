@@ -2143,6 +2143,45 @@ instead of one being an inert label) but this is a design call, not a
 mechanical bug -- no code changed for this half of the request. Ask
 the user which direction before building anything here.
 
+**Resolved, 2026-11-28, same day -- option 3 (drop it), plus renaming
+"Single Event" to "Event(s)".** The user's own words: "option 3, and
+change 'Single Event' to 'Event(s)'." `ANNOUNCEMENT_TYPES`
+(`lib/data/announcement-constants.ts`) no longer has an "Ongoing
+Event" entry at all; "Single Event"'s own label now reads "Event(s)
+(scheduled meeting, activity, long-term class, etc.)" -- broadened to
+explicitly cover what "Ongoing Event" used to describe, since this is
+now the one category for any kind of event regardless of whether it
+repeats (a separate, orthogonal question the recurrence toggle
+already answers).
+
+**Deliberately kept `value: "Single Event"` unchanged, only `label`**
+-- every already-submitted announcement with this option picked has
+the literal string `"Single Event"` stored in `announcement_type`;
+changing the value too would have made those rows stop matching this
+option cleanly, instead falling back to an "Other: Single Event"
+display. An already-stored `"Ongoing Event"` row isn't lost either --
+`RadioSelectWithOther`'s own `defaultValue` fallback
+(`AnnouncementForm.tsx`) and Table Admin's `select_with_other` column
+type both already show a stored value that doesn't match any current
+option as "Other: `<real text>`," the same handling this app already
+relies on for every other admin-facing vocabulary change (no DB CHECK
+constraint on this free-text column, so nothing blocks a historical
+value from persisting). Confirmed via grep that `ANNOUNCEMENT_TYPES`
+has exactly two real consumers (`AnnouncementForm.tsx`'s radio
+picker, `lib/admin/registry.ts`'s Table Admin column) and neither has
+any special-case logic keyed on the specific string "Ongoing Event"
+or "Single Event" beyond matching against this one list -- safe to
+edit with no other code to update.
+
+Confirmed via `tsc`/`eslint`/`next build --webpack` only, same no-live-
+database-access gap as everything else in this project -- ask the user
+to check `/submit/announcement` (and the edit form): the Type picker
+no longer offers "Ongoing Event" and its remaining first option now
+reads "Event(s) (scheduled meeting, activity, long-term class,
+etc.)"; and that an already-existing announcement previously saved as
+"Ongoing Event" still opens correctly in the edit form (as "Other:
+Ongoing Event," its real original text, not silently blanked).
+
 **New: drag-to-resize columns, tried first on Calling Planning --
 no migration needed, 2026-11-28.** The user's own exploratory question:
 "Is there a way to make the columns in the tables have adjustable
