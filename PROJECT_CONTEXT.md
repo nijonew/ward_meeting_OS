@@ -345,6 +345,24 @@ thing that drifting out of date for a long stretch is what let those
 collisions happen. Just use the next number after whatever this header
 says and move on; no need to ask first anymore.
 
+**Default assumption changed, 2026-11-28: every migration up through
+the current one is run, unless told otherwise** -- the user's own
+words, prompted by asking whether migration `101` (confirmed run that
+day, see its own history entry below) needed re-running: "Please
+assume that all migrations have been run to this point even if I
+didn't tell you that I had run it. I will work to tell you better in
+the future that I have run items." Same shape as the policy change
+right above this one -- a standing "not yet run" caveat repeated after
+every migration was the right caution while numbering collisions were
+a live risk, but defaulting to doubt here mostly just meant re-asking
+something already handled. Going forward: treat every migration
+through whatever `## Current migration number` says as applied,
+without asking first -- a verification footer still names what to
+*check functionally works*, just not "did you run this migration at
+all." If the user reports something broken that traces back to a
+migration genuinely not having run, that's still worth considering,
+but it's no longer the default assumption.
+
 ## Architecture
 
 - **Auth:** email/password (not magic link — that was broken and replaced).
@@ -5620,7 +5638,9 @@ the read-only notes on either case with no button at all.
 
 **Hymn titles in the public Sacrament Meeting program are now real
 hyperlinks to the song's own page on churchofjesuschrist.org, opening
-in a new tab -- migration `101`, not yet run, 2026-11-05.** The user's
+in a new tab -- migration `101`, confirmed run (built 2026-11-05, the
+user confirmed on 2026-11-28 it had been run some time before that).**
+The user's
 own request: "I would like for hymns titles when shown in the public
 programs to be hyperlinks to the associated hymn pages on the
 site... I want for the links to open the music reference in a new tab
@@ -5727,10 +5747,13 @@ Confirmed via `tsc`/`eslint`/`next build --webpack` only (one build
 attempt hit the known, unrelated transient Google Fonts fetch failure
 on `app/layout.tsx`'s own `next/font/google` import -- a retry built
 clean), same no-live-database-access gap as everything else in this
-project -- **confirm migration number `101` is actually free before
-running it**, per this project's own repeated numbering-collision
-history, then ask the user to run it and check: a real Sacrament
-Meeting's public program (logged out, in a private/incognito window)
+project -- **migration `101` confirmed run, 2026-11-28** (the user's
+own words, right after checking directly against the live
+churchofjesuschrist.org "Hymns for Home and Church" collection, which
+currently has exactly the 90 songs this migration already accounts
+for -- nothing further to add there as of that date). Functional
+behavior not yet independently confirmed back; ask the user to check:
+a real Sacrament Meeting's public program (logged out, in a private/incognito window)
 shows each hymn's title as a real underlined link, opening the right
 song's own churchofjesuschrist.org page in a new tab; a Musical Number
 stays plain text; and Table Admin's Music Reference grid shows the new
