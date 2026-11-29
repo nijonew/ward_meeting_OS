@@ -1,7 +1,6 @@
 import { cache } from "react";
-import { getSessionUser, hasAnyFeature, hasFeature } from "@/lib/supabase/get-session-user";
+import { getSessionUser, hasFeature } from "@/lib/supabase/get-session-user";
 import { getVisibleMeetingTypesForUser, attendsCollaborativeMeeting } from "@/lib/data/meeting-type-access";
-import { allMeetingFeatures } from "@/lib/data/meeting-features";
 import { getAccessibleClasses, TEACHING_CLASSES, ADULT_TEACHING_CLASSES } from "@/lib/data/teaching-assignments";
 import { MEETING_TYPE_LABELS } from "@/lib/types";
 
@@ -110,7 +109,16 @@ export const getNavSections = cache(async (): Promise<NavSection[]> => {
       href: `/dashboard?type=${slug}`,
     }));
     if (attendsMeetings) links.push({ title: "Meeting Agenda Items", href: "/submit/agenda-item" });
-    if (hasFeature(profile, "sacrament_program_view")) {
+    // Hidden once the account also holds sacrament_planning, 2026-11-29
+    // -- the user's own request, auditing "Public Program Preview
+    // (future meetings)": "this tile does not need to show up here for
+    // anyone with planning access to sacrament meeting... Can that
+    // change be made to eliminate clutter?" A planner already reaches
+    // every meeting (any stage, any date) directly through their own
+    // Sacrament Meeting tile above -- this early-access preview exists
+    // for someone who can't plan but should still see it ahead of the
+    // public cutoff, which a planner already is by definition.
+    if (hasFeature(profile, "sacrament_program_view") && !hasFeature(profile, "sacrament_planning")) {
       links.push({ title: "Sacrament Meeting Programs", href: "/dashboard?type=sacrament-meeting&readonly=1" });
     }
     // Bug found and fixed 2026-11-29: this used to push unconditionally,
@@ -124,15 +132,41 @@ export const getNavSections = cache(async (): Promise<NavSection[]> => {
   const canSubmitAnnouncement = attendsMeetings || hasFeature(profile, "announcement_adding");
   const canAnnouncementManagement = hasFeature(profile, "announcement_management");
 
-  const canPlanAnyMeeting = hasAnyFeature(profile, allMeetingFeatures("planning"));
+  // "Meeting Agendas" (the one tile here that just re-linked to
+  // /dashboard?type=<slug>, already one hop away via "My meetings"
+  // above) was removed entirely 2026-11-29 -- see /meeting-planning's
+  // own doc comment. `canPlanAnyMeeting` dropped along with it: the
+  // remaining six tiles below have nothing to do with planning a
+  // specific meeting, so holding only a `<type>_planning` feature no
+  // longer earns a spot in this hub on its own.
   const canMeetingSchedule = hasFeature(profile, "meeting_schedule");
   const canMeetingCancellations = hasFeature(profile, "meeting_cancellations");
   const canRotations = hasFeature(profile, "rotations");
   const canSpeakerPrayerHistory = hasFeature(profile, "speaker_prayer_history");
+  const canRabnmPlanning = hasFeature(profile, "sacrament_rabnm");
+  const canReminderEmail = hasFeature(profile, "meeting_reminder_email");
+  // Bug found and fixed 2026-11-29: this OR-chain was missing two of
+  // /meeting-planning's own six real tiles (sacrament_rabnm,
+  // meeting_reminder_email) -- an account holding only one of those
+  // two had no way to ever discover the "Meeting Planning" link here
+  // at all, even though the hub page itself would show their tile
+  // correctly if they already knew the URL.
   const canMeetingPlanningHub =
-    canPlanAnyMeeting || canMeetingSchedule || canMeetingCancellations || canRotations || canSpeakerPrayerHistory;
+    canMeetingSchedule ||
+    canMeetingCancellations ||
+    canRotations ||
+    canSpeakerPrayerHistory ||
+    canRabnmPlanning ||
+    canReminderEmail;
   const canCallingPlanning = hasFeature(profile, "calling_planning");
-  const isMusicPlanner = hasFeature(profile, "sacrament_music");
+  // Hidden once the account also holds sacrament_planning, 2026-11-29
+  // -- the user's own request, auditing "Music Planning": "this tile
+  // does not need to show up here for anyone with planning access to
+  // sacrament meeting... Can that change be made to eliminate
+  // clutter?" A planner already manages music directly on their own
+  // Planning page's agenda grid -- this standalone tool exists for
+  // someone who manages music but can't otherwise plan the meeting.
+  const isMusicPlanner = hasFeature(profile, "sacrament_music") && !hasFeature(profile, "sacrament_planning");
   const isYouthLeader = hasFeature(profile, "youth_activity_planning");
   // "My calling," renamed from "Meeting Planning" (2026-11-08, the
   // user's own request) -- also gains YM/YW Teaching Planning

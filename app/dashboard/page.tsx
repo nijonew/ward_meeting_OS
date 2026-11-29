@@ -311,18 +311,14 @@ export default async function DashboardPage({
     <main className="mx-auto flex min-h-screen max-w-3xl flex-col px-6 py-12 sm:px-8">
       <AppHeader tag="Meetings" />
 
-      {/* Reached two different ways -- the landing page's "My meetings"
-          tiles (readonly=1, one click from Home, wordmark-only "back" is
-          fine there, same as every other top-level tile) and Meeting
-          Agendas' per-type tiles (no readonly flag, three clicks deep:
-          Home -> Meeting Planning -> Meeting Agendas -> here). Only the
-          second path needs a real breadcrumb back out -- `isReadOnly`
-          already distinguishes the two contexts exactly. */}
-      {!isReadOnly && (
-        <Link href="/meeting-agendas" className="mt-6 text-xs text-ink-muted hover:text-ink">
-          &larr; Meeting Agendas
-        </Link>
-      )}
+      {/* Both the readonly path (landing page's "My meetings" tiles)
+          and the admin path reach this page one click from Home now --
+          `/meeting-agendas` (three clicks deep: Home -> Meeting
+          Planning -> Meeting Agendas -> here) was removed entirely
+          2026-11-29, the exact redundancy the user's own audit flagged
+          ("this 'meeting planning' tile is a circuitous route to get
+          to the same place"). Wordmark-only "back" is fine for both
+          now, same as every other one-hop-from-Home tile. */}
 
       <h1 className="rise-in mt-10 font-display text-3xl leading-tight sm:text-4xl">{dashboardPageTitle(typeFilter)}</h1>
 

@@ -2,8 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { AppHeader } from "@/components/AppHeader";
 import { Tile, TileGrid } from "@/components/Tile";
-import { getSessionUser, hasAnyFeature, hasFeature } from "@/lib/supabase/get-session-user";
-import { allMeetingFeatures } from "@/lib/data/meeting-features";
+import { getSessionUser, hasFeature } from "@/lib/supabase/get-session-user";
 
 /**
  * Hub page for the landing page's "Meeting Planning" Administration
@@ -14,16 +13,28 @@ import { allMeetingFeatures } from "@/lib/data/meeting-features";
  * linked straight to /dashboard (the full create/cancel/manage meeting
  * list) and Meeting Schedule/Meeting Cancellations/Assignment
  * Rotations sat as their own top-level Administration tiles -- this
- * folds them together as one group, with /dashboard itself now
- * reached via the "Meeting Agendas" subtile. Speaker & Prayer History
- * joined the same group right after, per the user's immediate
- * follow-up -- same reasoning, another meeting-planning-adjacent admin
- * tool that doesn't need its own top-level landing-page slot.
+ * folded them together as one group. Speaker & Prayer History joined
+ * the same group right after, per the user's immediate follow-up --
+ * same reasoning, another meeting-planning-adjacent admin tool that
+ * doesn't need its own top-level landing-page slot. Recognitions &
+ * Advancements Planning and Meeting Reminder Email joined later the
+ * same way.
  *
- * "Meeting Agendas" itself became a further hub (/meeting-agendas,
- * 2026-09-09, same day) once the user asked for "a tile for each
- * meeting type under meeting agendas" -- see that page for the
- * per-type split.
+ * **"Meeting Agendas" removed entirely, 2026-11-29** -- the user's own
+ * audit, same day as the sacrament_viewing/_template findings above:
+ * "Those who access meetings to plan them can access the meeting
+ * direction from the listed meeting in 'My Meetings'... This 'meeting
+ * planning' tile is a circuitous route to get to the same place with
+ * several extra clicks." Confirmed: that subtile (and the
+ * `/meeting-agendas` hub behind it, 2026-09-09, now deleted outright)
+ * only ever linked to `/dashboard?type=<slug>` -- the exact same
+ * destination "My meetings" already links to directly, one hop
+ * shorter, for every account that could ever see either (both were
+ * gated on the same `<type>_planning` features). The user's own
+ * follow-up on the OTHER six tiles here ("not for general consumption,
+ * but for admins only. This can stay in my tools") confirmed those
+ * stay exactly as they are -- only "Meeting Agendas" itself was
+ * redundant.
  *
  * Gained an explicit "&larr; Home" back link (2026-09-09) per the
  * user's own request -- the AppHeader wordmark already links home, but
@@ -36,7 +47,6 @@ export default async function MeetingPlanningPage() {
   // Gated on "has at least one of this hub's own tiles' features"
   // rather than a single blanket flag (2026-10-04, granular-features
   // pass) -- each tile below is then shown or hidden on its own feature.
-  const canPlanAnyMeeting = hasAnyFeature(profile, allMeetingFeatures("planning"));
   const canMeetingSchedule = hasFeature(profile, "meeting_schedule");
   const canMeetingCancellations = hasFeature(profile, "meeting_cancellations");
   const canRotations = hasFeature(profile, "rotations");
@@ -45,7 +55,6 @@ export default async function MeetingPlanningPage() {
   const canReminderEmail = hasFeature(profile, "meeting_reminder_email");
 
   if (
-    !canPlanAnyMeeting &&
     !canMeetingSchedule &&
     !canMeetingCancellations &&
     !canRotations &&
@@ -73,12 +82,6 @@ export default async function MeetingPlanningPage() {
 
       <div className="mt-6">
         <TileGrid>
-          {canPlanAnyMeeting && (
-            <Tile
-              title="Meeting Agendas"
-              href="/meeting-agendas"
-            />
-          )}
           {canMeetingSchedule && (
             <Tile
               title="Meeting Schedule"
