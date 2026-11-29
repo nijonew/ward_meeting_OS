@@ -2050,6 +2050,68 @@ avoid confusing the two.
 
 ## Known open items
 
+**Bug found and fixed 2026-11-28: the hide-stale-admin-tools pass
+wrongly hid "Calling Features" too, no migration needed.** The user's
+own correction, right after noticing: "I think you hid
+/admin/calling-features instead of /admin/calling_features. I want
+/admin/calling-features" -- the earlier 2026-11-28 hide (right above
+this entry) had tied BOTH "Calling Features" and "Assign Callings" to
+one shared `HIDE_STALE_ADMIN_TOOLS` flag, when only "Assign Callings"
+was actually meant to stay hidden. `app/admin/page.tsx` now splits
+this into `showCallingFeatureLinks` (unconditional whenever the
+feature allows -- Calling Features is back, visible, unchanged) and a
+separate `HIDE_ASSIGN_CALLINGS_LINK`-gated `showAssignCallingsLink`
+(still hidden, since nothing was said about restoring that one). No
+`/admin/calling_features` (underscore) route exists in this app at
+all -- confirmed, there's no `table_admin_calling_features` feature in
+the catalog -- so there was nothing to separately hide there; the real
+fix is just un-hiding the one real route the user actually meant.
+
+**New: "Feature Callings," the inverse of "Calling Features" -- no
+migration needed, 2026-11-28.** The user's own request, same message as
+the correction above: "I want to add a feature where there is a
+dropdown that allows a feature to be selected and loaded and then all
+callings listed below with check boxes... (along with a feature to
+clone the check boxes of callings from another feature)... I want
+these two ways to see the same info from the same tables. No new
+tables should be needed in the DB."
+
+New `/admin/feature-callings` mirrors `/admin/calling-features`
+(`app/admin/calling-features/`) almost line for line, just swapped
+which side is fixed vs. the checklist -- same `calling_features` table,
+same `table_admin_callings` gate ("this is just a purpose-built front
+end for the same table," the exact reasoning the original page's own
+doc comment already gives). New `getCallingIdsForFeature(featureKey)`
+(`lib/data/calling-features.ts`) is the one new read -- the literal
+inverse of the existing `getCallingFeatureKeys(callingId)`, same table,
+query flipped. `saveFeatureCallings`/`getCallingIdsForImport`
+(`app/admin/feature-callings/actions.ts`) mirror
+`saveCallingFeatures`/`getCallingFeatureKeysForImport` exactly (same
+diff-only insert/delete, same read-only import-preview that only
+pre-checks boxes on screen until Save Changes is actually clicked);
+`FeatureCallingsForm.tsx` (`components/admin/`) mirrors
+`CallingFeaturesForm.tsx`'s structure, styling, and "Import callings
+from another feature" clone mechanic exactly, just checkbox-per-calling
+instead of checkbox-per-feature. The feature-picker dropdown groups by
+category (`<optgroup>`) using the same `getFeatureCatalogByCategory()`
+both pages already share. Both pages now invalidate each other's cache
+on save, so having both open at once can't show a stale pre-checked
+state on either.
+
+Linked from `/admin`'s "Other Admin Tools," right next to "Calling
+Features" (both shown together now, per the fix above).
+
+Confirmed via `tsc`/`eslint`/`next build --webpack` only, same no-live-
+database-access gap as everything else in this project -- ask the user
+to check: `/admin/calling-features` is visible again from `/admin`
+(Assign Callings should still be hidden); `/admin/feature-callings`
+shows up right next to it; picking a feature there shows every calling
+with the right ones pre-checked (matching what `/admin/calling-features`
+shows for those same callings); saving there and then reloading
+`/admin/calling-features` for one of those callings reflects the
+change; and "Import callings from another feature" pre-checks the
+right callings without saving until Save Changes is clicked.
+
 **Hymn links added to Conducting and Planning, matching the public
 program -- no migration needed, 2026-11-28.** The user's own request:
 "Can we make the titles of the hymns in the conducting view of

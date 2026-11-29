@@ -30,9 +30,7 @@ const SACRAMENT_CONTENT_TABLES = new Set([
  * of these four tables is still fully functional and reachable
  * directly at `/admin/<table>` -- this only removes them from this
  * page's own listing, nothing else. Bring one back by removing its
- * key from this Set. See PROJECT_CONTEXT.md's Known open items for the
- * full list (these four plus Calling Features/Assign Callings, hidden
- * the same way just below).
+ * key from this Set.
  */
 const HIDDEN_TABLES = new Set([
   "admin_select_options",
@@ -40,9 +38,18 @@ const HIDDEN_TABLES = new Set([
   "speaker_prayer_history_import",
   "youth_class_teachers",
 ]);
-/** Same hide, for the two bespoke "Other Admin Tools" links (Calling
- *  Features, Assign Callings) rather than a Table Admin table key. */
-const HIDE_STALE_ADMIN_TOOLS = true;
+/**
+ * Same hide, for "Assign Callings" (`/admin/person-callings`) only --
+ * **corrected 2026-11-28, same day**: this flag originally also hid
+ * "Calling Features" (`/admin/calling-features`), which the user
+ * confirmed was a mistake ("I think you hid /admin/calling-features
+ * instead of /admin/calling_features. I want /admin/calling-features")
+ * -- that page is the one they actually still use. Split into its own
+ * flag so the two can be hidden independently; "Calling Features"
+ * itself is no longer gated on this at all (see `showCallingFeatureLinks`
+ * below), only "Assign Callings" still is.
+ */
+const HIDE_ASSIGN_CALLINGS_LINK = true;
 
 // Titles only, no per-row description (2026-10-25, the user's own
 // request) -- each table's own `description` still exists in the
@@ -76,10 +83,11 @@ export default async function AdminIndexPage() {
   const canManageCallingFeatures = hasFeature(profile, "table_admin_callings");
   const canMergePeople = hasFeature(profile, "merge_people");
   const canManagePeople = hasFeature(profile, "table_admin_people");
-  // Hidden for now, same request as HIDDEN_TABLES above -- "Calling
-  // Features" and "Assign Callings" are both still fully functional at
-  // their own URLs, just not linked from this index.
-  const showCallingFeatureLinks = canManageCallingFeatures && !HIDE_STALE_ADMIN_TOOLS;
+  // "Calling Features" and the new "Feature Callings" (2026-11-28) are
+  // both always shown when the feature allows -- only "Assign Callings"
+  // stays hidden, per HIDE_ASSIGN_CALLINGS_LINK's own comment above.
+  const showCallingFeatureLinks = canManageCallingFeatures;
+  const showAssignCallingsLink = canManageCallingFeatures && !HIDE_ASSIGN_CALLINGS_LINK;
   const allTables = Object.values(ADMIN_TABLES).filter(
     (t) => hasFeature(profile, t.requiredFeature as Feature) && !HIDDEN_TABLES.has(t.table)
   );
@@ -124,6 +132,13 @@ export default async function AdminIndexPage() {
               </li>
             )}
             {showCallingFeatureLinks && (
+              <li>
+                <Link href="/admin/feature-callings" className="block px-6 py-4 font-medium text-ink hover:bg-paper">
+                  Feature Callings
+                </Link>
+              </li>
+            )}
+            {showAssignCallingsLink && (
               <li>
                 <Link href="/admin/person-callings" className="block px-6 py-4 font-medium text-ink hover:bg-paper">
                   Assign Callings

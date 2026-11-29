@@ -99,3 +99,20 @@ export async function getCallingFeatureKeys(callingId: string): Promise<Set<stri
 
   return error || !data ? new Set() : new Set(data.map((r) => r.feature_key as string));
 }
+
+/** Which callings currently hold a specific feature -- the inverse of
+ *  `getCallingFeatureKeys` above, for the "Feature Callings" page
+ *  (2026-11-28, the user's own request: "a dropdown that allows a
+ *  feature to be selected and loaded and then all callings listed
+ *  below with check boxes"). Same `calling_features` table, just
+ *  queried the other way around -- no new table needed, per the
+ *  user's own explicit requirement. */
+export async function getCallingIdsForFeature(featureKey: string): Promise<Set<string>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("calling_features")
+    .select("calling_id")
+    .eq("feature_key", featureKey);
+
+  return error || !data ? new Set() : new Set(data.map((r) => r.calling_id as string));
+}
