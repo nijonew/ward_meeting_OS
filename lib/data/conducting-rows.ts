@@ -5,6 +5,7 @@ import type { VisitingAuthorityRow } from "@/lib/data/visiting-authorities";
 import type { PulledAnnouncement } from "@/lib/data/sacrament-announcements";
 import { formatAnnouncementScheduleLine } from "@/lib/data/announcements";
 import { formatTitleLastName, formatTitleFullName } from "@/lib/data/person-display";
+import { resolveHymnUrl, type HymnalIndexEntry } from "@/lib/data/hymnal-shared";
 
 /**
  * The Conducting view's read-only row model, built 2026-09-10 as the
@@ -36,6 +37,12 @@ export interface ConductingRow {
   label: string;
   value: string | null;
   wording: string | null;
+  /** The hymn's own official page on churchofjesuschrist.org, when
+   *  this row is a hymn and Music Reference has a link on file
+   *  (2026-11-28, the user's own request -- see `hymnUrl` below).
+   *  Optional, and left unset by every non-hymn row -- `undefined` and
+   *  `null` both mean "not a link" to `ConductingRowList`. */
+  url?: string | null;
 }
 
 export interface ConductingRowInputs {
@@ -65,6 +72,11 @@ export interface ConductingRowInputs {
    *  wording now makes (New Members, Baptisms, single Callings/
    *  Releases). See pronounsFor below for the unset-gender fallback. */
   genderById: Map<string, string | null>;
+  /** Music Reference's own full index, 2026-11-28 -- for turning a
+   *  hymn row's `url` into a real link, same lookup Planning's own
+   *  live pre-fill and the public program already use (`hymnUrl`
+   *  below). */
+  hymnalIndex: HymnalIndexEntry[];
 }
 
 /** The spoken line for one announcement -- the core text, plus
@@ -105,6 +117,15 @@ const BLANK = "(not entered)";
 function hymnValue(item: MusicRow | undefined): string {
   if (!item) return BLANK;
   return `${item.hymn_number ?? "?"} ${item.piece_name ?? "(title not entered)"}`.trim();
+}
+
+/** The hymn's own official page, when there's a real number to look up
+ *  -- 2026-11-28, the user's own request: "Can we make the titles of
+ *  the hymns in the conducting view... also be clickable... like on
+ *  the public page?" Same `resolveHymnUrl` the public program and
+ *  Planning's own live pre-fill already use. */
+function hymnUrl(item: MusicRow | undefined, hymnalIndex: HymnalIndexEntry[]): string | null {
+  return item?.hymn_number ? resolveHymnUrl(item.hymn_number, hymnalIndex) : null;
 }
 
 /** "A and B" for two, "A, B, and C" for three or more -- the Oxford-
@@ -338,6 +359,7 @@ export function buildConductingRows({
   peopleById,
   titlePrefixByKey,
   genderById,
+  hymnalIndex,
 }: ConductingRowInputs): ConductingRow[] {
   const rows: ConductingRow[] = [];
 
@@ -592,6 +614,7 @@ export function buildConductingRows({
         // said this same transition sentence this meeting (2026-10-31,
         // confirmed with the user) -- said exactly once, never twice.
         wording: transitionAlreadyAnnounced ? null : sacramentTransitionSentence || null,
+        url: hymnUrl(sacramentHymnItem, hymnalIndex),
       });
       continue;
     }
@@ -654,7 +677,7 @@ export function buildConductingRows({
               ? `We will begin our meeting by singing hymn number ${item.hymn_number ?? "?"}, ${item.piece_name ?? "(title not entered)"}.`
               : `We will now close by singing hymn number ${item.hymn_number ?? "?"}, ${item.piece_name ?? "(title not entered)"}.`
             : null;
-        rows.push({ id: el.id, kind: "field", label: el.label, value: hymnValue(item), wording });
+        rows.push({ id: el.id, kind: "field", label: el.label, value: hymnValue(item), wording, url: hymnUrl(item, hymnalIndex) });
         break;
       }
 

@@ -10,6 +10,8 @@ import { getAnnouncementsByPlannedElement } from "@/lib/data/sacrament-announcem
 import { buildConductingRows, type ConductingRow } from "@/lib/data/conducting-rows";
 import { getTitlePrefixesForAssignments } from "@/lib/data/person-display";
 import { getWardName } from "@/lib/data/ward-settings";
+import { getHymnalIndex } from "@/lib/data/hymnal";
+import { resolveHymnUrl, type HymnalIndexEntry } from "@/lib/data/hymnal-shared";
 
 export interface ConductingScript {
   meetingTitle: string;
@@ -28,7 +30,11 @@ export interface ConductingScript {
  *  wording" the way a hymn intro is, per the user's own scoping of
  *  this redesign); Musical Number/Intermediate Hymn/Testimony/Primary
  *  Program get a suggested line too. */
-function programItemRow(item: ResolvedProgramItem, peopleById: Map<string, string>): ConductingRow {
+function programItemRow(
+  item: ResolvedProgramItem,
+  peopleById: Map<string, string>,
+  hymnalIndex: HymnalIndexEntry[]
+): ConductingRow {
   switch (item.kind) {
     case "speaker":
     case "youth_speaker": {
@@ -52,6 +58,9 @@ function programItemRow(item: ResolvedProgramItem, peopleById: Map<string, strin
         label: item.label,
         value: `${item.hymnNumber || "?"} ${item.title || "(title not entered)"}`.trim(),
         wording: `Intermediate hymn number ${item.hymnNumber || "?"}, ${item.title || "(title not entered)"}.`,
+        // 2026-11-28, the user's own request -- same link the public
+        // program and Planning's own live pre-fill already resolve.
+        url: item.hymnNumber ? resolveHymnUrl(item.hymnNumber, hymnalIndex) : null,
       };
     case "testimony":
       return {
@@ -109,7 +118,7 @@ export async function getConductingRows(meetingId: string): Promise<ConductingSc
   if (!meetingWithType) return null;
 
   const supabase = await createClient();
-  const [plannedElements, roleAssignments, elementNotes, data, people, programItems, visitingAuthorities, announcementsByPlannedElement, wardName, genderRows] =
+  const [plannedElements, roleAssignments, elementNotes, data, people, programItems, visitingAuthorities, announcementsByPlannedElement, wardName, hymnalIndex, genderRows] =
     await Promise.all([
       getPlannedElements(meetingId),
       getRoleAssignments(meetingId, "sacrament_assignments"),
@@ -120,6 +129,9 @@ export async function getConductingRows(meetingId: string): Promise<ConductingSc
       getVisitingAuthorities(meetingId),
       getAnnouncementsByPlannedElement(meetingId),
       getWardName(),
+      // Music Reference's own index, 2026-11-28 -- for turning every
+      // hymn row (plus Intermediate Hymn, below) into a real link.
+      getHymnalIndex(),
       // A lean, scoped lookup (just id + gender), rather than widening
       // the shared getActivePeople()/PersonOption many unrelated call
       // sites across this app already depend on -- gender resolution
@@ -195,6 +207,7 @@ export async function getConductingRows(meetingId: string): Promise<ConductingSc
     peopleById,
     titlePrefixByKey,
     genderById,
+    hymnalIndex,
   };
 
   // Welcome (2026-10-31, the user's own supplied script) -- the long
@@ -220,7 +233,7 @@ export async function getConductingRows(meetingId: string): Promise<ConductingSc
     ...buildConductingRows({ elements: openingElements, ...rowInputs }),
     { id: "teaching-program-section", kind: "section", label: "Teaching Program", value: null, wording: null },
     ...resolveProgramItems(programItems, data.music, data.speakersAdults, data.speakersYouth).map((item) =>
-      programItemRow(item, peopleById)
+      programItemRow(item, peopleById, hymnalIndex)
     ),
     ...buildConductingRows({ elements: closingElements, ...rowInputs }),
   ];

@@ -15,8 +15,12 @@ import { useSortableRow } from "@/lib/hooks/use-sortable-row";
 import { useReorderAction } from "@/lib/hooks/use-reorder-action";
 import { allProgramItemOptions, type ResolvedProgramItem } from "@/lib/data/sacrament-program-shared";
 import { SpeakerPersonOrGuestField } from "@/components/planning/SpeakerPersonOrGuestField";
-import type { HymnalIndexEntry } from "@/lib/data/hymnal-shared";
-import { useHymnTitleLiveFill } from "@/lib/hooks/use-hymn-title-live-fill";
+import { resolveHymnUrl, type HymnalIndexEntry } from "@/lib/data/hymnal-shared";
+import {
+  useHymnTitleLiveFill,
+  HYMN_LINK_ENABLED_CLASS,
+  HYMN_LINK_DISABLED_CLASS,
+} from "@/lib/hooks/use-hymn-title-live-fill";
 import type { PersonOption } from "@/lib/data/people";
 
 const INPUT = "rounded border border-rule bg-paper px-3 py-2 text-sm text-ink";
@@ -39,7 +43,15 @@ function ItemRow({
   // user's own request) -- see lib/hooks/use-hymn-title-live-fill.ts for
   // the shared logic. Declared unconditionally (rules of hooks) even
   // though it's only used by the intermediate_hymn branch below.
-  const { titleRef: hymnTitleRef, onNumberChange: onHymnNumberChange } = useHymnTitleLiveFill(hymnalIndex);
+  // `linkRef` (2026-11-28) does the same for a "Go to Hymn" link --
+  // see MusicCell's own doc comment in AgendaGridForm.tsx for the full
+  // reasoning, shared verbatim here.
+  const {
+    titleRef: hymnTitleRef,
+    linkRef: hymnLinkRef,
+    onNumberChange: onHymnNumberChange,
+  } = useHymnTitleLiveFill(hymnalIndex);
+  const initialHymnUrl = item.kind === "intermediate_hymn" ? resolveHymnUrl(item.hymnNumber, hymnalIndex) : null;
   const [removing, startRemove] = useTransition();
   const { rowProps, handleProps } = useSortableRow(item.id);
 
@@ -184,6 +196,16 @@ function ItemRow({
             placeholder="Hymn title"
             className={INPUT}
           />
+          <a
+            ref={hymnLinkRef}
+            href={initialHymnUrl ?? undefined}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-disabled={initialHymnUrl ? undefined : true}
+            className={`whitespace-nowrap text-xs underline ${initialHymnUrl ? HYMN_LINK_ENABLED_CLASS : HYMN_LINK_DISABLED_CLASS}`}
+          >
+            Go to Hymn
+          </a>
           <button
             type="submit"
             disabled={musicPending}

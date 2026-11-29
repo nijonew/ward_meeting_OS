@@ -2050,6 +2050,67 @@ avoid confusing the two.
 
 ## Known open items
 
+**Hymn links added to Conducting and Planning, matching the public
+program -- no migration needed, 2026-11-28.** The user's own request:
+"Can we make the titles of the hymns in the conducting view of
+sacrament meeting also be clickable... always open to a new tab... Is
+there a way to add a 'Go to Hymn' link next to the hymn field in the
+planning view... and make it dynamic to the hymn as it changes?" --
+prompted by admins following along in any of the three views
+(Planning/Conducting/Public) wanting the same click-through access the
+public program already has (migration 101).
+
+**Conducting** (`lib/data/conducting-rows.ts`/`conducting.ts`): every
+hymn-type row (Opening/Sacrament/Closing Hymn, plus Intermediate Hymn
+within Teaching Program) now resolves a `url` via the same
+`resolveHymnUrl` the public program already uses, fetched from
+`getHymnalIndex()` alongside everything else this view already pulls
+in one `Promise.all` wave. `ConductingRowList.tsx` wraps the row's
+whole displayed line in `<a target="_blank" rel="noopener noreferrer">`
+when a link resolves -- **deliberately the entire sentence, not just
+the title substring**: unlike the public program, a Conducting row has
+no separate heading/detail split (it's one generated sentence, e.g.
+"We will now move into the sacrament portion... by singing hymn number
+169, As Now We Take the Sacrament..."), and isolating just the title
+out of that sentence would be fragile against future wording changes
+(this exact script was rewritten once already, 2026-10-31). Updates on
+Conducting's own existing 8-second poll like everything else there --
+no new client logic needed, since this is a read-only view following
+whatever's actually saved.
+
+**Planning**: a new "Go to Hymn" link next to every hymn-number/title
+field pair -- `MusicCell` (`components/planning/AgendaGridForm.tsx`,
+the main agenda grid's Opening/Sacrament/Closing Hymn rows) and the
+Intermediate Hymn row (`components/planning/SacramentProgramSection.tsx`).
+**Genuinely dynamic, not just a static link to the last-saved
+number** -- `useHymnTitleLiveFill` (`lib/hooks/use-hymn-title-live-fill.ts`,
+built 2026-10-03 for the title pre-fill) gained a second `linkRef`
+alongside its existing `titleRef`: typing a new hymn number now
+updates the link's `href` (and toggles it between a real, clickable
+link and a muted/disabled one) live, the same direct-DOM-write
+mechanism already used for the title, with no page reload or save
+needed first. The link's *initial* state (before any typing) is
+resolved the ordinary server-rendered way, from the row's already-
+saved number, via the same `resolveHymnUrl` -- exactly mirroring how
+the title field's own `defaultValue` already works one layer up.
+Shown disabled rather than hidden when nothing resolves, so the field
+never visually jumps as someone types a number mid-match.
+
+New shared `HYMN_LINK_ENABLED_CLASS`/`HYMN_LINK_DISABLED_CLASS`
+constants (same file) keep the initial server-rendered state and
+every later live update using the exact same two class strings, so
+they can never drift apart on what "enabled" looks like.
+
+Confirmed via `tsc`/`eslint`/`next build --webpack` only, same no-live-
+database-access gap as everything else in this project -- this is
+pure client-side interactivity with nothing a type-check can actually
+exercise. Ask the user to check: a hymn's line in Conducting opens its
+real churchofjesuschrist.org page in a new tab when clicked; on
+Planning, each hymn row's "Go to Hymn" link opens the right page too,
+and -- without saving first -- changing the hymn number updates where
+that link goes (and correctly disables/mutes itself for a number that
+doesn't resolve to anything, e.g. blank or a typo).
+
 **Six admin tools hidden from `/admin`'s own index, no migration
 needed, 2026-11-28.** The user's own request, right after running the
 "which active callings have no features assigned" SQL check (see the

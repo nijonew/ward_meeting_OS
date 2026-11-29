@@ -33,6 +33,18 @@ import type { ConductingRow } from "@/lib/data/conducting-rows";
  * Dropped the italic styling too -- legible at speaking speed mattered
  * more here than visually marking it as "spoken text" once it's the
  * only text on the row.
+ *
+ * **Hymn rows became links, 2026-11-28** (the user's own request:
+ * "Can we make the titles of the hymns in the conducting view... also
+ * be clickable... like on the public page?... I want them to have
+ * click-button access to pull up the hymns"). Unlike the public
+ * program, Conducting has no separate "heading"/"detail" split to
+ * hang a narrower link on -- a hymn row here is one flowing sentence
+ * (`wording`, built by `buildConductingRows`/`conducting.ts`), so the
+ * whole line becomes the link rather than trying to isolate just the
+ * title substring out of a generated sentence (fragile, and would
+ * break the next time that sentence's own wording changes). Always
+ * opens in a new tab, same as the public program.
  */
 export function ConductingRowList({ rows }: { rows: ConductingRow[] }) {
   return (
@@ -54,7 +66,19 @@ export function ConductingRowList({ rows }: { rows: ConductingRow[] }) {
         return (
           <div key={row.id}>
             <p className="font-mono text-[11px] uppercase tracking-wider text-ink-muted/70">{row.label}</p>
-            {text && <p className="mt-0.5 text-base leading-relaxed text-ink">{text}</p>}
+            {text &&
+              (row.url ? (
+                <a
+                  href={row.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-0.5 block text-base leading-relaxed text-ink underline hover:text-accent"
+                >
+                  {text}
+                </a>
+              ) : (
+                <p className="mt-0.5 text-base leading-relaxed text-ink">{text}</p>
+              ))}
           </div>
         );
       })}

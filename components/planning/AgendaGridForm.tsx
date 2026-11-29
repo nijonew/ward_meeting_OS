@@ -7,7 +7,12 @@ import { saveAgendaGrid } from "@/app/meetings/[id]/agenda-actions";
 import { FIELD_SEPARATOR, type AgendaRow } from "@/lib/data/agenda-rows";
 import type { PersonOption } from "@/lib/data/people";
 import type { HymnalIndexEntry } from "@/lib/data/hymnal-shared";
-import { useHymnTitleLiveFill } from "@/lib/hooks/use-hymn-title-live-fill";
+import {
+  useHymnTitleLiveFill,
+  HYMN_LINK_ENABLED_CLASS,
+  HYMN_LINK_DISABLED_CLASS,
+} from "@/lib/hooks/use-hymn-title-live-fill";
+import { resolveHymnUrl } from "@/lib/data/hymnal-shared";
 import { SpeakerPersonOrGuestField } from "@/components/planning/SpeakerPersonOrGuestField";
 import { SearchableSelect } from "@/components/SearchableSelect";
 
@@ -157,7 +162,18 @@ function StakeBusinessCell({
  * title someone typed in themselves. A "C" prefix means Children's
  * Songbook (resolveHymnTitle, lib/data/hymnal-shared.ts) -- anything
  * else matches across the 1985 Hymnal and Hymns for Home and Church,
- * which never overlap each other by number. */
+ * which never overlap each other by number.
+ *
+ * **Gained a "Go to Hymn" link, 2026-11-28** (the user's own request:
+ * "Is there a way to add a 'Go to Hymn' link next to the hymn field in
+ * the planning view... and make it dynamic to the hymn as it
+ * changes?"). Its *initial* state is resolved here, server-data-driven
+ * like the title's own `defaultValue` (`resolveHymnUrl` against the
+ * row's already-saved number); `useHymnTitleLiveFill`'s `linkRef` then
+ * keeps it in sync with every later keystroke, same mechanism as the
+ * title. Shown disabled (muted, not clickable) rather than hidden
+ * entirely when nothing resolves, so the field never jumps around as
+ * someone types a number mid-match. */
 function MusicCell({
   row,
   hymnalIndex,
@@ -165,10 +181,11 @@ function MusicCell({
   row: Extract<AgendaRow, { kind: "music" }>;
   hymnalIndex: HymnalIndexEntry[];
 }) {
-  const { titleRef, onNumberChange } = useHymnTitleLiveFill(hymnalIndex);
+  const { titleRef, linkRef, onNumberChange } = useHymnTitleLiveFill(hymnalIndex);
+  const initialUrl = resolveHymnUrl(row.numberValue, hymnalIndex);
 
   return (
-    <div className="flex flex-col gap-1.5 sm:flex-row">
+    <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center">
       <input
         type="text"
         name={row.numberField}
@@ -194,6 +211,16 @@ function MusicCell({
           className={`${INPUT} sm:w-40`}
         />
       )}
+      <a
+        ref={linkRef}
+        href={initialUrl ?? undefined}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-disabled={initialUrl ? undefined : true}
+        className={`whitespace-nowrap text-xs underline ${initialUrl ? HYMN_LINK_ENABLED_CLASS : HYMN_LINK_DISABLED_CLASS}`}
+      >
+        Go to Hymn
+      </a>
     </div>
   );
 }
