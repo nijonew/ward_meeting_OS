@@ -57,6 +57,25 @@ const HIDDEN_FEATURE_KEYS = new Set<string>([
   "bishopric_meeting_template",
   "ward_council_template",
   "youth_council_template",
+  // Added 2026-11-29, the user's own follow-up: "All hidden features
+  // can also be removed from dropdowns on feature callings" --
+  // generalizing the rule to every feature already hidden somewhere
+  // else in the nav/admin index, not just the four above. Ward Events
+  // (just hidden from /admin's own index, app/admin/page.tsx's
+  // HIDDEN_TABLES) plus the four stale admin tools hidden from that
+  // same index on 2026-11-28 (admin_select_options/meeting_element_notes/
+  // speaker_prayer_history_import/youth_class_teachers). "Assign
+  // Callings" (/admin/person-callings, hidden the same day via
+  // HIDE_ASSIGN_CALLINGS_LINK) has no feature of its own to add here --
+  // it shares table_admin_callings with Calling Features/Feature
+  // Callings/the raw Callings grid, which obviously can't be hidden
+  // from the very checklist that uses it.
+  "ward_event_planning",
+  "table_admin_ward_events",
+  "table_admin_admin_select_options",
+  "table_admin_meeting_element_notes",
+  "table_admin_speaker_prayer_history_import",
+  "table_admin_youth_class_teachers",
 ]);
 
 /**

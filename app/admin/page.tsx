@@ -37,6 +37,15 @@ const HIDDEN_TABLES = new Set([
   "meeting_element_notes",
   "speaker_prayer_history_import",
   "youth_class_teachers",
+  // 2026-11-29, the user's own request ("Please hide Ward Events at
+  // this time") -- Ward Events already had zero other entry point
+  // anywhere in the nav (confirmed by grep: its own landing-page tile,
+  // "Scheduled Events", was already removed 2026-10-07) -- this was
+  // the one remaining place it still showed up. `/ward-events` and
+  // `/events` themselves are untouched, still fully functional and
+  // reachable directly, same "hide, don't delete" precedent as the
+  // four tables above.
+  "ward_events",
 ]);
 /**
  * Same hide, for "Assign Callings" (`/admin/person-callings`) only --

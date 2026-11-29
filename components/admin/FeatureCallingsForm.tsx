@@ -3,7 +3,7 @@
 import { useRef, useState, useTransition, useActionState } from "react";
 import { saveFeatureCallings, getCallingIdsForImport } from "@/app/admin/feature-callings/actions";
 import { formatCallingOptionLabel, type CallingOption } from "@/lib/data/calling-planning-shared";
-import type { FeatureCatalogItem } from "@/lib/data/calling-features";
+import type { FeatureCategory } from "@/lib/data/calling-features";
 
 const initialState: { error?: string; success?: boolean } = {};
 
@@ -15,23 +15,36 @@ const initialState: { error?: string; success?: boolean } = {};
  * side is fixed (the feature, carried as a hidden field) and which
  * side is the checklist (callings, one checkbox each).
  *
- * `otherFeatures` already excludes the current feature (done by the
- * page before this renders), matching `otherCallings`'s own precedent
- * in `CallingFeaturesForm.tsx`.
+ * **Import dropdown grouped by category, 2026-11-29** -- the user's
+ * own request: "Can the import callings from feature dropdown mimic
+ * the feature dropdown just above it?... since so many of the
+ * meetings have the same features it is hard to tell which 'Planning'
+ * or 'Viewing' etc is being selected in clone dropdown." Took a plain
+ * `FeatureCatalogItem[]` before, flattened and rendered with no
+ * grouping at all -- now takes the same `categories: FeatureCategory[]`
+ * the page's own top-level "Feature" `<select>` already renders from
+ * (`app/admin/feature-callings/page.tsx`), and filters the current
+ * feature out of each category here instead of the page flattening
+ * and filtering it beforehand -- same data, same `<optgroup>`
+ * structure, so the two selects can't visually drift apart.
  */
 export function FeatureCallingsForm({
   featureKey,
   featureLabel,
   callingOptions,
   grantedCallingIds,
-  otherFeatures,
+  categories,
 }: {
   featureKey: string;
   featureLabel: string;
   callingOptions: CallingOption[];
   grantedCallingIds: Set<string>;
-  otherFeatures: FeatureCatalogItem[];
+  categories: FeatureCategory[];
 }) {
+  const importableCategories = categories
+    .map((cat) => ({ category: cat.category, features: cat.features.filter((f) => f.key !== featureKey) }))
+    .filter((cat) => cat.features.length > 0);
+  const hasImportableFeatures = importableCategories.length > 0;
   const [state, formAction, pending] = useActionState(saveFeatureCallings, initialState);
   const [dirty, setDirty] = useState(false);
 
@@ -53,7 +66,8 @@ export function FeatureCallingsForm({
 
   const runImport = () => {
     if (!importFrom) return;
-    const sourceLabel = otherFeatures.find((f) => f.key === importFrom)?.label ?? "that feature";
+    const sourceLabel =
+      importableCategories.flatMap((cat) => cat.features).find((f) => f.key === importFrom)?.label ?? "that feature";
     if (
       !window.confirm(
         `Replace every checkbox below with ${sourceLabel}'s current callings? This doesn't save until you click Save Changes.`
@@ -80,7 +94,7 @@ export function FeatureCallingsForm({
     <form key={featureKey} action={formAction} onChange={() => setDirty(true)} className="flex flex-col gap-6">
       <input type="hidden" name="feature_key" value={featureKey} />
 
-      {otherFeatures.length > 0 && (
+      {hasImportableFeatures && (
         <div className="rounded border border-rule bg-surface p-4">
           <h3 className="font-mono text-[11px] uppercase tracking-wider text-ink-muted">
             Import callings from another feature
@@ -94,10 +108,14 @@ export function FeatureCallingsForm({
               <option value="" disabled>
                 Choose a feature&hellip;
               </option>
-              {otherFeatures.map((f) => (
-                <option key={f.key} value={f.key}>
-                  {f.label}
-                </option>
+              {importableCategories.map((cat) => (
+                <optgroup key={cat.category} label={cat.category}>
+                  {cat.features.map((f) => (
+                    <option key={f.key} value={f.key}>
+                      {f.label}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </select>
             <button

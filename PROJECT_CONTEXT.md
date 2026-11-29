@@ -2068,6 +2068,66 @@ avoid confusing the two.
 
 ## Known open items
 
+**Ward Events hidden, every already-hidden feature also pulled from
+the Calling Features checklists, and the "Import callings from
+another feature" dropdown grouped by category -- 2026-11-29, no
+migration needed.** Three requests in one message, continuing the
+same beta-testing audit.
+
+1. **"Please hide Ward Events at this time."** Checked first rather
+   than guessing: `/ward-events` and `/events` already had zero nav
+   entry point anywhere in the app (their own landing-page tile,
+   "Scheduled Events," was removed 2026-10-07) -- the one remaining
+   place Ward Events still showed up was Table Admin's own raw-data
+   fallback grid, still listed on `/admin`'s index. Added `"ward_events"`
+   to `app/admin/page.tsx`'s existing `HIDDEN_TABLES` Set, same
+   treatment as the four stale admin tools already there. `/ward-events`/
+   `/events` themselves are untouched, still fully functional and
+   reachable directly.
+2. **"All hidden features can also be removed from dropdowns on
+   feature callings."** Generalized the `HIDDEN_FEATURE_KEYS` mechanism
+   (built the same day for the four `<type>_template` keys, see below)
+   to every feature now hidden somewhere else in the nav/admin index:
+   `ward_event_planning` + `table_admin_ward_events` (from #1 above),
+   plus the four 2026-11-28 stale-admin-tool features --
+   `table_admin_admin_select_options`, `table_admin_meeting_element_notes`,
+   `table_admin_speaker_prayer_history_import`,
+   `table_admin_youth_class_teachers`. **"Assign Callings"
+   (`/admin/person-callings`) has no feature of its own to add here** --
+   it shares `table_admin_callings` with Calling Features/Feature
+   Callings/the raw Callings grid, which obviously can't be hidden from
+   the very checklist that depends on it. Same protections as the
+   `_template` fix (`getVisibleFeatureKeys()`-scoped add/remove diff on
+   both save actions) automatically cover all six of these new entries
+   too, since they all go through the one shared set.
+3. **"Can the import callings from feature dropdown mimic the feature
+   dropdown just above it?... it is hard to tell which 'Planning' or
+   'Viewing' etc is being selected in clone dropdown."** `/admin/feature-callings`'s
+   own top-level "Feature" `<select>` groups by category via
+   `<optgroup>` (Sacrament Meeting, Bishopric Meeting, Ward Council,
+   Youth Council, Tools, ...); its "Import callings from another
+   feature" control rendered the identical ~54-item list completely
+   flat, with every meeting type's own "Viewing"/"Planning"/etc. option
+   sitting one after another with nothing visually separating them.
+   `FeatureCallingsForm.tsx` now takes the same `categories:
+   FeatureCategory[]` the page's own dropdown already renders from
+   (replacing the flattened, pre-filtered `otherFeatures` prop) and
+   filters the current feature out of each category itself -- same
+   `<optgroup>` structure as the page's own selector, so the two can't
+   visually drift apart. The one real behavior difference asked for is
+   already true either way: the currently-selected feature still can't
+   be picked as its own clone source.
+
+Confirmed via `tsc`/`eslint`/`next build --webpack` only, same no-live-
+database-access gap as everything else in this project -- ask the user
+to check: "Ward Events" is gone from `/admin`'s own table list (still
+reachable by typing `/admin/ward_events`/`/ward-events` directly);
+none of the six newly-hidden features show up on either checklist UI
+anymore, and any calling that already held one keeps it after an
+unrelated save; and `/admin/feature-callings`'s "Import callings from
+another feature" dropdown now shows the same category headings as the
+page's own "Feature" selector above it.
+
 **The four `<type>_template` features hidden from both Calling
 Features checklist UIs, 2026-11-29 -- no migration needed.** Direct
 follow-up to the `_planning`/`_template` coupling fix above: "'Template

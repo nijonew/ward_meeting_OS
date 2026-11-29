@@ -85,7 +85,7 @@ export default async function FeatureCallingsPage({
           featureLabel={selectedFeature.label}
           callingOptions={callingOptions}
           grantedCallingIds={grantedCallingIds}
-          otherFeatures={allFeatures.filter((f) => f.key !== selectedFeature.key)}
+          categories={categories}
         />
       ) : featureKey ? (
         <p className="text-sm text-ink-muted">That feature couldn&rsquo;t be found.</p>
