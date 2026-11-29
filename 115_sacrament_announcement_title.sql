@@ -1,0 +1,35 @@
+-- 115_sacrament_announcement_title.sql
+--
+-- New `callings.sacrament_announcement_title` -- a second, SEPARATE
+-- title-prefix column from the existing `title_prefix`, used only by
+-- Sacrament Meeting's own Conducting script and public program
+-- display. The user's own request: "lets please change so that only
+-- certain non-Brother/Sister callings actually get announced in
+-- sacrament meeting as 'president', 'Elder', etc... This won't
+-- affect other meetings."
+--
+-- `title_prefix` itself is untouched and keeps doing exactly what it
+-- already does for Bishopric Meeting/Ward Council/Youth Council's own
+-- read-only Archived view (see app/meetings/[id]/archived/page.tsx,
+-- the one caller of getTitlePrefixesForAssignments that still reads
+-- title_prefix directly, unaffected by this migration).
+--
+-- Nullable, same four-value vocabulary as title_prefix (President/
+-- Bishop/Elder/Brother-Sister) -- no DB CHECK constraint, same reason
+-- title_prefix itself has none (the app's own CALLING_TITLE_PREFIXES
+-- list is the real source of truth, not a DB-side constraint that's
+-- already caused real production incidents in this project when it
+-- drifted out of sync with the app's own vocabulary).
+--
+-- NULL means "not yet reviewed for Sacrament Meeting" -- getTitlePrefixesForAssignments
+-- falls back to title_prefix whenever this is null, so nothing about
+-- today's Conducting script/public program changes the moment this
+-- migration runs. Every existing calling starts at NULL (the default
+-- for a new column) -- the review happens calling by calling from
+-- here, in chat, setting this column explicitly only for the ones
+-- that should keep a title; everything else gets set to the literal
+-- 'Brother/Sister' value once reviewed.
+--
+-- Idempotent: safe to re-run.
+
+alter table callings add column if not exists sacrament_announcement_title text;

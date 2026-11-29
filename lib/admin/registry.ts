@@ -286,12 +286,18 @@ export const ADMIN_TABLES: Record<string, AdminTableConfig> = {
     table: "callings",
     label: "Callings",
     description:
-      "\"Requires Self Handoff\" restricts reassigning this one calling (to a different real person, not vacating it) to whoever currently holds it -- used for Bishop succession, but works for any calling you flag this way. Which features this calling actually grants is set on the separate \"Calling Features\" table below, not here (2026-10-04) -- a calling can grant many features at once, which didn't fit as individual columns once the real feature list grew past a handful. Current Holder is one row at a time here -- for everyday assignment, use /admin/person-callings instead (pick a person, check every calling they hold at once). If the same calling is held by more than one person, add a second row with the same name here rather than sharing one row -- current_holder_id is always single-valued per row.",
+      "\"Requires Self Handoff\" restricts reassigning this one calling (to a different real person, not vacating it) to whoever currently holds it -- used for Bishop succession, but works for any calling you flag this way. Which features this calling actually grants is set on the separate \"Calling Features\" table below, not here (2026-10-04) -- a calling can grant many features at once, which didn't fit as individual columns once the real feature list grew past a handful. Current Holder is one row at a time here -- for everyday assignment, use /admin/person-callings instead (pick a person, check every calling they hold at once). If the same calling is held by more than one person, add a second row with the same name here rather than sharing one row -- current_holder_id is always single-valued per row. \"Title Prefix\" governs every OTHER meeting type's own read-only Archived view; \"Sacrament Announcement Title\" (2026-11-29) is a second, independent column read only by Sacrament Meeting's Conducting script and public program -- leave it blank to keep inheriting Title Prefix there too, or set it explicitly (including to \"Brother/Sister\", to force plain-name treatment) once that specific calling has been reviewed for Sacrament Meeting.",
     requiredFeature: "table_admin_callings",
     orderBy: { column: "sort_order", ascending: true },
     columns: [
       { column: "name", label: "Name", type: "text", required: true },
       { column: "title_prefix", label: "Title Prefix", type: "select", options: [...CALLING_TITLE_PREFIXES] },
+      {
+        column: "sacrament_announcement_title",
+        label: "Sacrament Announcement Title",
+        type: "select",
+        options: [...CALLING_TITLE_PREFIXES],
+      },
       { column: "current_holder_id", label: "Current Holder", type: "foreign_key", foreignKey: PERSON_FK },
       { column: "sort_order", label: "Sort Order", type: "number" },
       { column: "active", label: "Active", type: "boolean" },

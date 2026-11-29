@@ -194,7 +194,11 @@ export async function getConductingRows(meetingId: string): Promise<ConductingSc
   for (const va of visitingAuthorities) {
     if (va.personId) titlePairs.push({ elementKey: "visiting_authorities", personId: va.personId });
   }
-  const titlePrefixByKey = await getTitlePrefixesForAssignments("sacrament-meeting", titlePairs);
+  // sacramentOnly: true -- reads callings.sacrament_announcement_title
+  // (falling back to title_prefix when unset), not title_prefix
+  // directly, per the user's own 2026-11-29 request that this stay
+  // independent of how the other three meeting types display titles.
+  const titlePrefixByKey = await getTitlePrefixesForAssignments("sacrament-meeting", titlePairs, true);
 
   const rowInputs = {
     roleAssignments,

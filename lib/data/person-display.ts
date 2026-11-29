@@ -63,10 +63,25 @@ export function formatTitleFullName(fullName: string, titlePrefix: string | null
  * guessing one over the other, same "don't assume" principle the
  * Conducting script's own pronoun resolution already established for
  * exactly this gap (`pronounsFor`, `lib/data/conducting-rows.ts`).
+ *
+ * **`sacramentOnly`, 2026-11-29** -- the user's own request: "only
+ * certain non-Brother/Sister callings actually get announced in
+ * sacrament meeting as 'president', 'Elder', etc... This won't affect
+ * other meetings." New `callings.sacrament_announcement_title`
+ * (migration `115`) is a second, independent title column read ONLY
+ * when `sacramentOnly` is true -- falling back to `title_prefix`
+ * whenever it's null, so a calling not yet explicitly reviewed for
+ * Sacrament Meeting keeps behaving exactly as before. `title_prefix`
+ * itself is untouched either way; this never writes to it, and every
+ * OTHER caller (the generic, per-meeting-type Archived view) keeps
+ * reading `title_prefix` directly by passing `sacramentOnly: false`
+ * (the default) -- "other meetings" are genuinely unaffected by
+ * whatever gets set in `sacrament_announcement_title`.
  */
 export async function getTitlePrefixesForAssignments(
   meetingTypeSlug: MeetingTypeSlug,
-  pairs: { elementKey: string; personId: string }[]
+  pairs: { elementKey: string; personId: string }[],
+  sacramentOnly: boolean = false
 ): Promise<Map<string, string>> {
   const result = new Map<string, string>();
   if (pairs.length === 0) return result;
@@ -119,8 +134,22 @@ export async function getTitlePrefixesForAssignments(
 
   if (allExactNames.length === 0 && allCallingIds.length === 0 && allPrefixes.length === 0) return result;
 
-  type CallingLookupRow = { id: string; name: string; title_prefix: string | null; current_holder_id: string | null };
+  type CallingLookupRow = {
+    id: string;
+    name: string;
+    title_prefix: string | null;
+    sacrament_announcement_title: string | null;
+    current_holder_id: string | null;
+  };
   const callings: CallingLookupRow[] = [];
+  // Resolves to whichever column this call actually cares about --
+  // sacrament_announcement_title (falling back to title_prefix when
+  // unset) for a Sacrament-Meeting-only caller, or title_prefix alone
+  // otherwise. Every other use of a calling's title below reads
+  // through this, never title_prefix directly, so the two modes can
+  // never drift apart on which column actually governs.
+  const effectiveTitle = (c: CallingLookupRow): string | null =>
+    sacramentOnly ? c.sacrament_announcement_title ?? c.title_prefix : c.title_prefix;
 
   if (allExactNames.length > 0 || allCallingIds.length > 0) {
     const orParts: string[] = [];
@@ -129,7 +158,7 @@ export async function getTitlePrefixesForAssignments(
 
     const { data: callingRows } = await supabase
       .from("callings")
-      .select("id, name, title_prefix, current_holder_id")
+      .select("id, name, title_prefix, sacrament_announcement_title, current_holder_id")
       .eq("active", true)
       .or(orParts.join(","));
     callings.push(...((callingRows ?? []) as CallingLookupRow[]));
@@ -142,7 +171,11 @@ export async function getTitlePrefixesForAssignments(
   if (allPrefixes.length > 0) {
     const prefixResults = await Promise.all(
       allPrefixes.map((prefix) =>
-        supabase.from("callings").select("id, name, title_prefix, current_holder_id").eq("active", true).ilike("name", `${prefix}%`)
+        supabase
+          .from("callings")
+          .select("id, name, title_prefix, sacrament_announcement_title, current_holder_id")
+          .eq("active", true)
+          .ilike("name", `${prefix}%`)
       )
     );
     for (const res of prefixResults) {
@@ -169,9 +202,9 @@ export async function getTitlePrefixesForAssignments(
   const callingsById = new Map(callings.map((c) => [c.id, c]));
 
   // Only fetched when at least one matched calling could actually need
-  // it -- most callings' own title_prefix is "Bishop"/"Elder"/"President"
+  // it -- most callings' own effective title is "Bishop"/"Elder"/"President"
   // or null, none of which need a person's gender at all.
-  const needsGender = callings.some((c) => c.title_prefix === "Brother/Sister");
+  const needsGender = callings.some((c) => effectiveTitle(c) === "Brother/Sister");
   const genderById = new Map<string, string | null>();
   if (needsGender) {
     const personIds = Array.from(new Set(pairs.map((p) => p.personId)));
@@ -191,19 +224,19 @@ export async function getTitlePrefixesForAssignments(
     if (names && !titlePrefix) {
       const candidates = names.flatMap((n) => callingsByName.get(n) ?? []);
       const match = candidates.find((c) => c.current_holder_id === personId);
-      if (match?.title_prefix) titlePrefix = match.title_prefix;
+      if (match) titlePrefix = effectiveTitle(match);
     }
 
     const prefixes = prefixesByKey.get(elementKey);
     if (prefixes && !titlePrefix) {
       const match = callings.find((c) => c.current_holder_id === personId && prefixes.some((p) => c.name.startsWith(p)));
-      if (match?.title_prefix) titlePrefix = match.title_prefix;
+      if (match) titlePrefix = effectiveTitle(match);
     }
 
     const ids = callingIdsByKey.get(elementKey);
     if (ids && !titlePrefix) {
       const match = ids.map((id) => callingsById.get(id)).find((c) => c?.current_holder_id === personId);
-      if (match?.title_prefix) titlePrefix = match.title_prefix;
+      if (match) titlePrefix = effectiveTitle(match);
     }
 
     if (titlePrefix === "Brother/Sister") {

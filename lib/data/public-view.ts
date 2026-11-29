@@ -388,7 +388,9 @@ async function resolveTitlePrefixes(raw: RawSacramentData): Promise<Map<string, 
   const titlePairs = raw.assignments
     .filter((a) => a.assigned_to_id)
     .map((a) => ({ elementKey: a.role, personId: a.assigned_to_id as string }));
-  return getTitlePrefixesForAssignments("sacrament-meeting", titlePairs);
+  // sacramentOnly: true -- see the matching note in
+  // lib/data/conducting.ts's own call site.
+  return getTitlePrefixesForAssignments("sacrament-meeting", titlePairs, true);
 }
 
 /**

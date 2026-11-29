@@ -7,7 +7,7 @@ publishing, announcements, youth activities.
 **Production domain (always test/verify here, never a Vercel preview URL):**
 https://ward-meeting-os.vercel.app
 
-## Current migration number: 114
+## Current migration number: 115
 
 This file was reconciled 2026-09-06 after two parallel sessions
 (`main` directly, and this repo's `claude/project-workflow-review-226b91`
@@ -2067,6 +2067,69 @@ avoid confusing the two.
   Table Admin grid.
 
 ## Known open items
+
+**New `callings.sacrament_announcement_title`, a Sacrament-Meeting-
+only title column independent of `title_prefix` -- migration `115`,
+not yet run, 2026-11-29.** The user's own request: "lets please change
+so that only certain non-Brother/Sister callings actually get
+announced in sacrament meeting as 'president', 'Elder', etc...
+This won't affect other meetings."
+
+Traced `getTitlePrefixesForAssignments` (`lib/data/person-display.ts`)
+before building anything: it has exactly three callers, and only two
+of them (`lib/data/conducting.ts`, `lib/data/public-view.ts`) are
+Sacrament-Meeting-specific (both hardcode `"sacrament-meeting"`); the
+third, `app/meetings/[id]/archived/page.tsx`, passes the meeting's own
+*generic* `meeting.meetingType` -- and since Sacrament Meeting never
+reaches that read-only Archived viewer at all (admin-only once
+archived, per this app's own Vision doc), that third call site is, in
+practice, used ONLY for Bishopric Meeting/Ward Council/Youth Council.
+So `title_prefix` already splits cleanly along meeting-type lines by
+which CODE PATH reads it -- confirming a second, independent column
+for "how to announce in Sacrament Meeting" could be added with a
+real, clean guarantee that "other meetings" stay untouched.
+
+New `sacrament_announcement_title` (nullable text, same four-value
+vocabulary as `title_prefix` -- President/Bishop/Elder/Brother-Sister,
+no DB CHECK constraint, same reasoning as `title_prefix` itself).
+`getTitlePrefixesForAssignments` gained a third parameter,
+`sacramentOnly` (default `false`) -- when true, resolves each
+matched calling's `sacrament_announcement_title ?? title_prefix`
+instead of `title_prefix` alone, so a calling not yet explicitly
+reviewed keeps behaving exactly as it does today (no visible change
+the moment this migration runs) until the user sets this column
+explicitly, including setting it to the literal `'Brother/Sister'`
+value to force plain-name treatment for a calling currently titled via
+`title_prefix`. `conducting.ts`/`public-view.ts` both now pass
+`sacramentOnly: true`; the Archived view's own call site is completely
+untouched, still reading `title_prefix` alone. Added to Table Admin's
+Callings grid as "Sacrament Announcement Title," right next to "Title
+Prefix," with a short description explaining the split.
+
+**Not yet started: the calling-by-calling review itself.** The user
+asked to go through this interactively, one calling at a time -- this
+assistant has no live database access and so cannot enumerate the
+real list of callings to drive that review. Ask the user for the
+actual calling list (e.g. export/paste Table Admin's Callings grid, or
+just the names directly) before this can proceed; going through
+dozens of callings one at a time via individual chat questions is
+likely to be very slow, so once the list is in hand, the faster path
+may be: ask which SPECIFIC callings should keep a title (a short
+exception list), defaulting every other calling to the literal
+`'Brother/Sister'` value, rather than reviewing every single calling
+individually -- offer this shortcut but defer to whichever the user
+actually wants.
+
+Confirmed via `tsc`/`eslint`/`next build --webpack` only, same no-live-
+database-access gap as everything else in this project -- **confirm
+migration number `115` is actually free before running it**, then ask
+the user to check: a real Sacrament Meeting's Conducting script and
+public program look completely unchanged immediately after the
+migration runs (every calling's title still comes from whatever
+`title_prefix` already had, since `sacrament_announcement_title` starts
+null everywhere); and that Table Admin's Callings grid shows the new
+"Sacrament Announcement Title" column, editable the same way as
+"Title Prefix."
 
 **Teaching Schedules' four "all ..." aggregates removed, migration
 `114`, not yet run, 2026-11-29.** The user's own reversal, right after
