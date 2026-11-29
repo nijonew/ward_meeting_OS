@@ -66,7 +66,17 @@ export function ColumnResizeHandle({
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onDoubleClick={onReset}
-      className="absolute right-0 top-0 h-full w-1.5 cursor-col-resize touch-none select-none hover:bg-accent/50 active:bg-accent"
+      // Bug found and fixed 2026-11-29: this had no at-rest visual at
+      // all before -- the hover/active tints below were the only sign
+      // it existed, so finding it meant mousing around blindly until
+      // the cursor happened to change. The user's own report: "mousing
+      // over empty space and seeing the cursor react is how I know it
+      // is there." `border-r border-rule` now draws a real, always-
+      // visible divider line at the column's own edge -- same border
+      // color this app already uses for every other visible separator
+      // (card borders, table borders) -- with the existing hover/
+      // active background tints unchanged on top of it.
+      className="absolute right-0 top-0 h-full w-1.5 cursor-col-resize touch-none select-none border-r border-rule hover:bg-accent/50 active:bg-accent"
     />
   );
 }

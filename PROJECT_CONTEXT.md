@@ -2068,6 +2068,31 @@ avoid confusing the two.
 
 ## Known open items
 
+**Bug found and fixed 2026-11-29: Calling Planning's column-resize
+handle had no at-rest visual at all -- no migration needed.** The
+user's own report: "The handle is there and works, but mousing over
+empty space and seeing the cursor react is how I know it is there."
+Confirmed directly: `ColumnResizeHandle.tsx` (built 2026-11-28) only
+ever showed a background tint on `hover`/`active` -- at rest it was a
+fully transparent 6px strip, discoverable only by accident. Added a
+real, always-visible `border-r border-rule` -- the same border color
+this app already uses for every other visible separator (card
+borders, table borders) -- with the existing hover/active background
+tints layered on top, unchanged. Only one real caller in the whole
+app (`CallingPlanningGridForm.tsx`), so this is a fully contained,
+single-component fix.
+
+Confirmed via `tsc`/`eslint`/`next build --webpack` only -- this
+working copy has no live dev server (no Supabase credentials), and
+the sandboxed browser here renders a local file as a static,
+non-interactive snapshot even outside the project folder, so a direct
+visual check wasn't possible either way; relied on `border-rule`
+being an already-proven, extensively-used utility elsewhere in this
+same app. Ask the user to check `/calling-planning`: every column
+header should now show a thin, visible vertical line at its own right
+edge even without hovering, with the existing drag/hover/double-click-
+to-reset behavior unchanged.
+
 **New `callings.sacrament_announcement_title`, a Sacrament-Meeting-
 only title column independent of `title_prefix` -- migration `115`,
 not yet run, 2026-11-29.** The user's own request: "lets please change
