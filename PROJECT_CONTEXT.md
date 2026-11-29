@@ -2068,6 +2068,91 @@ avoid confusing the two.
 
 ## Known open items
 
+**Bug found and fixed 2026-11-29: a `_planning` holder with no
+`_template` saw a fully visible "Manage Agenda Elements" UI on their
+own Planning page that failed with "Not authorized" on every click --
+no migration needed.** Found while answering the user's own audit of
+"template creation" as its own feature: "If someone has access to the
+'planning' view of a meeting then they should have access to
+templates." Traced directly: `AgendaElementsManager.tsx` (the inline
+Add/Remove/reorder/"Save as Template" controls built into the Planning
+page itself, 2026-10-25) has no feature check of its own -- it renders
+for anyone who can already see Planning at all -- but every button in
+it calls a server action in `app/meetings/[id]/template-actions.ts`,
+all four of which (plus `saveMeetingAsTemplate`) funnel through one
+shared `requireTemplateFeature`, which only ever accepted
+`<type>_template` specifically. A calling granted `_planning` but not
+also `_template` got a real, confirmed broken UX: visible controls,
+every click failing. The standalone `/meetings/[id]/template` page's
+own gate had the identical narrow check.
+
+Fixed by accepting EITHER `<type>_planning` OR `<type>_template` in
+both places -- `requireTemplateFeature` and the standalone page's own
+gate. `_template` stays a real, independently-grantable feature (still
+the only way to reach the standalone agenda editor for someone who
+should edit agenda structure but not otherwise plan the meeting), it
+just no longer blocks the inline tools `_planning` itself already
+surfaces.
+
+Confirmed via `tsc`/`eslint`/`next build --webpack` only, same no-live-
+database-access gap as everything else in this project -- ask the user
+to check: a calling holding only `<type>_planning` (no `_template`) can
+now actually use "Manage Agenda Elements" on its own Planning page
+(add/remove/reorder/"Save as Template") without an "Not authorized"
+error; a calling holding only `_template` (no `_planning`) still works
+exactly as before, unaffected.
+
+**Not yet acted on, pending the user's own decision: should "Meeting
+Planning"/"Meeting Agendas" be dropped from the nav entirely?** Raised
+by the user mid-audit: "Those who access meetings to plan them can
+access the meeting direction from the listed meeting in 'My Meetings'
+which gives them access to all of the views needed. This 'meeting
+planning' tile is a circuitous route to get to the same place with
+several extra clicks." Checked both hub pages directly:
+`/meeting-agendas` (reached via `/meeting-planning`'s own "Meeting
+Agendas" tile) is confirmed 100% redundant -- every one of its own
+per-type tiles just links to `/dashboard?type=<slug>`, the exact same
+destination "My meetings" already links to directly, one hop shorter,
+for every account that would ever see either (both are gated on
+`<type>_planning`, so nobody can see the hub tile without already
+seeing the direct one). Safe to drop with nothing lost.
+
+**The other six tiles `/meeting-planning` holds are a different
+story** -- Meeting Schedule, Meeting Cancellations, Assignment
+Rotations, Speaker & Prayer History, Recognitions & Advancements
+Planning, and Meeting Reminder Email have **no other entry point
+anywhere in the app's nav** (`getNavSections()`, the side nav, and the
+landing page all only ever link to any of these six through this one
+hub) -- hiding "Meeting Planning" outright, as asked, would make all
+six unreachable except by someone who already knows/bookmarks the
+URL. Recommended instead: promote these six to direct "My calling"
+links (same tier Calling Planning/Sacrament Meeting Music Planning
+already sit at, no intermediate hub), matching this app's own
+established precedent for exactly this kind of fix (the 2026-10-17
+"Youth Activity Planning hub flattened down to its real destinations"
+entry above, same complaint, same resolution). Drop "Meeting
+Planning"/"Meeting Agendas" from the nav once that's done -- not
+deleting either route outright, just no longer linking to them,
+matching the "hide, don't delete" precedent already used for the six
+stale admin tools (2026-11-28 entry above).
+
+**Also found in passing, not yet fixed, folded into the same
+decision**: `getNavSections()`'s own `canMeetingPlanningHub` gate
+(`canPlanAnyMeeting || canMeetingSchedule || canMeetingCancellations ||
+canRotations || canSpeakerPrayerHistory`) is missing two of
+`/meeting-planning`'s own seven real tiles --
+`sacrament_rabnm`/`meeting_reminder_email` -- so an account holding
+ONLY one of those two has no way to discover the "Meeting Planning"
+link in the nav at all today, even though the hub page itself would
+show their tile correctly if they somehow landed on it directly. Moot
+if the hub is dropped from the nav per the recommendation above
+(each of the six tools gets its own direct, correctly-gated link
+instead); not worth fixing in place if that's where this is headed.
+
+**Not acted on, awaiting the user's decision**: whether to implement
+the "promote six tools to My calling directly, drop the two hub pages
+from the nav" plan above.
+
 **Bug found and fixed 2026-11-29: an empty "My meetings" section
 showed up with nothing under it, and `sacrament_viewing`/
 `sacrament_planning` alone wrongly unlocked Meeting Agenda Items and

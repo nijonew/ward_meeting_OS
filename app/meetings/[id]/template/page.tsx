@@ -50,7 +50,13 @@ export default async function TemplatePage({
   if (!meetingStage) {
     return <p className="text-ink-muted">Could not load this meeting.</p>;
   }
-  if (!hasFeature(profile, meetingFeature(meetingStage.meetingType, "template"))) {
+  // Accepts `_planning` too, not just `_template` -- 2026-11-29, see
+  // requireTemplateFeature's own doc comment in template-actions.ts
+  // for why (the matching server actions already accept either).
+  const hasTemplateAccess =
+    hasFeature(profile, meetingFeature(meetingStage.meetingType, "planning")) ||
+    hasFeature(profile, meetingFeature(meetingStage.meetingType, "template"));
+  if (!hasTemplateAccess) {
     return (
       <main className="mx-auto flex min-h-screen max-w-3xl flex-col px-6 py-12 sm:px-8">
         <AppHeader tag="Agenda Elements" />

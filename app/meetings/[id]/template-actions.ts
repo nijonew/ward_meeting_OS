@@ -23,12 +23,34 @@ export type ActionResult = { success: true } | { error: string };
  * gap found while re-gating this app's other actions for the new
  * feature system, fixed alongside it with the matching per-type
  * `<type>_template` feature.
+ *
+ * **Bug found and fixed 2026-11-29**: since the Planning page gained
+ * its own inline "Manage Agenda Elements" UI (2026-10-25) --
+ * `components/planning/AgendaElementsManager.tsx`, rendered
+ * unconditionally for anyone who can already view Planning, with no
+ * feature check of its own -- every `<type>_planning` holder has been
+ * shown these exact Add/Remove/reorder/"Save as Template" controls
+ * right there on their own Planning page, but every one of those
+ * buttons called this function, which only ever accepted
+ * `<type>_template` specifically. A calling granted `_planning` but
+ * not also `_template` saw a fully visible, seemingly-working control
+ * that failed with "Not authorized" on every click. The user's own
+ * words, auditing "template creation" as its own feature: "If someone
+ * has access to the 'planning' view of a meeting then they should
+ * have access to templates." Now accepts either -- `_template` stays
+ * a real, independently-grantable feature (still the only way to
+ * reach the standalone `/meetings/[id]/template` page without also
+ * holding `_planning`), it just no longer blocks the inline tools
+ * `_planning` itself already surfaces.
  */
 async function requireTemplateFeature(meetingId: string): Promise<ActionResult | null> {
   const { profile } = await getSessionUser();
   const meeting = await getMeetingById(meetingId);
   if (!meeting) return { error: "Could not load this meeting." };
-  if (!hasFeature(profile, meetingFeature(meeting.meetingType, "template"))) return { error: "Not authorized." };
+  const hasAccess =
+    hasFeature(profile, meetingFeature(meeting.meetingType, "planning")) ||
+    hasFeature(profile, meetingFeature(meeting.meetingType, "template"));
+  if (!hasAccess) return { error: "Not authorized." };
   return null;
 }
 
