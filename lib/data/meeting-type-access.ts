@@ -104,3 +104,35 @@ export async function getVisibleMeetingTypesForUser(
 
   return Array.from(slugs);
 }
+
+/**
+ * Of the (up to four) meeting types a signed-in account can see a tile
+ * for, only the three collaborative ones -- Bishopric Meeting, Ward
+ * Council, Youth Council -- represent "attending a meeting" in the
+ * sense Submit an Announcement/Meeting Agenda Items care about.
+ *
+ * **Bug found and fixed 2026-11-29**: `getVisibleMeetingTypesForUser`
+ * checks `sacrament_viewing`/`sacrament_planning` via the exact same
+ * `<type>_viewing OR <type>_planning OR <type>_agenda_items` OR-check
+ * it uses for the three real collaborative types -- correct for *that*
+ * function's own job (deciding which type gets a tile), but every
+ * caller that then treated "the list isn't empty" as "attends a
+ * meeting, so also unlock Submit an Announcement / Meeting Agenda
+ * Items" was wrong for Sacrament Meeting specifically: it has no
+ * agenda-items workflow at all (`sacrament_agenda_items` was removed
+ * outright, migration 061), and being able to view or even plan its
+ * *program* isn't the same thing as attending a working meeting that
+ * produces real ward business. The user's own report: granting only
+ * `sacrament_viewing` to a test account made "Meeting Agenda Items"
+ * and "Submit an Announcement" appear, when "I would assume that only
+ * the 'Sacrament Meeting' tile would show up."
+ *
+ * Use this instead of a bare `.length > 0` wherever the real question
+ * is "does this account attend a collaborative meeting," not "which
+ * tiles should show" -- the tile list itself (`getVisibleMeetingTypesForUser`'s
+ * own return value) is unaffected by this and still correctly includes
+ * Sacrament Meeting.
+ */
+export function attendsCollaborativeMeeting(visibleTypes: MeetingTypeSlug[]): boolean {
+  return visibleTypes.some((t) => t !== "sacrament-meeting");
+}

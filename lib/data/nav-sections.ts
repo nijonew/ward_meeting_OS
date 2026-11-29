@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { getSessionUser, hasAnyFeature, hasFeature } from "@/lib/supabase/get-session-user";
-import { getVisibleMeetingTypesForUser } from "@/lib/data/meeting-type-access";
+import { getVisibleMeetingTypesForUser, attendsCollaborativeMeeting } from "@/lib/data/meeting-type-access";
 import { allMeetingFeatures } from "@/lib/data/meeting-features";
 import { getAccessibleClasses, TEACHING_CLASSES, ADULT_TEACHING_CLASSES } from "@/lib/data/teaching-assignments";
 import { MEETING_TYPE_LABELS } from "@/lib/types";
@@ -76,7 +76,13 @@ export const getNavSections = cache(async (): Promise<NavSection[]> => {
     // actually contains at least one class of that kind.
     getAccessibleClasses(user.id, profile?.features, profile?.personId),
   ]);
-  const attendsMeetings = visibleMeetingTypes.length > 0;
+  // Real meeting-type attendance, not just "some tile shows" --
+  // 2026-11-29 bug fix, see attendsCollaborativeMeeting's own doc
+  // comment: Sacrament Meeting leaking into `visibleMeetingTypes` via
+  // `sacrament_viewing`/`sacrament_planning` used to be enough on its
+  // own to unlock Meeting Agenda Items/Submit an Announcement, even
+  // though Sacrament Meeting has no agenda-items workflow at all.
+  const attendsMeetings = attendsCollaborativeMeeting(visibleMeetingTypes);
   const canTeachYouth = accessibleTeachingClasses.some((c) => (TEACHING_CLASSES as readonly string[]).includes(c));
   const canTeachAdult = accessibleTeachingClasses.some((c) =>
     (ADULT_TEACHING_CLASSES as readonly string[]).includes(c),
@@ -107,7 +113,12 @@ export const getNavSections = cache(async (): Promise<NavSection[]> => {
     if (hasFeature(profile, "sacrament_program_view")) {
       links.push({ title: "Sacrament Meeting Programs", href: "/dashboard?type=sacrament-meeting&readonly=1" });
     }
-    sections.push({ title: "My meetings", links });
+    // Bug found and fixed 2026-11-29: this used to push unconditionally,
+    // so an account with no visible meeting type, no
+    // sacrament_program_view, and no attendsMeetings-granted agenda-item
+    // tile showed an empty "My meetings" heading with nothing under it
+    // -- the user's own report, logged in as a zero-feature beta tester.
+    if (links.length > 0) sections.push({ title: "My meetings", links });
   }
 
   const canSubmitAnnouncement = attendsMeetings || hasFeature(profile, "announcement_adding");

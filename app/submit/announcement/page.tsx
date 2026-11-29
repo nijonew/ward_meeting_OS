@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { AppHeader } from "@/components/AppHeader";
 import { getSessionUser, hasFeature } from "@/lib/supabase/get-session-user";
-import { getVisibleMeetingTypesForUser } from "@/lib/data/meeting-type-access";
+import { getVisibleMeetingTypesForUser, attendsCollaborativeMeeting } from "@/lib/data/meeting-type-access";
 import { submitAnnouncement } from "@/app/submit/actions";
 import { AnnouncementForm } from "@/components/submit/AnnouncementForm";
 
@@ -42,7 +42,11 @@ export default async function SubmitAnnouncementPage({
   if (!user) redirect("/login");
 
   const canAlwaysSubmit = hasFeature(profile, "announcement_adding");
-  const attendsMeetings = canAlwaysSubmit || (await getVisibleMeetingTypesForUser(user.id, profile?.features)).length > 0;
+  // Bug found and fixed 2026-11-29: must be a real collaborative
+  // meeting attendee, not just "visible types isn't empty" -- see
+  // attendsCollaborativeMeeting's own doc comment.
+  const attendsMeetings =
+    canAlwaysSubmit || attendsCollaborativeMeeting(await getVisibleMeetingTypesForUser(user.id, profile?.features));
 
   return (
     <main className="mx-auto flex min-h-screen max-w-lg flex-col px-6 py-12 sm:px-8">

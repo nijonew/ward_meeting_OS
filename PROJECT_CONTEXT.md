@@ -2068,6 +2068,95 @@ avoid confusing the two.
 
 ## Known open items
 
+**Bug found and fixed 2026-11-29: an empty "My meetings" section
+showed up with nothing under it, and `sacrament_viewing`/
+`sacrament_planning` alone wrongly unlocked Meeting Agenda Items and
+Submit an Announcement -- no migration needed.** The user's own
+report, testing a zero-feature beta account: "The 'My Meetings'
+section still shows up on the landing page with no content. Then when
+I add 'viewing' to their allowed features the 'Sacrament Meeting' and
+'Add Agenda Items' tiles show up in the 'My Meetings' section and the
+'Submit an Announcement' tile shows up in 'My Calling' section. I
+would assume that only the 'Sacrament Meeting' tile would show up...
+This makes me wonder if the 'viewing' feature is not needed."
+
+**Bug 1, the empty section**: `getNavSections()`
+(`lib/data/nav-sections.ts`) pushed its "My meetings" section
+unconditionally (`sections.push({ title: "My meetings", links });`)
+even when `links` ended up empty (no visible meeting type, no
+`sacrament_program_view`, and `attendsMeetings` false) -- fixed to
+only push when `links.length > 0`.
+
+**Bug 2, the real cause of the cascade**: `getVisibleMeetingTypesForUser`
+(`lib/data/meeting-type-access.ts`) checks Sacrament Meeting's own
+`sacrament_viewing`/`sacrament_planning`/`sacrament_agenda_items`
+features via the exact same `<type>_viewing OR <type>_planning OR
+<type>_agenda_items` OR-check it uses for the three real collaborative
+types (Bishopric Meeting/Ward Council/Youth Council) -- correct for
+deciding which type gets a *tile* in "My meetings" (Sacrament Meeting
+should still show its own tile there), but every caller that then
+treated "the list isn't empty" as "attends a meeting, so also unlock
+Submit an Announcement / Meeting Agenda Items" was wrong specifically
+for Sacrament Meeting: it has no agenda-items workflow at all
+(`sacrament_agenda_items` was removed from the feature catalog
+outright, migration 061), and being able to view or plan its *program*
+isn't attending a working meeting that produces real ward business.
+
+New `attendsCollaborativeMeeting(visibleTypes)` (`lib/data/meeting-type-access.ts`)
+-- `true` only when at least one of the visible types is NOT
+`sacrament-meeting`. Replaces the bare `.length > 0`/`.length === 0`
+check in three places: `getNavSections()`'s own `attendsMeetings`
+(gates the "Meeting Agenda Items" tile and, via `canSubmitAnnouncement`,
+"Submit an Announcement"); `app/submit/announcement/page.tsx`'s own
+page-level `attendsMeetings` gate; and `submitAnnouncement`
+(`app/submit/actions.ts`) -- the last one was a real server-side
+authorization gap, not just a UI cosmetic issue: holding only
+`sacrament_viewing` was enough to pass that check and submit a
+ward-wide announcement, with nothing re-checking it beyond the tile
+being shown.
+
+**Confirmed already safe, no change needed**: `app/submit/agenda-item/page.tsx`
+already explicitly excludes `sacrament-meeting` from its own allowed-
+types list before deciding what to show/accept (it has no Sacrament
+Meeting agenda-item concept to submit against in the first place);
+`lib/data/calendar.ts`'s `PERSONAL_MEETING_TYPES`/`resolvePersonalMeetingTypes`
+already hardcode the three collaborative types only, never Sacrament
+Meeting; `app/page.tsx` has no `attendsMeetings`-style check of its
+own left to fix (fully delegated to `getNavSections()`).
+
+**Open design question, not acted on -- the user's own closing
+question deserves a direct answer, not a unilateral deletion**: with
+this fix shipped, grepping the whole codebase shows `sacrament_viewing`
+has exactly one remaining real-code reference anywhere in the
+app -- the one OR-check inside `getVisibleMeetingTypesForUser` this
+very fix just neutralized for cascading purposes. Its only remaining
+effect is showing a "Sacrament Meeting" tile in "My meetings" that
+duplicates content already reachable for free: an admin sees it via
+their own Planning/Conducting views regardless; someone preparing the
+printed program has the purpose-built, better-scoped
+`sacrament_program_view` feature ("Public Program Preview (future
+meetings)"), which already grants its own dedicated early-access tile
+under "My meetings" independent of this one; and the general public
+can already see the live program every Sunday with no feature or
+login at all. So the user's own instinct -- "I wonder if the 'viewing'
+feature is not needed" -- looks right: nothing left depends on
+`sacrament_viewing` for anything a more specific feature doesn't
+already cover better. Removing it outright (dropping it from the
+`Feature` union in `lib/supabase/get-session-user.ts`, deleting its
+catalog row via a migration, and deciding what happens to any calling
+that currently holds it) is a bigger, more final step than this bug
+fix -- not done here, pending the user's own explicit go-ahead.
+
+Confirmed via `tsc`/`eslint`/`next build --webpack` only, same no-live-
+database-access gap as everything else in this project -- ask the user
+to check: a zero-feature account no longer shows an empty "My
+meetings" heading at all; granting only `sacrament_viewing` now shows
+just the "Sacrament Meeting" tile under "My meetings," with no
+"Meeting Agenda Items" tile and no "Submit an Announcement" tile under
+"My calling"; and that an account holding a real collaborative-meeting
+feature (Bishopric Meeting/Ward Council/Youth Council viewing,
+planning, or agenda_items) still sees both of those correctly.
+
 **Bug found and fixed 2026-11-28: the hide-stale-admin-tools pass
 wrongly hid "Calling Features" too, no migration needed.** The user's
 own correction, right after noticing: "I think you hid
