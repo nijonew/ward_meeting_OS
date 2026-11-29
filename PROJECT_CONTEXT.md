@@ -2050,6 +2050,36 @@ avoid confusing the two.
 
 ## Known open items
 
+**Six admin tools hidden from `/admin`'s own index, no migration
+needed, 2026-11-28.** The user's own request, right after running the
+"which active callings have no features assigned" SQL check (see the
+previous entry): "I want to hide the following features for now...
+We can note all of these in the appropriate .md file as available in
+case we need them, but they are basically stale at this point." The
+six named: `/admin/person-callings`, `/admin/calling-features`,
+`/admin/admin_select_options`, `/admin/meeting_element_notes`,
+`/admin/speaker_prayer_history_import`, `/admin/youth_class_teachers`.
+
+**Purely a listing change, nothing disabled.** Every one of these six
+routes still exists, still fully functional, still reachable by
+typing its own URL directly -- `app/admin/page.tsx` gained a
+`HIDDEN_TABLES` Set (`admin_select_options`/`meeting_element_notes`/
+`speaker_prayer_history_import`/`youth_class_teachers`) that
+`allTables` now filters out before building its everyday/Sacrament
+groupings, and a `HIDE_STALE_ADMIN_TOOLS` boolean gating the two
+bespoke "Other Admin Tools" links (Calling Features, Assign Callings)
+the same way -- neither touches `lib/admin/registry.ts`, any
+`calling_features` grant, or either page's own access gate. **To bring
+one back**: remove its table key from `HIDDEN_TABLES`, or flip
+`HIDE_STALE_ADMIN_TOOLS` to `false` for the other two (all four live
+together at the top of `app/admin/page.tsx`).
+
+Confirmed via `tsc`/`eslint`/`next build --webpack` only, same no-live-
+database-access gap as everything else in this project -- ask the user
+to check `/admin`: none of the six should appear in the index's own
+lists/sections anymore, while each of their six URLs still opens
+correctly when typed directly.
+
 **"In Charge" renamed "Planning Group," and no backfill migration is
 possible -- no migration needed, 2026-11-28.** The user's own two-part
 question: "Do we also need a migration to fill the 'In Charge' field

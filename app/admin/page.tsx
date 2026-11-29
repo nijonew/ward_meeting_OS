@@ -21,6 +21,29 @@ const SACRAMENT_CONTENT_TABLES = new Set([
   "sacrament_speakers_youth",
 ]);
 
+/**
+ * Hidden from this index for now, 2026-11-28 -- the user's own request,
+ * after running a one-off SQL check for which callings/tools had gone
+ * unused: "I want to hide the following features for now... We can
+ * note all of these in the appropriate .md file as available in case
+ * we need them, but they are basically stale at this point." Every one
+ * of these four tables is still fully functional and reachable
+ * directly at `/admin/<table>` -- this only removes them from this
+ * page's own listing, nothing else. Bring one back by removing its
+ * key from this Set. See PROJECT_CONTEXT.md's Known open items for the
+ * full list (these four plus Calling Features/Assign Callings, hidden
+ * the same way just below).
+ */
+const HIDDEN_TABLES = new Set([
+  "admin_select_options",
+  "meeting_element_notes",
+  "speaker_prayer_history_import",
+  "youth_class_teachers",
+]);
+/** Same hide, for the two bespoke "Other Admin Tools" links (Calling
+ *  Features, Assign Callings) rather than a Table Admin table key. */
+const HIDE_STALE_ADMIN_TOOLS = true;
+
 // Titles only, no per-row description (2026-10-25, the user's own
 // request) -- each table's own `description` still exists in the
 // registry and still renders once, at the top of that table's own
@@ -53,7 +76,13 @@ export default async function AdminIndexPage() {
   const canManageCallingFeatures = hasFeature(profile, "table_admin_callings");
   const canMergePeople = hasFeature(profile, "merge_people");
   const canManagePeople = hasFeature(profile, "table_admin_people");
-  const allTables = Object.values(ADMIN_TABLES).filter((t) => hasFeature(profile, t.requiredFeature as Feature));
+  // Hidden for now, same request as HIDDEN_TABLES above -- "Calling
+  // Features" and "Assign Callings" are both still fully functional at
+  // their own URLs, just not linked from this index.
+  const showCallingFeatureLinks = canManageCallingFeatures && !HIDE_STALE_ADMIN_TOOLS;
+  const allTables = Object.values(ADMIN_TABLES).filter(
+    (t) => hasFeature(profile, t.requiredFeature as Feature) && !HIDDEN_TABLES.has(t.table)
+  );
   // Alphabetical, per the user's own request (2026-10-03) -- only this
   // main list; "Sacrament Meeting Content" below and "Other Admin
   // Tools" (Meeting Templates) each keep their own existing order.
@@ -83,18 +112,18 @@ export default async function AdminIndexPage() {
         </section>
       )}
 
-      {(canManageTemplates || canVerifyLogins || canManageCallingFeatures || canManagePeople || canMergePeople) && (
+      {(canManageTemplates || canVerifyLogins || showCallingFeatureLinks || canManagePeople || canMergePeople) && (
         <section>
           <h2 className="font-display text-xl">Other Admin Tools</h2>
           <ul className="mt-3 divide-y divide-rule rounded border border-rule bg-surface">
-            {canManageCallingFeatures && (
+            {showCallingFeatureLinks && (
               <li>
                 <Link href="/admin/calling-features" className="block px-6 py-4 font-medium text-ink hover:bg-paper">
                   Calling Features
                 </Link>
               </li>
             )}
-            {canManageCallingFeatures && (
+            {showCallingFeatureLinks && (
               <li>
                 <Link href="/admin/person-callings" className="block px-6 py-4 font-medium text-ink hover:bg-paper">
                   Assign Callings
