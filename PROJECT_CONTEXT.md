@@ -7,7 +7,7 @@ publishing, announcements, youth activities.
 **Production domain (always test/verify here, never a Vercel preview URL):**
 https://ward-meeting-os.vercel.app
 
-## Current migration number: 113
+## Current migration number: 114
 
 This file was reconciled 2026-09-06 after two parallel sessions
 (`main` directly, and this repo's `claude/project-workflow-review-226b91`
@@ -2067,6 +2067,45 @@ avoid confusing the two.
   Table Admin grid.
 
 ## Known open items
+
+**Teaching Schedules' four "all ..." aggregates removed, migration
+`114`, not yet run, 2026-11-29.** The user's own reversal, right after
+Ward Events was hidden: "for youth teaching schedules lets just have
+the option for each class. no 'all classes', 'all YM', 'all YW', etc.
+just the names of each class as a feature."
+
+`teaching_schedule_all`/`_all_youth`/`_all_ym`/`_all_yw` are dropped
+from the `Feature` union (`lib/supabase/get-session-user.ts`) and
+`TEACHING_SCOPE_FEATURES` (`lib/data/teaching-assignments.ts`), down
+to the 8 remaining single-class entries (Deacons, Teachers, Priests,
+Gatherers of Light, Messengers of Hope, Builders of Faith, Elders
+Quorum, Relief Society) -- `getAccessibleClasses` needed zero code
+change, since it already just iterates `TEACHING_SCOPE_FEATURES`
+generically rather than checking any of these four keys by name.
+Migration `114` deletes the four catalog rows (`calling_features`'
+own `on delete cascade` handles any existing grants automatically,
+same precedent as migrations `061`/`113`).
+
+**Flagged, not confirmed either way**: `teaching_schedule_all` also
+granted the two ADULT classes (Elders Quorum/Relief Society), not
+just youth ones, despite the user's own request being framed as "for
+youth teaching schedules." Removed it anyway, reading "no 'all
+classes'... just the names of each class" as the controlling
+instruction -- but if any calling currently relies on it for one-click
+access to every teaching class, that calling now needs all 8
+individual features granted directly instead of the one checkbox.
+Flag if that turns out to be a real, unintended loss once the
+migration runs.
+
+Confirmed via `tsc`/`eslint`/`next build --webpack` only, same no-live-
+database-access gap as everything else in this project -- **confirm
+migration number `114` is actually free before running it**, then ask
+the user to check `/admin/calling-features`/`/admin/feature-callings`:
+the "Teaching Schedules" category should now list exactly 8 features,
+one per real class, with no "all ..." aggregate of any kind; and that
+a calling previously holding only `teaching_schedule_all` (if any did)
+is re-granted the specific individual class features it actually
+needs.
 
 **Ward Events hidden, every already-hidden feature also pulled from
 the Calling Features checklists, and the "Import callings from

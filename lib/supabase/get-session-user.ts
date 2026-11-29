@@ -87,10 +87,16 @@ export type Feature =
   // scopes directly, checkbox-style, via /admin/calling-features. See
   // TEACHING_SCOPE_FEATURES (lib/data/teaching-assignments.ts) for how
   // each key maps to real class names.
-  | "teaching_schedule_all"
-  | "teaching_schedule_all_youth"
-  | "teaching_schedule_all_ym"
-  | "teaching_schedule_all_yw"
+  //
+  // `teaching_schedule_all`/`_all_youth`/`_all_ym`/`_all_yw` removed
+  // outright, migration `114`, 2026-11-29 -- the user's own words: "for
+  // youth teaching schedules lets just have the option for each class.
+  // no 'all classes', 'all YM', 'all YW', etc. just the names of each
+  // class as a feature." Note `teaching_schedule_all` also granted the
+  // two adult classes (Elders Quorum/Relief Society), not just youth
+  // ones -- someone who previously held it for broad access now needs
+  // all 8 individual class features granted directly instead of one
+  // checkbox.
   | "teaching_schedule_deacons"
   | "teaching_schedule_teachers"
   | "teaching_schedule_priests"

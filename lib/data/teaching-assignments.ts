@@ -1,7 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { weeklyDates, nthWeekdayDates } from "@/lib/data/cadence";
 import { YOUTH_ACTIVITY_GROUPS } from "@/lib/data/youth-activity-constants";
-import { YM_CLASS_NAMES, YW_CLASS_NAMES } from "@/lib/data/class-activities-shared";
 import { getMountainTimeNow } from "@/lib/data/timezone";
 import type { Feature } from "@/lib/supabase/get-session-user";
 
@@ -40,17 +39,22 @@ export const ALL_TEACHING_CLASS_OPTIONS = [...TEACHING_CLASS_OPTIONS, ...ADULT_T
 /**
  * Which real class(es) each "Teaching Schedules" calling-feature key
  * (migration `104`, 2026-11-14) grants -- the checkbox design the user
- * asked for: "all youth, all YW, all YM, specific classes already in
- * the dropdown, relief society, elders quorum, any/all." A calling can
- * hold any combination; `getAccessibleClasses` below unions whichever
- * of these match against every feature the signed-in account's active
- * callings currently grant.
+ * originally asked for: "all youth, all YW, all YM, specific classes
+ * already in the dropdown, relief society, elders quorum, any/all." A
+ * calling can hold any combination; `getAccessibleClasses` below
+ * unions whichever of these match against every feature the signed-in
+ * account's active callings currently grant.
+ *
+ * **The four "all ..." aggregates dropped, migration `114`,
+ * 2026-11-29** -- the user's own reversal: "for youth teaching
+ * schedules lets just have the option for each class. no 'all
+ * classes', 'all YM', 'all YW', etc. just the names of each class as a
+ * feature." Every entry here is now one specific class -- whoever
+ * previously held `teaching_schedule_all` for broad access (it also
+ * covered the two adult classes, not just youth ones) needs all 8
+ * individual features granted directly instead.
  */
 export const TEACHING_SCOPE_FEATURES: { key: Feature; classes: readonly string[] }[] = [
-  { key: "teaching_schedule_all", classes: ALL_TEACHING_CLASS_OPTIONS.map((c) => c.value) },
-  { key: "teaching_schedule_all_youth", classes: TEACHING_CLASSES },
-  { key: "teaching_schedule_all_ym", classes: YM_CLASS_NAMES },
-  { key: "teaching_schedule_all_yw", classes: YW_CLASS_NAMES },
   { key: "teaching_schedule_deacons", classes: ["Deacons"] },
   { key: "teaching_schedule_teachers", classes: ["Teachers"] },
   { key: "teaching_schedule_priests", classes: ["Priests"] },
