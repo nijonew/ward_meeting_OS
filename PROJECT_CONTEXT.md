@@ -7,7 +7,7 @@ publishing, announcements, youth activities.
 **Production domain (always test/verify here, never a Vercel preview URL):**
 https://ward-meeting-os.vercel.app
 
-## Current migration number: 112
+## Current migration number: 113
 
 This file was reconciled 2026-09-06 after two parallel sessions
 (`main` directly, and this repo's `claude/project-workflow-review-226b91`
@@ -2067,6 +2067,116 @@ avoid confusing the two.
   Table Admin grid.
 
 ## Known open items
+
+**The four `<type>_template` features hidden from both Calling
+Features checklist UIs, 2026-11-29 -- no migration needed.** Direct
+follow-up to the `_planning`/`_template` coupling fix above: "'Template
+Creation' is now implied by 'Planning' in meeting sections. It can be
+hidden as a feature to give access via checkbox. Any concern with
+that?"
+
+**Real concern found and fixed before implementing, not just a cosmetic
+change**: `saveCallingFeatures`/`saveFeatureCallings` (the two
+checklist save actions) both diff the submitted checked set against
+every row actually in `calling_features` -- if a feature simply never
+renders a checkbox at all, it can never appear in the submitted
+`checked` set, so the very next Save Changes click on any calling
+already holding it would have silently stripped that grant, purely
+because nothing on screen represented it anymore. New
+`getVisibleFeatureKeys()` (`lib/data/calling-features.ts`) is the full
+catalog minus the hidden set; both save actions now require a key to
+be in THIS set before it's eligible to be added or removed at all --
+an existing hidden-feature grant is now completely untouched by either
+save path, not just invisible. `saveFeatureCallings` also rejects a
+crafted POST naming a hidden `feature_key` directly, since that page's
+own dropdown can no longer select one to submit through the normal UI.
+
+New `HIDDEN_FEATURE_KEYS` (same file): `sacrament_template`,
+`bishopric_meeting_template`, `ward_council_template`,
+`youth_council_template` -- filtered out of `getFeatureCatalogByCategory()`'s
+own output, which feeds both `/admin/calling-features` (pick a
+calling, check features) and `/admin/feature-callings` (pick a
+feature, check callings) from one shared function. **Still a real,
+functioning feature, never dropped from the `Feature` union or the
+`features` catalog itself** -- same "hide, don't delete" precedent
+already used for the six stale admin tools (2026-11-28) and distinct
+from `sacrament_viewing`'s full removal just below (that one had
+nothing left to do at all once its own cascade bug was fixed;
+`<type>_template` still gates something real -- the standalone
+`/meetings/[id]/template` page -- it's just no longer independently
+assignable through either checklist now that `<type>_planning` already
+grants the same access). A calling that already holds one of these
+four keeps it exactly as before; revoking a lone `_template` grant
+from a calling that doesn't also hold `_planning` now needs the raw
+`calling_features` Table Admin grid instead of either checklist.
+
+Confirmed via `tsc`/`eslint`/`next build --webpack` only, same no-live-
+database-access gap as everything else in this project -- ask the user
+to check: neither `/admin/calling-features` nor `/admin/feature-callings`
+offers any of the four `_template` features anymore (as a checkbox or
+as a dropdown option); and, for a calling that already holds one (if
+any do), saving that calling's checklist for an unrelated change
+doesn't strip it.
+
+**`sacrament_viewing` removed outright (migration `113`, not yet run),
+and Submit an Announcement decoupled from meeting attendance entirely,
+2026-11-29.** Closing out the same beta-testing audit as the entries
+below. The user's own words, confirming both: "viewing for sacrament
+meeting can go away. for other meetings it is the alternative to
+someone who can plan, so it needs to stay and still give access to
+submitting agenda items. submitting announcements can be its own
+permission."
+
+1. **`sacrament_viewing` dropped from the `Feature` union**
+   (`lib/supabase/get-session-user.ts`) and from the catalog
+   (migration `113`, `delete from features where key =
+   'sacrament_viewing'`, same precedent as migration `061`'s removal
+   of `sacrament_notes`/`sacrament_agenda_items` -- `calling_features`'
+   own `on delete cascade` means any calling currently holding it loses
+   the grant automatically, nothing else to clean up). Confirmed via
+   grep this was the only real-code reference left once the two
+   earlier fixes below shipped. `meetingFeature("sacrament-meeting",
+   "viewing")` (`lib/data/meeting-features.ts`) still constructs the
+   literal string via a cast -- not a lookup against the real union --
+   so no other code needed to change: `getVisibleMeetingTypesForUser`'s
+   own generic loop simply never matches it for anyone now, the exact
+   same no-further-change outcome migration `061` already established
+   for its own two removed features. **The three Bishopric Meeting/
+   Ward Council/Youth Council `<type>_viewing` features are
+   untouched** -- unlike Sacrament Meeting, each is the entire basis
+   for that type's own non-admin, calling-based read-only meeting
+   viewer (no planning required), and nothing else covers that ground.
+2. **Submit an Announcement no longer implied by "attends a meeting"
+   at all.** `canSubmitAnnouncement` (`getNavSections()`,
+   `lib/data/nav-sections.ts`) dropped its `attendsMeetings ||` entirely
+   -- now just `hasFeature(profile, "announcement_adding")`.
+   `submitAnnouncement` (`app/submit/actions.ts`) and
+   `/submit/announcement`'s own page gate
+   (`app/submit/announcement/page.tsx`) both match -- neither falls
+   back to `getVisibleMeetingTypesForUser`/`attendsCollaborativeMeeting`
+   anymore. This reverses the ORIGINAL design intent from when Submit
+   Announcement was first login-gated (2026-09-09, "the same
+   gatekeeping" as Agenda Item submission) -- a real, deliberate policy
+   change, not a bug fix: attending Bishopric Meeting/Ward Council/
+   Youth Council by calling used to be enough on its own to broadcast
+   a ward-wide announcement; now it needs the standalone
+   `announcement_adding` feature granted explicitly, same as it
+   already did for anyone who doesn't attend a meeting at all.
+   `attendsCollaborativeMeeting`'s own doc comment
+   (`lib/data/meeting-type-access.ts`) updated to match -- it's now
+   used for the "Meeting Agenda Items" tile/check only, nothing else.
+
+Confirmed via `tsc`/`eslint`/`next build --webpack` only, same no-live-
+database-access gap as everything else in this project -- **confirm
+migration number `113` is actually free before running it**, then ask
+the user to check: `sacrament_viewing` no longer appears as an option
+on `/admin/calling-features`/`/admin/feature-callings`; a calling
+holding only `bishopric_meeting_viewing` (or the Ward Council/Youth
+Council equivalent) still sees that meeting's tile and can still reach
+`/submit/agenda-item` for it; and that a calling holding
+`bishopric_meeting_planning` (or any other collaborative-meeting
+feature) but NOT `announcement_adding` no longer sees "Submit an
+Announcement" anywhere, nor can POST to `submitAnnouncement` directly.
 
 **"Meeting Agendas" removed entirely, three more nav-sections.ts
 clutter fixes made, 2026-11-29 -- no migration needed.** Direct

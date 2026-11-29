@@ -109,23 +109,35 @@ export async function getVisibleMeetingTypesForUser(
  * Of the (up to four) meeting types a signed-in account can see a tile
  * for, only the three collaborative ones -- Bishopric Meeting, Ward
  * Council, Youth Council -- represent "attending a meeting" in the
- * sense Submit an Announcement/Meeting Agenda Items care about.
+ * sense Meeting Agenda Items cares about.
  *
  * **Bug found and fixed 2026-11-29**: `getVisibleMeetingTypesForUser`
- * checks `sacrament_viewing`/`sacrament_planning` via the exact same
- * `<type>_viewing OR <type>_planning OR <type>_agenda_items` OR-check
- * it uses for the three real collaborative types -- correct for *that*
- * function's own job (deciding which type gets a tile), but every
- * caller that then treated "the list isn't empty" as "attends a
- * meeting, so also unlock Submit an Announcement / Meeting Agenda
- * Items" was wrong for Sacrament Meeting specifically: it has no
- * agenda-items workflow at all (`sacrament_agenda_items` was removed
- * outright, migration 061), and being able to view or even plan its
- * *program* isn't the same thing as attending a working meeting that
- * produces real ward business. The user's own report: granting only
- * `sacrament_viewing` to a test account made "Meeting Agenda Items"
- * and "Submit an Announcement" appear, when "I would assume that only
+ * checks `sacrament_planning` via the exact same `<type>_viewing OR
+ * <type>_planning OR <type>_agenda_items` OR-check it uses for the
+ * three real collaborative types -- correct for *that* function's own
+ * job (deciding which type gets a tile), but a caller that then
+ * treated "the list isn't empty" as "attends a meeting, so also
+ * unlock Meeting Agenda Items" was wrong for Sacrament Meeting
+ * specifically: it has no agenda-items workflow at all
+ * (`sacrament_agenda_items` was removed outright, migration 061), and
+ * being able to plan its *program* isn't the same thing as attending a
+ * working meeting that produces real ward business. The user's own
+ * report at the time: granting only `sacrament_viewing` (since
+ * removed outright, migration `113` -- it had no further purpose once
+ * the cascade this function fixes was closed) to a test account made
+ * "Meeting Agenda Items" appear too, when "I would assume that only
  * the 'Sacrament Meeting' tile would show up."
+ *
+ * **No longer used for Submit an Announcement, 2026-11-29** -- that
+ * was folded in alongside the fix above (the three collaborative
+ * types' own `<type>_viewing` already implying the ability to submit
+ * an announcement, not just submit an agenda item, matched
+ * `getVisibleMeetingTypesForUser`'s own original design rationale at
+ * the time), but the user's own later call was narrower: "submitting
+ * announcements can be its own permission." `canSubmitAnnouncement`
+ * (`getNavSections()`) and `submitAnnouncement`
+ * (`app/submit/actions.ts`) now check `announcement_adding` alone,
+ * with no fallback to meeting attendance of any kind.
  *
  * Use this instead of a bare `.length > 0` wherever the real question
  * is "does this account attend a collaborative meeting," not "which

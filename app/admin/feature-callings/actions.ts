@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getSessionUser, hasFeature } from "@/lib/supabase/get-session-user";
+import { getVisibleFeatureKeys } from "@/lib/data/calling-features";
 
 type ActionResult = { error?: string; success?: boolean };
 
@@ -37,6 +38,13 @@ export async function getCallingIdsForImport(sourceFeatureKey: string): Promise<
  * approach: only inserts/deletes rows that actually changed, so a
  * save can't leave the feature with a momentarily-empty calling list
  * partway through.
+ *
+ * **Re-checks `getVisibleFeatureKeys()`, 2026-11-29** -- the page's
+ * own feature dropdown can no longer select a hidden feature like
+ * `<type>_template` (see that function's own doc comment), but this
+ * rejects a crafted POST naming one directly too, rather than letting
+ * it rewrite that feature's entire calling list through a page that
+ * was never meant to expose it.
  */
 export async function saveFeatureCallings(_prevState: ActionResult, formData: FormData): Promise<ActionResult> {
   const { profile } = await getSessionUser();
@@ -44,6 +52,7 @@ export async function saveFeatureCallings(_prevState: ActionResult, formData: Fo
 
   const featureKey = String(formData.get("feature_key") ?? "");
   if (!featureKey) return { error: "Missing feature." };
+  if (!(await getVisibleFeatureKeys()).has(featureKey)) return { error: "This feature can't be managed here." };
 
   const supabase = await createClient();
 

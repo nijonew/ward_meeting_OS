@@ -129,7 +129,14 @@ export const getNavSections = cache(async (): Promise<NavSection[]> => {
     if (links.length > 0) sections.push({ title: "My meetings", links });
   }
 
-  const canSubmitAnnouncement = attendsMeetings || hasFeature(profile, "announcement_adding");
+  // No longer implied by attendsMeetings, 2026-11-29 -- the user's own
+  // words, closing out the viewing/_template audit: "submitting
+  // announcements can be its own permission." Attending a real
+  // collaborative meeting by calling no longer unlocks Submit an
+  // Announcement on its own; `announcement_adding` is the only path
+  // now, same as it's always been the only path for someone who
+  // doesn't attend any meeting at all.
+  const canSubmitAnnouncement = hasFeature(profile, "announcement_adding");
   const canAnnouncementManagement = hasFeature(profile, "announcement_management");
 
   // "Meeting Agendas" (the one tile here that just re-linked to

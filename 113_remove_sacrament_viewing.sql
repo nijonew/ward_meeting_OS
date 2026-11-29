@@ -1,0 +1,26 @@
+-- 113_remove_sacrament_viewing.sql
+--
+-- Removes `sacrament_viewing` from the feature catalog (migration
+-- `060`, confirmed run) -- the user's own beta-testing audit found it
+-- only ever had one real effect: unlocking a redundant "Sacrament
+-- Meeting" tile under "My meetings" that duplicated content already
+-- reachable another, better-scoped way (an admin's own
+-- sacrament_planning/sacrament_conducting, sacrament_program_view's
+-- dedicated early-access preview, or no feature at all once it's
+-- public on the day of the meeting). Unlike the three Bishopric
+-- Meeting/Ward Council/Youth Council <type>_viewing features (kept --
+-- "for other meetings it is the alternative to someone who can plan,
+-- so it needs to stay"), Sacrament Meeting has no non-admin
+-- calling-based agenda viewer for sacrament_viewing to be the
+-- alternative to -- its one real non-admin surface, the public
+-- program, needs no feature at all.
+--
+-- `calling_features.feature_key` is `references features(key) on
+-- delete cascade`, so deleting this one catalog row also removes any
+-- grant of it to any calling automatically -- nothing extra to clean
+-- up there. Same precedent as migration `061`'s removal of
+-- `sacrament_notes`/`sacrament_agenda_items`.
+--
+-- Idempotent: safe to re-run.
+
+delete from features where key = 'sacrament_viewing';

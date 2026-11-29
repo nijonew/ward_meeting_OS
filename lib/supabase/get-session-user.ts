@@ -29,10 +29,30 @@ import { createClient } from "./server";
  * (Submit an Agenda Item already excludes Sacrament Meeting from its
  * own dropdown) -- both were speculative, never actually wired to
  * anything real for this meeting type.
+ *
+ * `sacrament_viewing` removed the same way, migration `113`, 2026-11-29
+ * -- the user's own beta-testing audit found it only ever did one
+ * thing (unlock a redundant "Sacrament Meeting" tile under "My
+ * meetings"), and every real way to actually see the program already
+ * has its own, better-scoped feature: an admin's own
+ * `sacrament_planning`/`sacrament_conducting`, `sacrament_program_view`
+ * for an early-access preview, or no feature at all once it's public.
+ * Unlike the three Bishopric Meeting/Ward Council/Youth Council
+ * `<type>_viewing` features (kept -- the user's own words: "for other
+ * meetings it is the alternative to someone who can plan, so it needs
+ * to stay"), Sacrament Meeting has no non-admin calling-based viewer
+ * for `<type>_viewing` to be the alternative *to* -- its one real
+ * non-admin surface, the public program, needs no feature at all.
+ * `meetingFeature("sacrament-meeting", "viewing")` (lib/data/meeting-features.ts)
+ * still constructs the literal string via a cast, same as it already
+ * did for the removed `sacrament_notes`/`sacrament_agenda_items` --
+ * nothing can ever hold that key again, so every existing check
+ * against it (getVisibleMeetingTypesForUser's own loop) simply never
+ * matches for Sacrament Meeting's own `viewing` slot now, same already-
+ * established, no-further-code-change precedent as those two.
  */
 export type Feature =
   // Sacrament Meeting
-  | "sacrament_viewing"
   | "sacrament_planning"
   | "sacrament_template"
   | "sacrament_music"

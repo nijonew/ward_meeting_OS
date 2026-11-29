@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getSessionUser, hasFeature } from "@/lib/supabase/get-session-user";
+import { getVisibleFeatureKeys } from "@/lib/data/calling-features";
 
 type ActionResult = { error?: string; success?: boolean };
 
@@ -47,6 +48,17 @@ export async function getCallingFeatureKeysForImport(sourceCallingId: string): P
  * with momentarily zero features granted partway through, and so an
  * unrelated concurrent read of this calling's features never sees a
  * false "nothing granted" gap.
+ *
+ * **Scoped to `getVisibleFeatureKeys()`, 2026-11-29** -- once the four
+ * `<type>_template` keys were hidden from this checklist (see that
+ * function's own doc comment), the submitted `checked` set could
+ * never contain any of them -- without this scoping, a calling
+ * already holding one would have had it silently stripped the very
+ * next time anyone saved this form, purely because no checkbox for it
+ * was ever rendered. Both `toAdd`/`toRemove` now require the key to
+ * actually be a visible, checkbox-able one -- a hidden feature's
+ * existing grant is untouched by this action either way, and a
+ * crafted POST can't add one through here either.
  */
 export async function saveCallingFeatures(_prevState: ActionResult, formData: FormData): Promise<ActionResult> {
   const { profile } = await getSessionUser();
@@ -58,6 +70,7 @@ export async function saveCallingFeatures(_prevState: ActionResult, formData: Fo
   const supabase = await createClient();
 
   const checked = new Set(formData.getAll("feature").map(String));
+  const visibleKeys = await getVisibleFeatureKeys();
 
   const { data: existingRows, error: fetchError } = await supabase
     .from("calling_features")
@@ -68,8 +81,8 @@ export async function saveCallingFeatures(_prevState: ActionResult, formData: Fo
 
   const existing = new Set((existingRows ?? []).map((r) => r.feature_key as string));
 
-  const toAdd = Array.from(checked).filter((key) => !existing.has(key));
-  const toRemove = Array.from(existing).filter((key) => !checked.has(key));
+  const toAdd = Array.from(checked).filter((key) => visibleKeys.has(key) && !existing.has(key));
+  const toRemove = Array.from(existing).filter((key) => visibleKeys.has(key) && !checked.has(key));
 
   if (toAdd.length > 0) {
     const { error } = await supabase

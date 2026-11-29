@@ -32,6 +32,34 @@ const CATEGORY_ORDER = [
 ];
 
 /**
+ * Hidden from both checklist UIs (`/admin/calling-features`,
+ * `/admin/feature-callings`), 2026-11-29 -- "'Template Creation' is
+ * now implied by 'Planning' in meeting sections. It can be hidden as
+ * a feature to give access via checkbox" (the user's own request,
+ * right after `requireTemplateFeature`/`/meetings/[id]/template`'s
+ * own gate started accepting `<type>_planning` as an alternate path to
+ * the same agenda-editor access -- see that fix's own doc comment).
+ *
+ * **Still a real, functioning feature, same "hide, don't delete"
+ * precedent as the six stale admin tools (2026-11-28)** -- never
+ * dropped from the `Feature` union or the `features` catalog, so a
+ * calling that already holds one of these four keeps it exactly as
+ * before; this only stops it from being independently granted or
+ * revoked through either checklist going forward. `getVisibleFeatureKeys`
+ * below is what actually protects an existing grant from this: both
+ * `saveCallingFeatures`/`saveFeatureCallings` scope their own add/
+ * remove diff to this visible set, so a hidden feature's existing
+ * row can never be silently stripped just because no checkbox for it
+ * was ever rendered on the submitted form.
+ */
+const HIDDEN_FEATURE_KEYS = new Set<string>([
+  "sacrament_template",
+  "bishopric_meeting_template",
+  "ward_council_template",
+  "youth_council_template",
+]);
+
+/**
  * The full ~58-feature catalog, grouped by category in the fixed
  * display order above and sorted by each feature's own `sort_order`
  * within its category -- feeds the Calling Features checklist
@@ -68,6 +96,7 @@ export async function getFeatureCatalogByCategory(): Promise<FeatureCategory[]> 
 
   const byCategory = new Map<string, FeatureCatalogItem[]>();
   for (const row of data) {
+    if (HIDDEN_FEATURE_KEYS.has(row.key)) continue;
     const list = byCategory.get(row.category) ?? [];
     list.push({ key: row.key as Feature, label: row.label });
     byCategory.set(row.category, list);
@@ -86,6 +115,21 @@ export async function getFeatureCatalogByCategory(): Promise<FeatureCategory[]> 
   }
 
   return ordered;
+}
+
+/**
+ * Every feature key the checklist UIs can actually render a checkbox
+ * for -- every real catalog key except the hidden ones above. Used by
+ * `saveCallingFeatures`/`saveFeatureCallings` (2026-11-29) to scope
+ * their own add/remove diff: a feature not in this set is never
+ * eligible to be added OR removed through either save action,
+ * regardless of what the submitted form data says, so a hidden
+ * feature's existing grant can't be silently stripped just because no
+ * checkbox for it was ever on screen.
+ */
+export async function getVisibleFeatureKeys(): Promise<Set<string>> {
+  const data = await fetchFeatureCatalogRows();
+  return new Set(data.filter((row) => !HIDDEN_FEATURE_KEYS.has(row.key)).map((row) => row.key));
 }
 
 /** Which features a specific calling currently grants -- the

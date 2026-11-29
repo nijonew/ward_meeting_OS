@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getOrCreateMeetingId } from "@/lib/data/meetings";
 import { nextAgendaItemSortOrder } from "@/lib/data/bishopric-meeting";
 import { getSessionUser, hasFeature } from "@/lib/supabase/get-session-user";
-import { getVisibleMeetingTypesForUser, attendsCollaborativeMeeting } from "@/lib/data/meeting-type-access";
+import { getVisibleMeetingTypesForUser } from "@/lib/data/meeting-type-access";
 import type { MeetingTypeSlug } from "@/lib/types";
 import { parseAnnouncementFormData } from "@/lib/data/announcements";
 
@@ -61,6 +61,16 @@ function deriveTitle(description: string): string {
  * form-based editor's own `updateAnnouncement`
  * (`app/announcements/actions.ts`) so the two can't drift apart on how
  * a field gets read/validated.
+ *
+ * **No longer unlocked by "attends a meeting," 2026-11-29** -- the
+ * user's own words, closing out the same day's viewing/_template
+ * audit: "submitting announcements can be its own permission."
+ * `announcement_adding` is now the one and only gate (re-checked here
+ * even though the page already enforces it too, same defense-in-depth
+ * reasoning as submitAgendaItem's own per-target check) -- attending a
+ * real collaborative meeting by calling no longer implies this on its
+ * own, closing the real server-side gap the earlier same-day fix only
+ * narrowed (excluding Sacrament Meeting) rather than removed outright.
  */
 export async function submitAnnouncement(formData: FormData) {
   const supabase = await createClient();
@@ -68,20 +78,11 @@ export async function submitAnnouncement(formData: FormData) {
   if (!user) redirect("/login");
 
   if (!hasFeature(profile, "announcement_adding")) {
-    // Bug found and fixed 2026-11-29: must be a real collaborative
-    // meeting attendee, not just "visible types isn't empty" -- holding
-    // only sacrament_viewing/sacrament_planning used to be enough to
-    // pass this check on its own, letting someone with no real
-    // meeting-attendance access submit a ward-wide announcement. See
-    // attendsCollaborativeMeeting's own doc comment.
-    const allowedTypes = await getVisibleMeetingTypesForUser(user.id, profile?.features);
-    if (!attendsCollaborativeMeeting(allowedTypes)) {
-      redirect(
-        `/submit/announcement?error=${encodeURIComponent(
-          "Announcement submission is limited to those who attend a meeting by calling."
-        )}`
-      );
-    }
+    redirect(
+      `/submit/announcement?error=${encodeURIComponent(
+        "Announcement submission requires the Submit an Announcement feature on your calling."
+      )}`
+    );
   }
 
   const parsed = parseAnnouncementFormData(formData);
