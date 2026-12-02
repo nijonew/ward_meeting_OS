@@ -202,29 +202,64 @@ export const getSessionUser = cache(async () => {
     return { user: null, profile: null as SessionProfile | null };
   }
 
-  const [{ data: profileRow }, { data: personRow }] = await Promise.all([
+  // Two waves, not three (2026-12-02). This used to be: auth, then
+  // profiles+people, then a separate callings query that needed
+  // person.id from the wave before it. Since this function runs on
+  // essentially every page in the app, that third sequential round trip
+  // was pure latency on every single navigation -- it measured 411-695ms
+  // total while chasing /admin/people's slow render.
+  //
+  // The callings lookup is now embedded in the people query (PostgREST
+  // resolves it through callings.current_holder_id -> people.id), so it
+  // no longer has to wait for person.id to come back first. `auth.getUser()`
+  // above deliberately stays its own wave: it is what actually validates
+  // the JWT against the auth server, and getSession() -- which would read
+  // the cookie with no verification -- is not a safe substitute.
+  const [{ data: profileRow }, personResult] = await Promise.all([
     supabase.from("profiles").select("display_name, email").eq("id", user.id).maybeSingle(),
-    supabase.from("people").select("id, name").eq("profile_id", user.id).maybeSingle(),
+    supabase
+      .from("people")
+      .select("id, name, callings(active, calling_features(feature_key))")
+      .eq("profile_id", user.id)
+      .maybeSingle(),
   ]);
-  const person = personRow as { id: string; name: string | null } | null;
+
+  // Surfaced rather than swallowed, on purpose. A failure here silently
+  // produces an EMPTY feature set, which looks exactly like "this account
+  // holds no features" and would strip every account's access at once --
+  // the same shape as the 2026-10-04 incident where migration 058 ran
+  // ahead of its code deploy and nobody could get in. If this ever fires,
+  // it needs to be loud in the logs.
+  if (personResult.error) {
+    console.error("getSessionUser: people+callings query failed:", personResult.error.message);
+  }
+
+  type CallingRow = {
+    active: boolean | null;
+    calling_features: { feature_key: Feature }[] | { feature_key: Feature } | null;
+  };
+  const person = personResult.data as
+    | { id: string; name: string | null; callings?: CallingRow[] | CallingRow | null }
+    | null;
 
   const features = new Set<Feature>();
-  if (person) {
-    const { data: rows } = await supabase
-      .from("callings")
-      .select("calling_features(feature_key)")
-      .eq("current_holder_id", person.id)
-      .eq("active", true);
-
-    type Row = { calling_features: { feature_key: Feature }[] | { feature_key: Feature } | null };
-    for (const row of (rows ?? []) as unknown as Row[]) {
-      const entries = Array.isArray(row.calling_features)
-        ? row.calling_features
-        : row.calling_features
-          ? [row.calling_features]
-          : [];
-      for (const entry of entries) features.add(entry.feature_key);
-    }
+  // `active` is filtered here rather than in the query: narrowing an
+  // embedded resource server-side needs PostgREST's own !inner/embedded-
+  // filter syntax, and an inactive calling is a couple of rows at most.
+  // Same result as the old `.eq("active", true)`.
+  const callingRows = Array.isArray(person?.callings)
+    ? person.callings
+    : person?.callings
+      ? [person.callings]
+      : [];
+  for (const row of callingRows) {
+    if (!row.active) continue;
+    const entries = Array.isArray(row.calling_features)
+      ? row.calling_features
+      : row.calling_features
+        ? [row.calling_features]
+        : [];
+    for (const entry of entries) features.add(entry.feature_key);
   }
 
   // `profiles.display_name` has no producer anywhere in this app --
