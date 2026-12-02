@@ -5,8 +5,10 @@ import type { AdminColumnConfig, AdminOption } from "@/lib/admin/types";
 import { MeetingDatePicker } from "./MeetingDatePicker";
 import { MultiSelectDropdown } from "./MultiSelectDropdown";
 import { ColumnFilterDropdown } from "@/components/ColumnFilterDropdown";
+import { ColumnResizeHandle } from "@/components/ColumnResizeHandle";
 import { DualScrollbar } from "@/components/DualScrollbar";
 import { usePersistedSortFilter } from "@/lib/hooks/use-persisted-sort-filter";
+import { useResizableColumns } from "@/lib/hooks/use-resizable-columns";
 import { MULTI_SELECT_SEPARATOR } from "@/lib/data/announcement-constants";
 
 /**
@@ -64,7 +66,37 @@ function compareValues(a: string, b: string): number {
   return a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
 }
 
-const INPUT_CLASS = "w-full min-w-[6rem] max-w-[16rem] rounded border border-rule bg-paper px-2 py-1 text-xs text-ink";
+/** `w-full` with no min/max of its own, 2026-12-02 (see this file's own
+ *  "drag-to-resize" comment below) -- the column's own `<col>` width is
+ *  now the one thing that actually varies, matching
+ *  CallingPlanningGridForm's identical simplification: a second, fixed
+ *  width tier would only fight the resize the moment a column's
+ *  dragged width disagreed with it. */
+const INPUT_CLASS = "w-full rounded border border-rule bg-paper px-2 py-1 text-xs text-ink";
+
+/** First-visit-only starting width (px) for a column, by type -- see
+ *  CallingPlanningGridForm's own 2026-11-28 comment for the full
+ *  "drag-to-resize" reasoning. Unlike that grid's own fixed, hand-
+ *  picked per-column map, this one has to produce a reasonable default
+ *  for ANY table's column config (Table Admin covers ~20 tables, each
+ *  with its own column set), so it goes by column *type* instead:
+ *  short, fixed-shape fields (checkboxes, dates, numbers) start narrow,
+ *  free-text/select/lookup fields start wider. */
+function defaultWidthForColumn(column: AdminColumnConfig): number {
+  if (column.type === "boolean") return column.booleanAsText ? 130 : 90;
+  if (column.type === "presence_indicator") return 120;
+  if (column.type === "date" || column.type === "time") return 150;
+  if (column.type === "number") return 110;
+  if (column.type === "multi_select") return 220;
+  if (column.type === "long_text" || (column.type === "text" && column.wrap)) return 260;
+  if (column.type === "image") return 170;
+  if (column.type === "reverse_lookup") return 200;
+  return 190;
+}
+const MIN_COLUMN_WIDTH = 90;
+/** Fixed, non-resizable -- just wide enough for "Delete"/"Archive" on
+ *  an existing row, or "Add" on the trailing blank one. */
+const ACTION_COLUMN_WIDTH = 90;
 
 /**
  * Generic spreadsheet-style grid for one table: every row's cells are
@@ -120,6 +152,22 @@ const INPUT_CLASS = "w-full min-w-[6rem] max-w-[16rem] rounded border border-rul
  * excludes hides that row immediately, matching Calling Planning's own
  * "if I move something to complete I'd like that row to disappear"
  * behavior.
+ *
+ * **Columns gained real, drag-to-resize widths, 2026-12-02** (the
+ * user's own request, applying Calling Planning's own mechanism to
+ * every other "favorite grid format" page: "Lets do 1-4" -- this was
+ * item 1, the single biggest win, since it's one component behind
+ * ~20 `/admin/<table>` pages plus Manage Announcements and Music
+ * Planning). Same `table-layout: fixed` + `<colgroup>` +
+ * `useResizableColumns`/`ColumnResizeHandle` wiring -- see
+ * CallingPlanningGridForm's own 2026-11-28 comment for the full
+ * reasoning. The one real difference from that grid: Calling Planning
+ * hand-picks a starting width per column since it only ever has the
+ * same 7; this component has to produce a sane default for ANY
+ * table's column config, so `defaultWidthForColumn` picks one by
+ * column *type* instead (see that function's own comment). Widths are
+ * persisted per table (`table-admin-<table>-column-widths`), matching
+ * this component's own existing per-table sort/filter key.
  */
 export function AdminTableEditor({
   table,
@@ -165,6 +213,23 @@ export function AdminTableEditor({
   const [justSaved, setJustSaved] = useState(false);
   const [pending, startTransition] = useTransition();
   const { sort, setSort, filters, setFilters } = usePersistedSortFilter<string>(`table-admin-${table}-sort-filter`, userId);
+  // Per-column drag-to-resize widths, persisted the same way -- see
+  // this component's own 2026-12-02 doc comment above. `columns` is
+  // stable for the life of this mounted instance (switching tables
+  // navigates to a different /admin/[table] URL, which remounts this
+  // component), so a fresh `defaultWidths` object each render is fine
+  // -- useResizableColumns only ever reads it once, at mount.
+  const defaultWidths = useMemo(
+    () => Object.fromEntries(columns.map((c) => [c.column, defaultWidthForColumn(c)])),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- columns is stable for the life of this mounted instance (see comment above)
+    [table]
+  );
+  const { widths, resizeColumn, resetColumn } = useResizableColumns<string>(
+    `table-admin-${table}-column-widths`,
+    defaultWidths,
+    userId
+  );
+  const totalTableWidth = columns.reduce((sum, c) => sum + (widths[c.column] ?? defaultWidthForColumn(c)), 0) + ACTION_COLUMN_WIDTH;
   const anyDirty = Object.keys(drafts).length > 0;
 
   const toggleSort = (columnKey: string) => {
@@ -372,11 +437,17 @@ export function AdminTableEditor({
   return (
     <div className="rounded border border-rule bg-surface p-6">
       <DualScrollbar>
-      <table className="w-full text-sm">
+      <table className="text-sm" style={{ tableLayout: "fixed", width: totalTableWidth }}>
+        <colgroup>
+          {columns.map((c) => (
+            <col key={c.column} style={{ width: widths[c.column] ?? defaultWidthForColumn(c) }} />
+          ))}
+          <col style={{ width: ACTION_COLUMN_WIDTH }} />
+        </colgroup>
         <thead>
           <tr className="border-b border-rule text-left font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">
             {columns.map((c) => (
-              <th key={c.column} className="pb-2 pr-3">
+              <th key={c.column} className="relative pb-2 pr-4">
                 <div className="flex items-center">
                   <button
                     type="button"
@@ -395,6 +466,10 @@ export function AdminTableEditor({
                     onChange={(next) => setFilters((prev) => ({ ...prev, [c.column]: next }))}
                   />
                 </div>
+                <ColumnResizeHandle
+                  onResize={(deltaX) => resizeColumn(c.column, deltaX, MIN_COLUMN_WIDTH)}
+                  onReset={() => resetColumn(c.column)}
+                />
               </th>
             ))}
             <th className="pb-2" />
@@ -413,7 +488,7 @@ export function AdminTableEditor({
               {columns.map((c) => (
                 <td key={c.column} className="py-2 pr-3">
                   {c.type === "reverse_lookup" ? (
-                    <span className="block max-w-[16rem] whitespace-normal break-words text-xs text-ink-muted">
+                    <span className="block w-full whitespace-normal break-words text-xs text-ink-muted">
                       {reverseLookupValues?.[c.column]?.[row.id] || "—"}
                     </span>
                   ) : c.type === "presence_indicator" ? (

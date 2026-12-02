@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useActionState } from "react";
 import { saveAssignmentGrid } from "@/app/rotations/actions";
+import { ColumnResizeHandle } from "@/components/ColumnResizeHandle";
 import { DualScrollbar } from "@/components/DualScrollbar";
+import { useResizableColumns } from "@/lib/hooks/use-resizable-columns";
 import type { GridColumn, GridRow } from "@/lib/data/rotations";
 // UNLISTED_CALLING_VALUE comes from the pure, server-free sibling file,
 // not from "@/lib/data/rotations" directly -- that module imports
@@ -17,6 +19,16 @@ import { UNLISTED_CALLING_VALUE } from "@/lib/data/rotations-shared";
 import type { MeetingTypeSlug } from "@/lib/types";
 
 const initialState: { error?: string; success?: boolean; clearedVacant?: number } = {};
+
+/** First-visit-only starting widths (px) -- see
+ *  CallingPlanningGridForm's own 2026-11-28 comment for the full
+ *  reasoning. "meeting" (a short formatted date) stays narrow; every
+ *  role column starts wider, since a calling name picked from its own
+ *  dropdown can run long ("Stake High Councilor (Area)"). */
+const MEETING_COLUMN_KEY = "meeting";
+const MEETING_COLUMN_WIDTH = 140;
+const ROLE_COLUMN_DEFAULT_WIDTH = 220;
+const MIN_COLUMN_WIDTH = 90;
 
 function formatDate(iso: string) {
   return new Date(`${iso}T00:00:00`).toLocaleDateString("en-US", {
@@ -61,7 +73,7 @@ function CallingCell({ name, callings, value }: { name: string; callings: { id: 
       key={value}
       name={name}
       defaultValue={value}
-      className="w-full min-w-[9rem] rounded border border-rule bg-paper px-2 py-1.5 text-xs text-ink"
+      className="w-full rounded border border-rule bg-paper px-2 py-1.5 text-xs text-ink"
     >
       <option value="">Unassigned</option>
       {options.map((c) => (
@@ -101,15 +113,32 @@ function CallingCell({ name, callings, value }: { name: string; callings: { id: 
  * ActivitiesTable, TeachingGridForm, and the Dashboard meeting list) --
  * see CallingPlanningGridForm's own comment for the full reasoning
  * (including why gray striping was revised to this warm accent tint).
+ *
+ * **Columns gained real, drag-to-resize widths, 2026-12-02** (the
+ * user's own request, applying Calling Planning's own mechanism to
+ * every other "favorite grid format" page: "Lets do 1-4"). Same
+ * `table-layout: fixed` + `<colgroup>` + `useResizableColumns`/
+ * `ColumnResizeHandle` wiring -- see CallingPlanningGridForm's own
+ * 2026-11-28 comment for the full reasoning. `columns` is dynamic
+ * (varies by `meetingTypeSlug`, which switches via a full page
+ * navigation, not client-side state, so this component always
+ * remounts when it changes) -- widths are keyed and persisted per
+ * `meetingTypeSlug` so Sacrament Meeting's own 3 role columns don't
+ * clobber Bishopric Meeting's 4.
  */
 export function AssignmentGridForm({
   meetingTypeSlug,
   columns,
   rows,
+  userId,
 }: {
   meetingTypeSlug: MeetingTypeSlug;
   columns: GridColumn[];
   rows: GridRow[];
+  /** The signed-in account's own id, so this grid's remembered column
+   *  widths are scoped per person rather than shared by whoever last
+   *  touched it on the same browser -- see useResizableColumns. */
+  userId?: string | null;
 }) {
   const boundSave = saveAssignmentGrid.bind(null, meetingTypeSlug);
   const [state, formAction, pending] = useActionState(boundSave, initialState);
@@ -127,24 +156,51 @@ export function AssignmentGridForm({
     if (state.success && dirty) setDirty(false);
   }
 
+  const defaultWidths = useMemo(() => {
+    const result: Record<string, number> = { [MEETING_COLUMN_KEY]: MEETING_COLUMN_WIDTH };
+    for (const c of columns) result[c.key] = ROLE_COLUMN_DEFAULT_WIDTH;
+    return result;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- columns is stable for the life of this mounted instance (see doc comment above)
+  }, [meetingTypeSlug]);
+  const { widths, resizeColumn, resetColumn } = useResizableColumns<string>(
+    `rotations-grid-column-widths::${meetingTypeSlug}`,
+    defaultWidths,
+    userId
+  );
+  const totalTableWidth = (widths[MEETING_COLUMN_KEY] ?? MEETING_COLUMN_WIDTH) + columns.reduce((sum, c) => sum + (widths[c.key] ?? ROLE_COLUMN_DEFAULT_WIDTH), 0);
+
   return (
     <form action={formAction} onChange={() => setDirty(true)}>
       <div className="mt-4">
         <DualScrollbar>
-        <table className="w-full border-collapse text-sm">
+        <table className="border-collapse text-sm" style={{ tableLayout: "fixed", width: totalTableWidth }}>
+          <colgroup>
+            <col style={{ width: widths[MEETING_COLUMN_KEY] ?? MEETING_COLUMN_WIDTH }} />
+            {columns.map((c) => (
+              <col key={c.key} style={{ width: widths[c.key] ?? ROLE_COLUMN_DEFAULT_WIDTH }} />
+            ))}
+          </colgroup>
           <thead>
             <tr>
-              <th className="px-2 py-2 text-left font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">
+              <th className="relative py-2 pl-2 pr-4 text-left font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">
                 Meeting
+                <ColumnResizeHandle
+                  onResize={(deltaX) => resizeColumn(MEETING_COLUMN_KEY, deltaX, MIN_COLUMN_WIDTH)}
+                  onReset={() => resetColumn(MEETING_COLUMN_KEY)}
+                />
               </th>
               {columns.map((c) => (
-                <th key={c.key} className="px-2 py-2 text-left font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">
+                <th key={c.key} className="relative py-2 pl-2 pr-4 text-left font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">
                   {c.label}
                   {c.eligibleCallings.length === 0 && (
                     <span className="mt-0.5 block normal-case tracking-normal text-danger">
                       No callings configured for this role
                     </span>
                   )}
+                  <ColumnResizeHandle
+                    onResize={(deltaX) => resizeColumn(c.key, deltaX, MIN_COLUMN_WIDTH)}
+                    onReset={() => resetColumn(c.key)}
+                  />
                 </th>
               ))}
             </tr>

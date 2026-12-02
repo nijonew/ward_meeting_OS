@@ -2068,6 +2068,107 @@ avoid confusing the two.
 
 ## Known open items
 
+**Drag-to-resize columns extended to three more "favorite grid format"
+pages plus Table Admin's own generic grid, 2026-12-02 -- no migration
+needed.** The user's own request, right after trying the mechanism
+first built for Calling Planning (2026-11-28): "I love the column
+resize function we applied to the calling planning page... Please
+propose which pages make sense to you and which dont." A survey of
+every grid-shaped page in the app (table structure, column count,
+free-text vs. fixed-shape content) turned up four real candidates
+(by far the biggest being Table Admin's own `AdminTableEditor`, since
+it's one shared component behind ~20 `/admin/<table>` pages plus
+Manage Announcements and Music Planning) and several pages that don't
+fit the shape at all -- the Sacrament/collaborative meeting agenda
+grid (`AgendaGridForm.tsx`, a label+value row list with no real
+"column" concept), the Dashboard meeting list, Meeting Cancellations/
+Ward Events/Youth Activity Cancellations (no `<table>` at all, just
+add/remove lists), the calling-features-style checklist pages, Verify
+Logins/Archived People/Merge People (short fixed-shape rows), and the
+Calendar (a month grid of day-squares). The user approved all four
+real candidates at once ("Lets do 1-4").
+
+Same shared infrastructure as Calling Planning, reused as-is with no
+changes needed to either: `useResizableColumns`
+(`lib/hooks/use-resizable-columns.ts`, localStorage-persisted
+per-column pixel widths, per signed-in account) and
+`ColumnResizeHandle` (`components/ColumnResizeHandle.tsx`, the actual
+drag strip). Each of the four grids switched from `table-layout: auto`
+to `table-layout: fixed` with a real `<colgroup>`, same as that
+original build -- and each field's own fixed CSS width tier (a
+`min-w`/`max-w` class fighting the browser's own auto-sizing) was
+dropped in favor of a plain `w-full`, letting the column's own
+`<col>` width be the one thing that actually controls sizing, exactly
+matching Calling Planning's own simplification.
+
+1. **Table Admin's generic grid** (`components/admin/AdminTableEditor.tsx`
+   -- `/admin/<table>`, `/announcements`, `/music`). The one genuinely
+   new piece here: since this single component serves ~20+ different
+   tables, each with its own column set, there's no way to hand-pick a
+   starting width per column the way Calling Planning does for its
+   fixed 7 -- new `defaultWidthForColumn(column)` picks a sane default
+   by column *type* instead (boolean/date/time/number narrow,
+   multi_select/long_text/wrapped-text/reverse_lookup wider, a plain
+   select/foreign_key/text column in between). Widths persist per
+   table (`table-admin-<table>-column-widths`, matching that table's
+   own existing sort/filter key). The reverse_lookup cell's own
+   `max-w-[16rem]` cap (a real column could show a comma-joined list
+   of callings) was dropped to `w-full` for the same reason.
+2. **Youth Teaching Planning / Elders Quorum & Relief Society Teaching**
+   (`components/youth-teaching-planning/TeachingGridForm.tsx` --
+   `/youth-teaching-planning`, `/adult-teaching-planning`). Widths are
+   keyed per `teachingClass` (`teaching-grid-column-widths::<class>`),
+   not just one shared key -- `/adult-teaching-planning` renders two
+   independent instances of this same component side by side (Elders
+   Quorum and Relief Society), which need their own remembered widths
+   rather than clobbering each other's. Gained a new `userId` prop
+   (threaded from both pages' own already-fetched `getSessionUser()`
+   result) purely to scope that persistence per account, same reason
+   every other resizable/sort-filter grid already takes one.
+3. **Youth Activities** (`components/youth-activities/ActivitiesTable.tsx`
+   -- Upcoming Activities, Combined YM, Combined YM/YW, Combined YW).
+   The one real wrinkle: this component has two *conditionally*
+   rendered extra columns beyond its base 6 (Confirmed when `editable`,
+   Overwrite when `showOverwriteColumn`) plus a `sticky right-0` Delete
+   column at the end -- the first two got the identical resize
+   treatment as every other column (folded into one combined
+   `resizableColumns` list for the colgroup/widths bookkeeping); the
+   sticky Delete column deliberately did NOT -- resizing a
+   `position: sticky` cell would mean its own pinned background has to
+   track whatever width it's dragged to, for a column nobody actually
+   drags in practice, so it stays a fixed `DELETE_COLUMN_WIDTH` (110px),
+   same "Delete stays fixed" precedent Calling Planning's own grid
+   already set. Widths persist under `<storageKey>::column-widths`,
+   reusing each page's already-distinct `storageKey` prop (already
+   required, already unique per one of the four pages).
+4. **Assignment Rotations** (`components/rotations/AssignmentGridForm.tsx`
+   -- `/rotations`). `columns` is dynamic here (3 role columns for
+   Sacrament Meeting, 3-4 for Bishopric Meeting/Ward Council/Youth
+   Council) -- widths are keyed per `meetingTypeSlug`
+   (`rotations-grid-column-widths::<slug>`), and the fixed leading
+   "Meeting" (date) column got its own resizable entry too rather than
+   staying a fixed width, for consistency with the other three grids.
+   Gained a new `userId` prop (threaded from `/rotations`' own
+   `getSessionUser()` call) for the same per-account scoping reason as
+   Youth Teaching Planning above. Every role `<select>`'s own
+   `min-w-[9rem]` was dropped to `w-full` -- a calling name like "Stake
+   High Councilor (Area)" now has real room to show once its column is
+   dragged wide enough, instead of being clipped by a floor that no
+   longer matches the column's own width.
+
+Confirmed via `tsc`/`eslint`/`next build --webpack` only, same no-live-
+database-access gap as everything else in this project (this working
+copy has no `.env.local`, so a live drag-to-resize check wasn't
+possible here either) -- ask the user to check each of the seven real
+destinations (`/admin/<table>` for a few different tables,
+`/announcements`, `/music`, `/youth-teaching-planning`,
+`/adult-teaching-planning`, all four Youth Activities pages, and
+`/rotations`): the same thin drag strip from Calling Planning should
+now show on every column's own right edge (hover highlights it,
+double-click resets it), dragging should resize smoothly, and a page
+refresh should keep whatever width was last dragged, scoped per table/
+class/page/meeting-type as described above.
+
 **Bug found and fixed 2026-12-01: a password-reset email link took a
 ward member back to a bare `/login` page instead of the "set a new
 password" form -- no migration needed, but needs one manual Supabase

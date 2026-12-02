@@ -2,10 +2,36 @@
 
 import { useState, useActionState } from "react";
 import { saveTeachingGrid } from "@/app/youth-teaching-planning/actions";
+import { ColumnResizeHandle } from "@/components/ColumnResizeHandle";
 import { DualScrollbar } from "@/components/DualScrollbar";
+import { useResizableColumns } from "@/lib/hooks/use-resizable-columns";
 import type { TeachingGridRow } from "@/lib/data/teaching-assignments";
 
 const initialState: { error?: string; success?: boolean } = {};
+
+const COLUMNS = [
+  { key: "sunday", label: "Sunday" },
+  { key: "teacher", label: "Teacher" },
+  { key: "topic", label: "Topic" },
+  { key: "notes", label: "Notes" },
+  { key: "cancelled", label: "Cancelled" },
+] as const;
+type ColumnKey = (typeof COLUMNS)[number]["key"];
+
+/** First-visit-only starting widths (px) -- see
+ *  CallingPlanningGridForm's own 2026-11-28 comment for the full
+ *  reasoning behind this feature. Teacher/Topic/Notes are all free
+ *  text (Teacher especially, since it can hold several comma-separated
+ *  names) and start wider than the fixed-shape Sunday/Cancelled
+ *  columns. */
+const DEFAULT_COLUMN_WIDTHS: Record<ColumnKey, number> = {
+  sunday: 130,
+  teacher: 220,
+  topic: 220,
+  notes: 220,
+  cancelled: 100,
+};
+const MIN_COLUMN_WIDTH = 72;
 
 function formatDate(iso: string) {
   return new Date(`${iso}T00:00:00`).toLocaleDateString("en-US", {
@@ -80,16 +106,36 @@ function formatDate(iso: string) {
  * Teaching Planning pages with no per-domain toggle -- unlike the
  * read-only `TeachingGridReadOnly`, this editable form has never had a
  * column-level opt-out for one domain vs. the other.
+ *
+ * **Columns gained real, drag-to-resize widths, 2026-12-02** (the
+ * user's own request, applying the mechanism first built for Calling
+ * Planning to every other "favorite grid format" page: "Lets do 1-4").
+ * Same `table-layout: fixed` + `<colgroup>` + `useResizableColumns`/
+ * `ColumnResizeHandle` wiring as that grid -- see its own 2026-11-28
+ * comment for the full reasoning. Widths are stored per `teachingClass`
+ * (`/adult-teaching-planning` renders two independent instances of this
+ * component side by side, Elders Quorum and Relief Society, which need
+ * their own remembered widths rather than clobbering each other's).
  */
 export function TeachingGridForm({
   teachingClass,
   rows,
+  userId,
 }: {
   teachingClass: string;
   rows: TeachingGridRow[];
+  /** The signed-in account's own id, so this grid's remembered column
+   *  widths are scoped per person rather than shared by whoever last
+   *  touched it on the same browser -- see useResizableColumns. */
+  userId?: string | null;
 }) {
   const [state, formAction, pending] = useActionState(saveTeachingGrid, initialState);
   const [dirty, setDirty] = useState(false);
+  const { widths, resizeColumn, resetColumn } = useResizableColumns<ColumnKey>(
+    `teaching-grid-column-widths::${teachingClass}`,
+    DEFAULT_COLUMN_WIDTHS,
+    userId
+  );
 
   // Reset "dirty" the moment a save completes -- adjusting state during
   // render rather than an effect, matching AssignmentGridForm.
@@ -99,35 +145,41 @@ export function TeachingGridForm({
     if (state.success && dirty) setDirty(false);
   }
 
+  const totalTableWidth = COLUMNS.reduce((sum, c) => sum + widths[c.key], 0);
+
   return (
     <form action={formAction} onChange={() => setDirty(true)}>
       <input type="hidden" name="class_name" value={teachingClass} />
       <div className="mt-4">
         <DualScrollbar>
-          <table className="w-full border-collapse text-sm">
+          <table className="border-collapse text-sm" style={{ tableLayout: "fixed", width: totalTableWidth }}>
+            <colgroup>
+              {COLUMNS.map((c) => (
+                <col key={c.key} style={{ width: widths[c.key] }} />
+              ))}
+            </colgroup>
             <thead>
               <tr>
-                <th className="px-2 py-2 text-left font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">
-                  Sunday
-                </th>
-                <th className="px-2 py-2 text-left font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">
-                  Teacher
-                </th>
-                <th className="px-2 py-2 text-left font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">
-                  Topic
-                </th>
-                <th className="px-2 py-2 text-left font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">
-                  Notes
-                </th>
-                <th className="px-2 py-2 text-center font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">
-                  Cancelled
-                </th>
+                {COLUMNS.map((c) => (
+                  <th
+                    key={c.key}
+                    className={`relative py-2 pl-2 pr-4 font-mono text-[10px] uppercase tracking-wider text-ink-muted/70 ${
+                      c.key === "cancelled" ? "text-center" : "text-left"
+                    }`}
+                  >
+                    {c.label}
+                    <ColumnResizeHandle
+                      onResize={(deltaX) => resizeColumn(c.key, deltaX, MIN_COLUMN_WIDTH)}
+                      onReset={() => resetColumn(c.key)}
+                    />
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody>
               {rows.map((row) => (
                 <tr key={row.classDate} className="border-t border-rule-strong/40 even:bg-accent-soft hover:bg-accent/15">
-                  <td className="whitespace-nowrap px-2 py-2 align-top text-xs text-ink">
+                  <td className="px-2 py-2 align-top text-xs text-ink">
                     {formatDate(row.classDate)}
                     {row.cancelled && (
                       <div className="font-mono text-[10px] uppercase tracking-wider text-danger">Cancelled</div>
@@ -139,7 +191,7 @@ export function TeachingGridForm({
                       name={`${row.classDate}::teacher`}
                       defaultValue={row.teacher}
                       placeholder="One name, or several separated by commas"
-                      className="w-full min-w-[9rem] rounded border border-rule bg-paper px-2 py-1.5 text-xs text-ink"
+                      className="w-full rounded border border-rule bg-paper px-2 py-1.5 text-xs text-ink"
                     />
                   </td>
                   <td className="px-2 py-1.5 align-top">
@@ -147,7 +199,7 @@ export function TeachingGridForm({
                       type="text"
                       name={`${row.classDate}::topic`}
                       defaultValue={row.topic}
-                      className="w-full min-w-[9rem] rounded border border-rule bg-paper px-2 py-1.5 text-xs text-ink"
+                      className="w-full rounded border border-rule bg-paper px-2 py-1.5 text-xs text-ink"
                     />
                     {row.cancelled && row.cancellationNote && (
                       <div className="mt-1 text-xs text-danger">Cancelled: {row.cancellationNote}</div>
@@ -158,7 +210,7 @@ export function TeachingGridForm({
                       type="text"
                       name={`${row.classDate}::notes`}
                       defaultValue={row.notes ?? ""}
-                      className="w-full min-w-[9rem] rounded border border-rule bg-paper px-2 py-1.5 text-xs text-ink"
+                      className="w-full rounded border border-rule bg-paper px-2 py-1.5 text-xs text-ink"
                     />
                   </td>
                   <td className="px-2 py-1.5 text-center align-top">

@@ -117,7 +117,7 @@ export default async function AdultTeachingPlanningPage({
           {eqGrid.rows.length === 0 ? (
             <p className="mt-4 text-sm text-ink-muted">No Sundays in this range.</p>
           ) : (
-            <TeachingGridForm teachingClass={eqGrid.teachingClass} rows={eqGrid.rows} />
+            <TeachingGridForm teachingClass={eqGrid.teachingClass} rows={eqGrid.rows} userId={user.id} />
           )}
         </div>
         )}
@@ -128,7 +128,7 @@ export default async function AdultTeachingPlanningPage({
           {rsGrid.rows.length === 0 ? (
             <p className="mt-4 text-sm text-ink-muted">No Sundays in this range.</p>
           ) : (
-            <TeachingGridForm teachingClass={rsGrid.teachingClass} rows={rsGrid.rows} />
+            <TeachingGridForm teachingClass={rsGrid.teachingClass} rows={rsGrid.rows} userId={user.id} />
           )}
         </div>
         )}

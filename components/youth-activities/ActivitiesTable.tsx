@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useActionState, useMemo, useState, useTransition } from "react";
 import { ColumnFilterDropdown } from "@/components/ColumnFilterDropdown";
+import { ColumnResizeHandle } from "@/components/ColumnResizeHandle";
 import { PushToClassesButton } from "@/components/youth-activities/PushToClassesButton";
 import { usePersistedSortFilter } from "@/lib/hooks/use-persisted-sort-filter";
+import { useResizableColumns } from "@/lib/hooks/use-resizable-columns";
 import { DualScrollbar } from "@/components/DualScrollbar";
 import { classesForCombinedGroup, COMBINED_GROUP_PATHS } from "@/lib/data/class-activities-shared";
 import { saveActivityGrid, deleteYouthActivity } from "@/app/youth-activities/actions";
@@ -82,9 +84,37 @@ const ALL_COLUMNS = [
   { key: "notes", label: "Notes" },
 ] as const;
 type ColumnKey = (typeof ALL_COLUMNS)[number]["key"];
+/** The two extra columns that only exist conditionally (Confirmed when
+ *  `editable`, Overwrite when `showOverwriteColumn`) -- not part of
+ *  `ALL_COLUMNS` since neither is sortable/filterable, but both still
+ *  get a real, resizable width like every other column here. */
+type ResizableKey = ColumnKey | "confirmed" | "overwrite";
 
-const INPUT_CLASS = "w-full min-w-[8rem] rounded border border-rule bg-paper px-2 py-1.5 text-xs text-ink";
+const INPUT_CLASS = "w-full rounded border border-rule bg-paper px-2 py-1.5 text-xs text-ink";
 const initialSaveState: { error?: string; success?: boolean } = {};
+
+/** First-visit-only starting widths (px) -- see
+ *  CallingPlanningGridForm's own 2026-11-28 comment for the full
+ *  reasoning. Description/Notes are free text and start wider;
+ *  Date/Time/Confirmed are fixed-shape and start narrow. */
+const DEFAULT_COLUMN_WIDTHS: Record<ResizableKey, number> = {
+  date: 110,
+  time: 100,
+  group: 150,
+  description: 220,
+  planning_group: 170,
+  notes: 220,
+  confirmed: 100,
+  overwrite: 160,
+};
+const MIN_COLUMN_WIDTH = 72;
+/** Fixed, non-resizable -- just wide enough for the sticky Delete
+ *  button/error message. Resizing a sticky `position: sticky` column
+ *  would add real complexity (its own pinned background has to track
+ *  whatever width it's dragged to) for a column nobody drags in
+ *  practice -- same "Delete stays fixed" precedent as
+ *  CallingPlanningGridForm's own DELETE_COLUMN_WIDTH. */
+const DELETE_COLUMN_WIDTH = 110;
 
 function formatDate(iso: string) {
   return new Date(`${iso}T00:00:00`).toLocaleDateString("en-US", {
@@ -301,6 +331,18 @@ function compareText(a: string, b: string): number {
  * text. The Confirmed column/checkbox itself is unaffected -- its own
  * header already says what it means with no need for a second label
  * elsewhere on the row.
+ *
+ * **Columns gained real, drag-to-resize widths, 2026-12-02** (the
+ * user's own request, applying Calling Planning's own mechanism to
+ * every other "favorite grid format" page: "Lets do 1-4"). Same
+ * `table-layout: fixed` + `<colgroup>` + `useResizableColumns`/
+ * `ColumnResizeHandle` wiring -- see CallingPlanningGridForm's own
+ * 2026-11-28 comment for the full reasoning. Widths are stored per
+ * `storageKey` (already required, and already unique per one of the
+ * four pages this renders on) with a `::column-widths` suffix so it
+ * never collides with that same key's own sort/filter entry. The
+ * sticky Delete column stays a fixed width, not resizable -- see
+ * DELETE_COLUMN_WIDTH's own comment.
  */
 export function ActivitiesTable({
   activities,
@@ -336,6 +378,31 @@ export function ActivitiesTable({
   const columns = ALL_COLUMNS.filter(
     (c) => (c.key !== "group" || showGroupColumn) && (c.key !== "planning_group" || showPlanningGroupColumn)
   );
+  // The full resizable set, in header order -- base columns plus
+  // whichever conditional ones this instance actually shows. Stable
+  // for the life of this mounted instance (editable/showOverwriteColumn
+  // are fixed props per page, see useResizableColumns's own doc
+  // comment on why that's all this needs).
+  const resizableColumns: { key: ResizableKey }[] = [
+    ...columns,
+    ...(editable ? [{ key: "confirmed" as const }] : []),
+    ...(showOverwriteColumn ? [{ key: "overwrite" as const }] : []),
+  ];
+  const defaultWidths = useMemo(() => {
+    const result = {} as Record<ResizableKey, number>;
+    for (const c of resizableColumns) result[c.key] = DEFAULT_COLUMN_WIDTHS[c.key];
+    return result;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- resizableColumns is stable for the life of this mounted instance (see doc comment above)
+  }, [storageKey]);
+  const { widths, resizeColumn, resetColumn } = useResizableColumns<ResizableKey>(
+    `${storageKey}::column-widths`,
+    defaultWidths,
+    userId
+  );
+  const showDeleteColumn = editable || deletable;
+  const totalTableWidth =
+    resizableColumns.reduce((sum, c) => sum + (widths[c.key] ?? DEFAULT_COLUMN_WIDTHS[c.key]), 0) +
+    (showDeleteColumn ? DELETE_COLUMN_WIDTH : 0);
 
   const cellText = (row: YouthActivityRow, key: ColumnKey): string => {
     switch (key) {
@@ -403,11 +470,17 @@ export function ActivitiesTable({
   const table = (
     <div>
       <DualScrollbar>
-      <table className="w-full border-collapse text-sm">
+      <table className="border-collapse text-sm" style={{ tableLayout: "fixed", width: totalTableWidth }}>
+        <colgroup>
+          {resizableColumns.map((c) => (
+            <col key={c.key} style={{ width: widths[c.key] ?? DEFAULT_COLUMN_WIDTHS[c.key] }} />
+          ))}
+          {showDeleteColumn && <col style={{ width: DELETE_COLUMN_WIDTH }} />}
+        </colgroup>
         <thead>
           <tr>
             {columns.map((c) => (
-              <th key={c.key} className="px-2 py-2 text-left font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">
+              <th key={c.key} className="relative py-2 pl-2 pr-4 text-left font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">
                 <div className="flex items-center">
                   <button
                     type="button"
@@ -426,19 +499,31 @@ export function ActivitiesTable({
                     onChange={(next) => setFilters((prev) => ({ ...prev, [c.key]: next }))}
                   />
                 </div>
+                <ColumnResizeHandle
+                  onResize={(deltaX) => resizeColumn(c.key, deltaX, MIN_COLUMN_WIDTH)}
+                  onReset={() => resetColumn(c.key)}
+                />
               </th>
             ))}
             {editable && (
-              <th className="px-2 py-2 text-left font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">
+              <th className="relative py-2 pl-2 pr-4 text-left font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">
                 Confirmed
+                <ColumnResizeHandle
+                  onResize={(deltaX) => resizeColumn("confirmed", deltaX, MIN_COLUMN_WIDTH)}
+                  onReset={() => resetColumn("confirmed")}
+                />
               </th>
             )}
             {showOverwriteColumn && (
-              <th className="px-2 py-2 text-left font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">
+              <th className="relative py-2 pl-2 pr-4 text-left font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">
                 Overwrite
+                <ColumnResizeHandle
+                  onResize={(deltaX) => resizeColumn("overwrite", deltaX, MIN_COLUMN_WIDTH)}
+                  onReset={() => resetColumn("overwrite")}
+                />
               </th>
             )}
-            {(editable || deletable) && (
+            {showDeleteColumn && (
               <th className="sticky right-0 z-10 border-l border-rule/60 bg-surface px-2 py-2 text-left font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">
                 Delete
               </th>
@@ -528,7 +613,7 @@ export function ActivitiesTable({
                       </td>
                     );
                   })()}
-                {(editable || deletable) && (
+                {showDeleteColumn && (
                   <td className={["sticky right-0 z-10 border-l border-rule/60 px-2 py-1.5", rowBgClass].join(" ")}>
                     <DeleteActivityButton
                       activityId={realActivityId(row.id)}

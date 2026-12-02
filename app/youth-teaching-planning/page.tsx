@@ -170,7 +170,7 @@ export default async function YouthTeachingPlanningPage({
         {grid.rows.length === 0 ? (
           <p className="mt-4 text-sm text-ink-muted">No Sundays in this range.</p>
         ) : (
-          <TeachingGridForm teachingClass={grid.teachingClass} rows={grid.rows} />
+          <TeachingGridForm teachingClass={grid.teachingClass} rows={grid.rows} userId={user.id} />
         )}
       </div>
     </main>
