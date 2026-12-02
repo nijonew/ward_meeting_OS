@@ -556,16 +556,15 @@ export function ActivitiesTable({
   //
   // Rows are no longer kept mounted-but-hidden to protect an edit in a
   // row a filter just hid: drafts live in React state now, not the DOM.
-  const visibleRows = useMemo(
-    () =>
-      tableInstance.getRowModel().rows.filter((r) =>
-        columns.every((c) => {
-          const excluded = filters[c.key];
-          return excluded == null || !excluded.has(liveCellText(r.original, c.key));
-        })
-      ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- liveCellText closes over drafts, already a dep
-    [tableInstance, activities, columns, filters, drafts, sort]
+  // Not memoized, matching AdminTableEditor and CallingPlanningTable --
+  // see AdminTableEditor's own comment on the stale-memo bug this shape
+  // avoids. (This one's dependency list was actually correct; it is
+  // unmemoized anyway so all three grids share one shape.)
+  const visibleRows = tableInstance.getRowModel().rows.filter((r) =>
+    columns.every((c) => {
+      const excluded = filters[c.key];
+      return excluded == null || !excluded.has(liveCellText(r.original, c.key));
+    })
   );
 
   // saveActivityGrid needs the COMPLETE five-field set for every row it

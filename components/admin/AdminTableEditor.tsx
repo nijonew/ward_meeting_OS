@@ -396,18 +396,24 @@ export function AdminTableEditor({
   // row a filter just hid: drafts live in React state, not in the DOM,
   // so a row leaving the render tree can't lose anything. That is also
   // what makes virtualization safe here.
-  const visibleRows = useMemo(
-    () =>
-      tableInstance
-        .getRowModel()
-        .rows.filter((r) =>
-          columns.every((c) => {
-            const excluded = filters[c.column];
-            return excluded == null || !excluded.has(liveCellText(r.original, c));
-          })
-        ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- liveCellText closes over drafts/fkOptions/reverseLookupValues, all already deps
-    [tableInstance, gridRows, columns, filters, drafts, fkOptions, reverseLookupValues]
+  // Deliberately NOT memoized (2026-12-02 bugfix). This was a useMemo
+  // whose dependency list left out `sort`, and because TanStack returns
+  // a STABLE table instance, the memo never recomputed when the sort
+  // changed -- it kept handing back the previously sorted rows, so
+  // clicking a column header updated the header arrow and localStorage
+  // but never reordered anything. tsc, eslint and next build all passed;
+  // only clicking it in a browser found it -- and the exhaustive-deps
+  // suppression comment that used to sit on that line is precisely what
+  // hid the warning which would otherwise have caught it.
+  //
+  // getRowModel() is already memoized inside TanStack and the filter is
+  // one O(n) pass over a few hundred rows, so computing this every
+  // render costs nothing and removes the whole stale-memo footgun.
+  const visibleRows = tableInstance.getRowModel().rows.filter((r) =>
+    columns.every((c) => {
+      const excluded = filters[c.column];
+      return excluded == null || !excluded.has(liveCellText(r.original, c));
+    })
   );
 
   /** Real FK choices for a column, narrowed to this row's scope if the
