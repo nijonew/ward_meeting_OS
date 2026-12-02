@@ -2070,8 +2070,11 @@ avoid confusing the two.
 
 **Every grid moved onto TanStack Query, three of them onto TanStack
 Table + Virtual as well -- no migration needed, 2026-12-02. On the
-`claude/tanstack-nextjs-perf-d6c6e1` branch, NOT yet merged or
-measured.** The user's own framing: "Performance is an issue. I have
+`claude/tanstack-nextjs-perf-d6c6e1` branch, NOT yet merged. Since
+verified in a browser against the real database, which corrected two
+of this entry's own claims and turned up the two biggest wins of the
+whole exercise -- neither of them TanStack. READ THE VERIFICATION
+SECTION AT THE END OF THIS ENTRY before acting on anything above it.** The user's own framing: "Performance is an issue. I have
 been convinced that if I use TanStack elements rather than Next.js we
 can improve performance considerably. I want to explore that in this
 branch," then, once the finding below was presented, "Query +
@@ -2241,16 +2244,111 @@ overwrote the worktree's `.env.local` early on (it genuinely existed,
 despite this file's own repeated "this working copy has no `.env.local`"
 claims -- those should be *checked*, not trusted), so the app could not
 be run afterward at all, and the build now fails static generation with
-`supabaseUrl is required`. **Recreate `.env.local` from `.env.example`
-before anything here can be measured.** Then the things to actually
-check: navigating away from `/admin/people` and back is instant;
-saving one cell on `/calling-planning` or any admin table no longer
-re-renders the page; scrolling `/admin/people` or
-`/youth-activities/upcoming` mounts ~15 rows instead of 400+; every
-grid's sort/filter/column widths behave exactly as before (same
-localStorage keys, so saved widths carry over); and -- most
-importantly, given the sweep hazard above -- that focusing a tab on a
-Youth Activities page does **not** create or archive rows.
+`supabaseUrl is required`. `.env.local` was then rebuilt from the
+already-logged-in Supabase CLI (`supabase projects api-keys`, project
+`cdrjcpzuszscoazecaqz`) -- only the two `NEXT_PUBLIC_*` values plus a
+local `NEXT_PUBLIC_SITE_URL`; the service-role key, `CRON_SECRET` and
+the Gmail SMTP pair were NOT recovered and are still missing from that
+file (none is needed for local dev).
+
+**Verified in a browser, same day -- and the conclusion changed.**
+
+Running it for real against the ward's own database (430 `people`
+rows) both confirmed parts of the above and contradicted others. What
+held up: the `QueryProvider` in the root layout breaks nothing (the
+whole app renders, console clean, no hydration warnings);
+virtualization is real (**16-30 rows mounted out of 430**, and the
+window demonstrably moves on scroll -- indices 0-15, then 249-278,
+then 408-429); the save no longer re-renders the page (the dev server
+log shows `updateRow` with no `GET` RSC render following it); and
+sort/filter/widths behave as before.
+
+**What did NOT hold up, and matters most for anyone reading this
+entry:**
+
+1. **"Navigating away and back is instant from cache" is false --
+   claim withdrawn.** Returning to `/admin/people` issues
+   `/admin/people?_rsc=...` and the server re-renders the page
+   regardless of the Query cache, because the page is a Server
+   Component (and Next 15+ gives dynamic routes a client router
+   `staleTime` of 0). Making that claim true would mean the page
+   giving up its server-side fetch entirely -- a real design choice
+   with a real cost (slower first paint, no SSR'd content), not
+   something this branch did.
+
+2. **Sorting was completely broken in Table Admin's grid**, and
+   `tsc`/`eslint`/`next build` all passed with it in place. `visibleRows`
+   was a `useMemo` missing `sort` from its dependency list, and since
+   TanStack returns a *stable* table instance, nothing in that list ever
+   changed -- the memo kept handing back the previously ordered rows
+   while the header arrow and localStorage updated normally. The
+   exhaustive-deps suppression comment sitting on that line is exactly
+   what hid the warning. Fixed by dropping the memo in both affected
+   grids (`getRowModel()` is already memoized inside TanStack, and the
+   filter is one cheap pass), so all three Table-based grids now share
+   one shape and none can regress this way. **General lesson for this
+   repo: an exhaustive-deps suppression next to a TanStack table
+   instance is a trap, because the instance never changes identity.**
+
+3. **A second bug, latent until the first fix exposed it:** Table
+   Admin's Save button got stuck on "Saving..." forever. Dropping
+   `revalidatePath` from `updateRow`/`insertRow`/`deleteRow` left those
+   actions revalidating nothing at all, and a Server Action called
+   inside `startTransition` stays pending until Next applies the
+   server's router update -- so nothing was left to settle it. The save
+   completed in 825ms and the button never recovered. Replaced with an
+   explicit pending flag. **Anything in this app that drives a pending
+   state from `useTransition` around a Server Action is relying on that
+   action revalidating something** -- the other grids were immune only
+   because they use TanStack's `useMutation`, which owns its own
+   `isPending`.
+
+**The two biggest wins turned out to have nothing to do with
+TanStack.** Both were found by instrumenting the real render rather
+than reasoning about it:
+
+- **`getReverseLookupValues` was 9374ms of `/admin/people`'s 10328ms
+  total -- 91% of the page.** It sent `.in(foreignKeyColumn, rowIds)`
+  with all 430 People ids; 430 UUIDs is a ~16KB query string, and
+  matching against that list costs far more than the lookup itself. The
+  filter is now only sent for genuinely short id lists (threshold 100);
+  past that it fetches every row with a holder and narrows in memory,
+  since `callings` is a couple of hundred rows at most. **Page total
+  10328ms -> 662ms cold, 160ms warm.** Corroborated afterwards:
+  `/admin/hymnal_songs` renders **699** rows in 528ms, so row count was
+  never what made People slow.
+- **`getSessionUser` went from three sequential waves to two**, by
+  embedding the callings lookup in the people query instead of waiting
+  on `person.id`. It runs on essentially every page, so this is latency
+  on every navigation. `auth.getUser()` deliberately stays its own
+  wave -- it is what validates the JWT, and `getSession()` is not a
+  safe substitute. Samples after: 244/269/306/408ms against 411/695ms
+  before -- suggestive, not conclusive, but the structural saving of one
+  round trip per page is certain. **Verified safe before anything else:
+  the signed-in account's feature set was captured before the change
+  (66 features) and diffed after -- identical, zero missing, zero added.
+  A silent regression there would have stripped every account's access
+  at once, the same shape as the migration-058 incident.** That query
+  also no longer swallows its error, for the same reason.
+
+**So the honest ranking of what this branch delivers, which is close to
+the inverse of the premise it started from:** (1) the two query fixes
+above, neither of which involves TanStack and neither of which any
+amount of caching or virtualization would have touched; (2)
+virtualization on the genuinely large grids, verified; (3) the save path
+no longer re-rendering the page; (4) cached navigation, which does not
+work at all. **If only one commit from this branch is ever taken, it
+should be the `getReverseLookupValues` fix.**
+
+Still not verified: that focusing a tab on a Youth Activities page does
+**not** create or archive rows (the sweep hazard above) -- the most
+important remaining check, since it is the one with a real data
+consequence. Also unverified: Table Admin's Add and Delete buttons share
+the new pending flag but were not exercised, because doing so would have
+written real rows. And flagged but untouched: column **filter** state
+does not appear to persist to localStorage while **sort** does, in
+`lib/hooks/use-persisted-sort-filter.ts`, which this branch never
+modifies -- pre-existing, needs its own look.
 
 **Drag-to-resize columns extended to three more "favorite grid format"
 pages plus Table Admin's own generic grid, 2026-12-02 -- no migration
