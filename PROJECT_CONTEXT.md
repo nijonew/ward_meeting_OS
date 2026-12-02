@@ -2068,6 +2068,97 @@ avoid confusing the two.
 
 ## Known open items
 
+**Bug found and fixed 2026-12-01: a password-reset email link took a
+ward member back to a bare `/login` page instead of the "set a new
+password" form -- no migration needed, but needs one manual Supabase
+dashboard step the user has to make, not this assistant.** The user's
+own report: a ward member forgot their password, used "Forgot your
+password?", got the email, clicked its link, and landed back on the
+plain login page with nothing indicating a reset was ever in progress.
+
+**Two real, confirmed bugs, found by reading the code (no live
+reproduction needed -- this is how the pieces involved are documented
+to behave):**
+1. **The emailed link uses Supabase's PKCE flow, which only ever
+   succeeds in the same browser that requested it.**
+   `requestPasswordReset` (`app/auth/actions.ts`) calls
+   `resetPasswordForEmail` with `redirectTo:
+   .../auth/callback?next=/auth/update-password` -- Supabase's default
+   "Reset Password" email template turns that into a link ending in
+   `?code=...`, and `/auth/callback/route.ts` finishes it with
+   `exchangeCodeForSession(code)`. That exchange only succeeds when the
+   browser presenting the code also still holds the `code_verifier`
+   cookie set when the reset was originally requested -- by design, not
+   a bug in this app. A ward member requesting the reset on their
+   computer and then opening the email on their phone (or any other
+   browser/device) can never have that cookie, so the exchange fails
+   every single time. This is almost certainly the real cause here,
+   and the same root cause already suspected once before in this file
+   (the 2026-10-18 Feedback Widget entry, "if you forget your password
+   it doesn't let you reset it," investigated but never fixed at the
+   time).
+2. **The failure was completely silent.** `/auth/callback` already
+   redirected to `/login?error=<message>` on a failed exchange, but
+   nothing on `/login` (`app/login/page.tsx`, `components/auth/LoginForm.tsx`)
+   ever read that query param -- a failed reset link looked pixel-for-
+   pixel identical to an ordinary visit to the login page, which is
+   exactly "it doesn't look like a reset email page" from the report.
+
+**Fixed, in two parts:**
+1. **New `/auth/confirm` route** (`app/auth/confirm/route.ts`),
+   implementing Supabase's `token_hash`-based `verifyOtp` flow instead
+   of PKCE's `exchangeCodeForSession` -- a `token_hash` is a standalone,
+   one-time credential with no browser-specific cookie requirement, so
+   it works regardless of which browser or device opens the email.
+   `/auth/callback` itself is untouched (still used by self-serve
+   sign-up's own email-confirmation link, `requestAccess`, which wasn't
+   reported as broken and is out of scope for this fix -- it carries
+   the identical theoretical risk, flagged here rather than silently
+   assumed fine, but not touched without being asked).
+2. **`/login` now reads and displays `?error=`** -- a new
+   `describeAuthError()` helper (`app/login/page.tsx`) turns a raw
+   Supabase error (or this app's own `missing_code`/`missing_token`
+   fallback strings) into a plain-language message, passed down to
+   `LoginForm` as a new `initialError` prop and shown above the form
+   until a real sign-in attempt's own error takes over. Even once the
+   dashboard step below is done, this stays useful on its own -- any
+   future broken/expired/reused link now tells the ward member
+   something instead of nothing.
+
+**The one piece this assistant cannot do: the Supabase dashboard's
+"Reset Password" email template still needs to be changed by hand.**
+Right now it links to `{{ .ConfirmationURL }}`, which always produces
+a PKCE `/auth/callback` link regardless of anything built above --
+`/auth/confirm` is unreachable by a real password-reset email until
+this is done. In the Supabase dashboard: Authentication -> Email
+Templates -> "Reset Password", replace the template's link with one
+built from `{{ .TokenHash }}` instead, e.g.:
+
+```html
+<h2>Reset Password</h2>
+<p>Follow this link to reset the password for your user:</p>
+<p><a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/auth/update-password">Reset Password</a></p>
+```
+
+`{{ .SiteURL }}` resolves from Authentication -> URL Configuration's
+own Site URL field -- confirm that's set to
+`https://ward-meeting-os.vercel.app` (the same thing this app's own
+`NEXT_PUBLIC_SITE_URL` already assumes elsewhere) before saving the
+template, or the link will point somewhere wrong.
+
+Confirmed via `tsc`/`eslint`/`next build --webpack` only, same no-live-
+database-access gap as everything else in this project -- this
+assistant cannot send or click a real password-reset email. Once the
+email template above is saved, ask the user to have the same ward
+member (or themselves, on two different browsers/devices on purpose)
+request a fresh reset and confirm: the email's link now lands on the
+real "set a new password" form, not back on `/login`; and, separately,
+that a stale or already-used link now shows a real explanatory message
+on `/login` instead of nothing. Until the template is changed, nothing
+here is reachable from a real email yet -- but the login page's new
+error display is already live regardless, and will show something
+useful for any error reaching it from any source.
+
 **Bug found and fixed 2026-11-29: Calling Planning's column-resize
 handle had no at-rest visual at all -- no migration needed.** The
 user's own report: "The handle is there and works, but mousing over

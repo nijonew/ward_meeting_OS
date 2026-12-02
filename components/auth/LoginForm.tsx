@@ -31,12 +31,26 @@ const initialState: { error?: string } = {};
  *  anything happened, and reasonably assumed it was broken). Setting
  *  the expectation here too, before either link is even clicked --
  *  both flows are email-based, not something this page or the next one
- *  finishes on its own. */
-export function LoginForm() {
+ *  finishes on its own.
+ *
+ *  **`initialError`, 2026-12-01** -- a second, real instance of that
+ *  same "no confirmation anything happened" problem: /auth/callback
+ *  (and now /auth/confirm) redirect here with `?error=...` whenever an
+ *  emailed link's code/token exchange fails, but nothing ever read that
+ *  param before now -- a failed reset link looked identical to a
+ *  perfectly normal visit to /login, with no error shown at all. The
+ *  page itself reads the query param and passes a human-readable
+ *  version in here, since this is the one place a live "you just tried
+ *  something and it failed" message versus a plain static one actually
+ *  matters. */
+export function LoginForm({ initialError }: { initialError?: string }) {
   const [state, formAction, pending] = useActionState(signInWithPassword, initialState);
 
   return (
     <>
+      {initialError && !state.error && (
+        <p className="mt-4 text-sm text-danger">{initialError}</p>
+      )}
       <form action={formAction} className="mt-6 flex flex-col gap-3">
         <input
           type="email"
