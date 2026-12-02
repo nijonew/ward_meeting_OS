@@ -112,8 +112,26 @@ export async function AppHeader({ tag }: { tag?: string }) {
           into horizontal scroll) or crush the wordmark down to
           nothing. Stacking the two rows, and letting the cluster wrap
           with flex-wrap, keeps everything on screen without changing
-          anything about the existing side-by-side layout at sm+. */}
-      <header className="flex flex-col gap-2 border-b border-rule pb-6 sm:flex-row sm:items-baseline sm:justify-between">
+          anything about the existing side-by-side layout at sm+.
+
+          Sticky, 2026-12-02 (the user's own request) -- `bg-paper`
+          matches the page's own background exactly (see globals.css'
+          `body` rule), so content scrolling up underneath is fully
+          covered, not just overlapped; `border-b` doubles as the
+          visible seam against whatever scrolls past beneath it.
+          `z-20` matches DualScrollbar's own sticky chrome tier
+          (`components/DualScrollbar.tsx`) -- above ordinary page
+          content, but still below every dropdown/modal/the nav
+          drawer itself (all z-40/z-50), so none of those render
+          underneath this once it's stuck. This only sticks each
+          page's own header *within whatever width that page's own
+          wrapper already gives it* -- AppHeader renders inside a
+          per-page `<main>` with its own max-width, not a shared
+          full-bleed layout, so on a narrower page the stuck bar stays
+          confined to that same column rather than spanning the whole
+          viewport; restructuring every one of AppHeader's 59 call
+          sites to change that was out of scope for what was asked. */}
+      <header className="sticky top-0 z-20 flex flex-col gap-2 border-b border-rule bg-paper pb-6 sm:flex-row sm:items-baseline sm:justify-between">
         <div className="flex items-center gap-3">
           <NavDrawer thisWeekSection={thisWeekSection} />
           <Link
