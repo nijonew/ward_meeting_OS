@@ -2,11 +2,41 @@
 
 import { useState, useActionState, useTransition } from "react";
 import { saveClassActivityGrid, deleteClassActivity } from "@/app/youth-activities/manage/classes/actions";
+import { ColumnResizeHandle } from "@/components/ColumnResizeHandle";
 import { YOUTH_DEVELOPMENT_CATEGORIES } from "@/lib/data/youth-activity-constants";
 import { DualScrollbar } from "@/components/DualScrollbar";
+import { useResizableColumns } from "@/lib/hooks/use-resizable-columns";
 import type { ClassActivityRow } from "@/lib/data/class-activities";
 
 const initialState: { error?: string; success?: boolean } = {};
+
+const COLUMNS = [
+  { key: "date", label: "Date" },
+  { key: "title", label: "Title" },
+  { key: "location", label: "Location" },
+  { key: "category", label: "Category" },
+  { key: "planning_group", label: "Planning Group" },
+  { key: "confirmed", label: "Confirmed" },
+] as const;
+type ColumnKey = (typeof COLUMNS)[number]["key"];
+
+/** First-visit-only starting widths (px) -- see
+ *  CallingPlanningGridForm's own 2026-11-28 comment for the full
+ *  reasoning. Title/Location/Planning Group are free text and start
+ *  wider; Date/Category/Confirmed are fixed-shape and start narrow. */
+const DEFAULT_COLUMN_WIDTHS: Record<ColumnKey, number> = {
+  date: 120,
+  title: 220,
+  location: 170,
+  category: 150,
+  planning_group: 180,
+  confirmed: 100,
+};
+const MIN_COLUMN_WIDTH = 72;
+/** Fixed, non-resizable -- just wide enough for the Delete button,
+ *  same "Delete stays fixed" precedent as every sibling grid's own
+ *  trailing action column. */
+const DELETE_COLUMN_WIDTH = 110;
 
 /**
  * Delete this class's own individual activity row, 2026-10-16 (the
@@ -78,10 +108,37 @@ function formatDate(iso: string) {
  * (there's no real row here to point at for one of those -- a blank
  * fallback line has no `activityId` at all, and a Combined-sourced
  * line's real row belongs to the Combined page it's drawn from).
+ *
+ * **Columns gained real, drag-to-resize widths, 2026-12-02** (the
+ * user's own request, extending the same rollout already applied to
+ * Table Admin/Teaching Planning/Youth Activities/Assignment Rotations
+ * to this one too: "Also apply it to the per-class activity grid").
+ * Same `table-layout: fixed` + `<colgroup>` + `useResizableColumns`/
+ * `ColumnResizeHandle` wiring -- see CallingPlanningGridForm's own
+ * 2026-11-28 comment for the full reasoning. Widths are stored per
+ * `activityClass` (`teaching-grid-column-widths`'s own equivalent for
+ * this page) since this component renders one class at a time, each
+ * reached by its own full page navigation.
  */
-export function ClassActivityGridForm({ rows }: { rows: ClassActivityRow[] }) {
+export function ClassActivityGridForm({
+  rows,
+  activityClass,
+  userId,
+}: {
+  rows: ClassActivityRow[];
+  activityClass: string;
+  /** The signed-in account's own id, so this grid's remembered column
+   *  widths are scoped per person rather than shared by whoever last
+   *  touched it on the same browser -- see useResizableColumns. */
+  userId?: string | null;
+}) {
   const [state, formAction, pending] = useActionState(saveClassActivityGrid, initialState);
   const [dirty, setDirty] = useState(false);
+  const { widths, resizeColumn, resetColumn } = useResizableColumns<ColumnKey>(
+    `class-activity-grid-column-widths::${activityClass}`,
+    DEFAULT_COLUMN_WIDTHS,
+    userId
+  );
 
   const [lastHandledState, setLastHandledState] = useState(state);
   if (state !== lastHandledState) {
@@ -89,18 +146,31 @@ export function ClassActivityGridForm({ rows }: { rows: ClassActivityRow[] }) {
     if (state.success && dirty) setDirty(false);
   }
 
+  const totalTableWidth = COLUMNS.reduce((sum, c) => sum + widths[c.key], 0) + DELETE_COLUMN_WIDTH;
+
   return (
     <form action={formAction} onChange={() => setDirty(true)}>
       <div className="mt-4">
         <DualScrollbar>
-        <table className="w-full border-collapse text-sm">
+        <table className="border-collapse text-sm" style={{ tableLayout: "fixed", width: totalTableWidth }}>
+          <colgroup>
+            {COLUMNS.map((c) => (
+              <col key={c.key} style={{ width: widths[c.key] }} />
+            ))}
+            <col style={{ width: DELETE_COLUMN_WIDTH }} />
+          </colgroup>
           <thead>
             <tr>
-              {["Date", "Title", "Location", "Category", "Planning Group", "Confirmed", "Delete"].map((h) => (
-                <th key={h} className="px-2 py-2 text-left font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">
-                  {h}
+              {COLUMNS.map((c) => (
+                <th key={c.key} className="relative py-2 pl-2 pr-4 text-left font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">
+                  {c.label}
+                  <ColumnResizeHandle
+                    onResize={(deltaX) => resizeColumn(c.key, deltaX, MIN_COLUMN_WIDTH)}
+                    onReset={() => resetColumn(c.key)}
+                  />
                 </th>
               ))}
+              <th className="px-2 py-2 text-left font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">Delete</th>
             </tr>
           </thead>
           <tbody>
@@ -122,7 +192,7 @@ export function ClassActivityGridForm({ rows }: { rows: ClassActivityRow[] }) {
                       name={`${prefix}::title`}
                       defaultValue={row.title}
                       placeholder="Not yet planned"
-                      className="w-full min-w-[12rem] rounded border border-rule bg-paper px-2 py-1.5 text-xs text-ink"
+                      className="w-full rounded border border-rule bg-paper px-2 py-1.5 text-xs text-ink"
                     />
                   </td>
                   <td className="px-2 py-1.5 align-top">
@@ -130,14 +200,14 @@ export function ClassActivityGridForm({ rows }: { rows: ClassActivityRow[] }) {
                       type="text"
                       name={`${prefix}::location`}
                       defaultValue={row.location}
-                      className="w-full min-w-[9rem] rounded border border-rule bg-paper px-2 py-1.5 text-xs text-ink"
+                      className="w-full rounded border border-rule bg-paper px-2 py-1.5 text-xs text-ink"
                     />
                   </td>
                   <td className="px-2 py-1.5 align-top">
                     <select
                       name={`${prefix}::development_category`}
                       defaultValue={row.developmentCategory}
-                      className="w-full min-w-[8rem] rounded border border-rule bg-paper px-2 py-1.5 text-xs text-ink"
+                      className="w-full rounded border border-rule bg-paper px-2 py-1.5 text-xs text-ink"
                     >
                       <option value="">None</option>
                       {YOUTH_DEVELOPMENT_CATEGORIES.map((c) => (
@@ -153,7 +223,7 @@ export function ClassActivityGridForm({ rows }: { rows: ClassActivityRow[] }) {
                       name={`${prefix}::planning_group`}
                       defaultValue={row.planningGroup}
                       placeholder={row.isCombined ? "Which class is planning this" : ""}
-                      className="w-full min-w-[9rem] rounded border border-rule bg-paper px-2 py-1.5 text-xs text-ink"
+                      className="w-full rounded border border-rule bg-paper px-2 py-1.5 text-xs text-ink"
                     />
                   </td>
                   <td className="px-2 py-1.5 align-top text-center">

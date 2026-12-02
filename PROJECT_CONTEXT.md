@@ -2169,6 +2169,21 @@ double-click resets it), dragging should resize smoothly, and a page
 refresh should keep whatever width was last dragged, scoped per table/
 class/page/meeting-type as described above.
 
+**Extended the same day to the per-class Activity grid** (`components/
+youth-activities/ClassActivityGridForm.tsx` -- `/youth-activities/manage/classes`)
+-- the fifth, lower-priority candidate from the original survey, the
+user's own follow-up once the first four shipped: "Also apply it to
+the per-class activity grid." Identical wiring to the other five, with
+widths keyed per `activityClass` (`class-activity-grid-column-widths::<class>`,
+the same per-instance-not-shared-key reasoning as Teaching Planning's
+own per-`teachingClass` keys, since this component also renders one
+class at a time behind its own full page navigation). Gained two new
+props, `activityClass` and `userId` (threaded from the page's own
+already-fetched `getSessionUser()` result), for the storage key and
+its per-account scoping respectively. The trailing Delete column
+(plain, not sticky here) stayed fixed-width and non-resizable, same
+"Delete stays fixed" precedent as every sibling grid.
+
 **Bug found and fixed 2026-12-01: a password-reset email link took a
 ward member back to a bare `/login` page instead of the "set a new
 password" form -- no migration needed, but needs one manual Supabase
