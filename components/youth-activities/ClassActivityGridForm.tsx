@@ -1,6 +1,8 @@
 "use client";
 
-import { useState, useActionState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { fetchClassActivityRows } from "@/app/youth-activities/manage/classes/query-actions";
 import { saveClassActivityGrid, deleteClassActivity } from "@/app/youth-activities/manage/classes/actions";
 import { ColumnResizeHandle } from "@/components/ColumnResizeHandle";
 import { YOUTH_DEVELOPMENT_CATEGORIES } from "@/lib/data/youth-activity-constants";
@@ -50,7 +52,19 @@ const DELETE_COLUMN_WIDTH = 110;
  * wrapping `<form>`, and a real submit button would trigger Save All
  * Changes instead.
  */
-function DeleteClassActivityButton({ activityId, label }: { activityId: string; label: string }) {
+function DeleteClassActivityButton({
+  activityId,
+  label,
+  onDeleted,
+}: {
+  activityId: string;
+  label: string;
+  /** Called after a confirmed delete so the grid can refetch. Needed
+   *  because deleteClassActivity no longer revalidates this page --
+   *  the grid owns its own rows via TanStack Query now, and a delete
+   *  changes row membership, which nothing local can infer. */
+  onDeleted: () => void;
+}) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -59,7 +73,11 @@ function DeleteClassActivityButton({ activityId, label }: { activityId: string; 
     setError(null);
     startTransition(async () => {
       const result = await deleteClassActivity(activityId);
-      if (result.error) setError(result.error);
+      if (result.error) {
+        setError(result.error);
+        return;
+      }
+      onDeleted();
     });
   };
 
@@ -120,36 +138,81 @@ function formatDate(iso: string) {
  * this page) since this component renders one class at a time, each
  * reached by its own full page navigation.
  */
+/**
+ * Reads go through a TanStack Query cache (2026-12-02). Deliberately
+ * Query only -- no TanStack Table, no virtualization. This grid has no
+ * sorting and no filtering to hand to a row model, and renders a few
+ * dozen rows, so both would be pure overhead (Table also opts the
+ * component out of React Compiler memoization). What was actually
+ * costly here was the save: it revalidated this very page, forcing a
+ * full server re-render of what you were already looking at. The grid
+ * now refetches just its own rows instead.
+ */
 export function ClassActivityGridForm({
-  rows,
+  rows: initialRows,
   activityClass,
+  throughDate,
   userId,
 }: {
   rows: ClassActivityRow[];
   activityClass: string;
+  /** The page's own "through" date -- part of the cache key, and what
+   *  the refetch action resolves rows for. */
+  throughDate: string;
   /** The signed-in account's own id, so this grid's remembered column
    *  widths are scoped per person rather than shared by whoever last
    *  touched it on the same browser -- see useResizableColumns. */
   userId?: string | null;
 }) {
-  const [state, formAction, pending] = useActionState(saveClassActivityGrid, initialState);
+  const queryClient = useQueryClient();
+  const queryKey = useMemo(
+    () => ["class-activity-grid", activityClass, throughDate] as const,
+    [activityClass, throughDate]
+  );
+  const { data: rows = [], isFetching } = useQuery({
+    queryKey,
+    queryFn: () => fetchClassActivityRows(activityClass, throughDate),
+    initialData: initialRows,
+  });
+
   const [dirty, setDirty] = useState(false);
+  // Fields stay uncontrolled -- see this component's own note above on
+  // why Query alone was the right scope here.
+  const save = useMutation({
+    mutationFn: (formData: FormData) => saveClassActivityGrid(initialState, formData),
+    onSuccess: (result) => {
+      if (!result?.success) return;
+      setDirty(false);
+      void queryClient.invalidateQueries({ queryKey });
+      // A save here can also stamp a Combined row's content out to other
+      // classes, and these rows are the same youth_activities the four
+      // ActivitiesTable views cache -- so drop those too, by key prefix.
+      void queryClient.invalidateQueries({ queryKey: ["youth-activities"] });
+    },
+  });
+  const state = save.data ?? initialState;
+  const pending = save.isPending;
   const { widths, resizeColumn, resetColumn } = useResizableColumns<ColumnKey>(
     `class-activity-grid-column-widths::${activityClass}`,
     DEFAULT_COLUMN_WIDTHS,
     userId
   );
 
-  const [lastHandledState, setLastHandledState] = useState(state);
-  if (state !== lastHandledState) {
-    setLastHandledState(state);
-    if (state.success && dirty) setDirty(false);
-  }
 
   const totalTableWidth = COLUMNS.reduce((sum, c) => sum + widths[c.key], 0) + DELETE_COLUMN_WIDTH;
 
   return (
-    <form action={formAction} onChange={() => setDirty(true)}>
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        // Fields here are uncontrolled, so the live <form> itself is the
+        // source of truth -- read it at submit time and hand it to the
+        // mutation, instead of letting Next run the action directly (which
+        // would revalidate this whole page).
+        save.mutate(new FormData(e.currentTarget));
+      }}
+      onChange={() => setDirty(true)}
+    >
       <div className="mt-4">
         <DualScrollbar>
         <table className="border-collapse text-sm" style={{ tableLayout: "fixed", width: totalTableWidth }}>
@@ -232,7 +295,14 @@ export function ClassActivityGridForm({
                   </td>
                   <td className="px-2 py-1.5 align-top">
                     {!row.isCombined && row.activityId && (
-                      <DeleteClassActivityButton activityId={row.activityId} label={row.title || "this activity"} />
+                      <DeleteClassActivityButton
+                        activityId={row.activityId}
+                        label={row.title || "this activity"}
+                        onDeleted={() => {
+                          void queryClient.invalidateQueries({ queryKey });
+                          void queryClient.invalidateQueries({ queryKey: ["youth-activities"] });
+                        }}
+                      />
                     )}
                   </td>
                 </tr>
@@ -253,6 +323,7 @@ export function ClassActivityGridForm({
         </button>
         {state.error && <p className="text-sm text-danger">{state.error}</p>}
         {!pending && !dirty && state.success && !state.error && <p className="text-sm text-success">Saved.</p>}
+        {isFetching && !pending && <p className="text-xs text-ink-muted">Refreshing&hellip;</p>}
       </div>
     </form>
   );

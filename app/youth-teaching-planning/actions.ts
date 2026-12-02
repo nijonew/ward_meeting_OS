@@ -161,8 +161,6 @@ export async function saveTeachingGrid(_prevState: unknown, formData: FormData):
   const writeFailure = writeResults.find((r) => r.error);
   if (writeFailure?.error) return { error: writeFailure.error };
 
-  revalidatePath("/youth-teaching-planning");
-  revalidatePath("/adult-teaching-planning");
   revalidatePath("/ym-yw-lessons");
   revalidatePath("/adult-teaching-lessons");
   return { success: true };
