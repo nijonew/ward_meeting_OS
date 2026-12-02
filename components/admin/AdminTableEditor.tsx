@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getCoreRowModel, getSortedRowModel, useReactTable, type ColumnDef } from "@tanstack/react-table";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
-import type { AdminColumnConfig, AdminOption } from "@/lib/admin/types";
+import { decodeCreateMeetingValue, type AdminColumnConfig, type AdminOption } from "@/lib/admin/types";
 import type { AdminGridData } from "@/lib/admin/table-data";
 import { MeetingDatePicker } from "./MeetingDatePicker";
 import { MultiSelectDropdown } from "./MultiSelectDropdown";
@@ -252,7 +252,27 @@ export function AdminTableEditor({
   // instant any field is edited again (setValue/setNewRowValue), same
   // "Saved." lifecycle every other grid in this app already uses.
   const [justSaved, setJustSaved] = useState(false);
-  const [pending, startTransition] = useTransition();
+  // Explicit pending flag rather than useTransition (2026-12-02
+  // bugfix, found in a browser against real data).
+  //
+  // These three mutations call Server Actions, and this component used
+  // to drive its "Saving..." state from useTransition's isPending. A
+  // Server Action invoked inside a transition keeps that transition
+  // pending until Next applies the server's router update -- and once
+  // revalidatePath was removed from updateRow/insertRow/deleteRow (so a
+  // save would stop re-rendering the whole page), those actions
+  // revalidate nothing at all, leaving no update to settle it. The save
+  // succeeded in 825ms and the button sat on "Saving..." forever.
+  //
+  // Owning the flag directly makes the button's state depend only on
+  // whether our own async work has finished, not on Next's router
+  // machinery. (The other rebuilt grids avoid this by using TanStack's
+  // useMutation, which owns its own isPending the same way.)
+  const [pending, setPending] = useState(false);
+  const run = (fn: () => Promise<void>) => {
+    setPending(true);
+    void fn().finally(() => setPending(false));
+  };
   const { sort, setSort, filters, setFilters } = usePersistedSortFilter<string>(`table-admin-${table}-sort-filter`, userId);
   // Per-column drag-to-resize widths, persisted the same way -- see
   // this component's own 2026-12-02 doc comment above. `columns` is
@@ -281,10 +301,11 @@ export function AdminTableEditor({
     });
   };
 
-  // No local copy of `rows`: onUpdate/onInsert/onDelete are server actions
-  // called inside startTransition, so Next refreshes this route's props
-  // (via each action's revalidatePath) once the transition resolves --
-  // `rows` below is always the latest server state.
+  // `rows` comes from the TanStack Query cache above, not straight from
+  // props: onUpdate/onInsert/onDelete no longer revalidate this route
+  // (that was the whole point -- a save used to force a full server
+  // re-render of the page), so this component keeps its own cache in
+  // step instead. See saveAll/removeRow/addRow below.
   const valueFor = (row: AdminRow, column: string) => drafts[row.id]?.[column] ?? row[column];
 
   // Resolves any column's value to the display text sort/filter/the
@@ -467,7 +488,7 @@ export function AdminTableEditor({
     if (dirtyIds.length === 0) return;
     setError(null);
     setJustSaved(false);
-    startTransition(async () => {
+    run(async () => {
       const outcomes = await Promise.all(
         dirtyIds.map(async (id) => ({ id, result: await onUpdate(table, id, drafts[id]) }))
       );
@@ -475,10 +496,8 @@ export function AdminTableEditor({
       const failures = outcomes.filter((o) => o.result.error).map((o) => o.result.error as string);
 
       if (succeededIds.length > 0) {
-        // Merge what just saved into the cache, then clear those
-        // drafts. Nothing waits on a server re-render: the rows on
-        // screen are already right, and the background invalidate below
-        // only catches anything the server adjusted on write.
+        // Merge what just saved straight into the cache. Nothing waits
+        // on a server re-render: the rows on screen are already right.
         queryClient.setQueryData<AdminGridData>(queryKey, (old) =>
           old
             ? {
@@ -487,12 +506,29 @@ export function AdminTableEditor({
               }
             : old
         );
+
+        // Refetch ONLY when the server may have stored something the
+        // merge above couldn't predict (2026-12-02, after measuring).
+        // An unconditional refetch here roughly doubled the cost of
+        // every save: the real server log showed updateRow at 504ms
+        // followed by fetchAdminGridData at 9.5s, for data the client
+        // already had.
+        //
+        // The one case that genuinely needs it: a `createIfMissing`
+        // calendar column submits a "create this meeting" token, and
+        // updateAdminRow's own resolvePendingMeetingCreations turns that
+        // into a real meeting id server-side -- so the stored value is
+        // NOT what we merged.
+        const serverMayHaveResolvedValues = succeededIds.some((id) =>
+          Object.values(drafts[id] ?? {}).some((v) => decodeCreateMeetingValue(v) !== null)
+        );
+
         setDrafts((prev) => {
           const next = { ...prev };
           for (const id of succeededIds) delete next[id];
           return next;
         });
-        void queryClient.invalidateQueries({ queryKey });
+        if (serverMayHaveResolvedValues) void queryClient.invalidateQueries({ queryKey });
       }
 
       if (failures.length > 0) {
@@ -513,7 +549,7 @@ export function AdminTableEditor({
       deleteLabel === "Archive" ? "Archive this row? It moves off this list but isn't deleted." : "Delete this row? This cannot be undone.";
     if (!window.confirm(confirmMessage)) return;
     setError(null);
-    startTransition(async () => {
+    run(async () => {
       const result = await onDelete(table, row.id);
       if (result.error) {
         setError(result.error);
@@ -531,7 +567,7 @@ export function AdminTableEditor({
 
   const addRow = () => {
     setError(null);
-    startTransition(async () => {
+    run(async () => {
       const result = await onInsert(table, newRow);
       if (result.error) {
         setError(result.error);

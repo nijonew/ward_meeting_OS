@@ -606,12 +606,20 @@ export function ActivitiesTable({
         })
       );
       setDrafts({});
-      // Confirm in the background. A save can also push a Combined
-      // row's content out to each attending class (see
-      // overwriteClassesFromCombined), which this cache merge cannot
-      // express -- so the refetch matters here, it isn't just belt and
-      // braces.
-      void queryClient.invalidateQueries({ queryKey });
+      // Refetch only when a Combined row was saved (2026-12-02, after
+      // measuring an unconditional refetch roughly doubling save cost
+      // in Table Admin's grid). Saving a Combined row also pushes its
+      // content out to every attending class via
+      // overwriteClassesFromCombined, which changes OTHER rows and so
+      // cannot be expressed by the merge above -- that case genuinely
+      // needs the refetch. Saving an ordinary single-class row changes
+      // only itself, so the merge is complete and a refetch would just
+      // re-fetch what the client already supplied.
+      const touchedCombinedRow = Object.keys(pending).some((id) => {
+        const row = activities.find((a) => a.id === id);
+        return row ? classesForCombinedGroup(row.group_name) !== null : false;
+      });
+      if (touchedCombinedRow) void queryClient.invalidateQueries({ queryKey });
     },
   });
 

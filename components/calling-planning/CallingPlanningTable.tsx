@@ -449,11 +449,14 @@ export function CallingPlanningTable({
         })
       );
       setDrafts({});
-      // Confirm against the database in the background. The rows above
-      // are already correct on screen, so this blocks nothing -- it
-      // just catches anything the server adjusted on write (a status
-      // the roster sync advanced, say).
-      void queryClient.invalidateQueries({ queryKey });
+      // No refetch (2026-12-02, after measuring an unconditional one
+      // roughly doubling save cost in Table Admin's grid). Checked
+      // rather than assumed: saveCallingPlanningGrid writes exactly the
+      // submitted patch to `calling_planning`, and the only other thing
+      // it touches is `callings.current_holder_id` via
+      // syncCallingRosterFromPlanning -- a different table this query
+      // doesn't cache. So the merge above is already complete, and a
+      // refetch would re-fetch data the client just supplied.
     },
   });
 
