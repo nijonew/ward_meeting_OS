@@ -2068,6 +2068,190 @@ avoid confusing the two.
 
 ## Known open items
 
+**Every grid moved onto TanStack Query, three of them onto TanStack
+Table + Virtual as well -- no migration needed, 2026-12-02. On the
+`claude/tanstack-nextjs-perf-d6c6e1` branch, NOT yet merged or
+measured.** The user's own framing: "Performance is an issue. I have
+been convinced that if I use TanStack elements rather than Next.js we
+can improve performance considerably. I want to explore that in this
+branch," then, once the finding below was presented, "Query +
+Table/Virtual together" and "Extend to all grids."
+
+**The premise turned out to be right about the direction and wrong
+about the lever, and that distinction is the whole point of this
+entry.** The real win is a client-side cache with optimistic saves --
+which is TanStack *Query*, and it runs inside Next.js. TanStack
+*Start* (the Next.js replacement) is genuinely stable now (1.0 shipped
+2026-10-13, so this wasn't a maturity objection) but it would not have
+fixed what is actually slow here: it still server-renders, still makes
+the same per-navigation Supabase round trips, still re-runs the meeting
+auto-generate/archive sweep. Rewriting ~59 routes, 54 server-action
+files and the Supabase SSR cookie/auth plumbing would have landed on
+the same cost. **If the framework-swap idea comes back, this is the
+reasoning to re-read before agreeing to it.**
+
+**What was actually slow, read from the code rather than guessed at
+(no live measurement was possible -- see the verification note at the
+end):**
+- **Every save re-rendered the whole page.** There were 199
+  `revalidatePath` calls across the app, and the ones pointing at a
+  grid's *own* page were the expensive kind: a one-character Notes edit
+  on `/calling-planning` re-ran `getSessionUser`'s 3 *sequential*
+  Supabase round trips, six more parallel fetches, the entire meeting
+  generate/cancel/auto-archive sweep (via `getUpcomingMeetings`), and
+  then re-rendered all 123+ rows. This is on top of the 2026-11-21 fix
+  that stopped that save *writing* unchanged rows -- that fixed the
+  write half and left the re-render half untouched.
+- **No client-side cache existed anywhere in the app**, and all 59
+  routes are dynamic (every page reads cookies via `getSessionUser`),
+  so navigating away and back paid full price again every time.
+- **Large grids mounted every row.** `/admin/people` (400+ rows) and
+  `/calling-planning` (123+) kept every row mounted, each with a
+  327-line stateful `SearchableSelect` and a `MultiPersonSelect` --
+  and filtered-out rows were deliberately kept mounted (`hidden`, not
+  removed) so an in-progress edit in a row a filter had just hidden
+  wasn't dropped from the next save.
+- **Bundle size was NOT the problem** (1.5 MB of client chunks,
+  largest app page chunk 42 KB), which is why virtualization here is
+  about DOM/hydration cost, not download weight.
+
+**What changed, by grid** (new `QueryProvider` in `app/layout.tsx`
+holds a per-request `QueryClient`: 30s `staleTime`, 5min `gcTime`,
+`refetchOnWindowFocus`):
+
+| Grid | Pages | Treatment |
+| --- | --- | --- |
+| Calling Planning | 1 | Query + Table + Virtual |
+| Table Admin (`AdminTableEditor`) | ~22 | Query + Table + Virtual |
+| Youth Activities (`ActivitiesTable`) | 4 | Query + Table + Virtual |
+| Assignment Rotations | 1 | Query only |
+| Teaching Planning | 2 | Query only |
+| Per-class Activities | 1 | Query only |
+
+**Reads go through a Server Action used as a `queryFn`, deliberately
+not a direct browser Supabase query.** `lib/supabase/client.ts` (a
+browser client) has sat unused in this repo for a long time and going
+direct would cut out the Vercel function hop entirely -- but
+`calling_planning` has no RLS policy in *any* tracked migration (it
+predates this repo's migration history, like several other tables --
+see this file's own long record of undocumented policies and CHECK
+constraints surfacing in production). Moving that read client-side
+would have been guessing at a security boundary. Every feature check
+stays server-side, and each grid's refetch action re-checks the same
+gate its page does -- including `profile.isLinked` for the Youth
+Activities views (the 2026-11-25 unverified-access fix) and
+`getAccessibleClasses` for Teaching, where it matters most because the
+class name arrives as an argument.
+
+**The last three grids got Query and deliberately NOT Table or
+Virtual.** None of them has any sorting or filtering at all -- nothing
+to hand to a row model -- and each renders a few dozen rows. Adding
+`useReactTable` would have bought nothing functional while opting each
+component out of React Compiler memoization, and virtualizing ~26 rows
+adds measurement jank for no gain. Their real cost was the save
+(Teaching's revalidated four paths, the per-class Activity save six),
+and that is what changed. **This was a judgment call against a literal
+reading of "all grids," made explicitly and accepted by the user** --
+if uniformity is ever wanted over this, it's a deliberate reversal, not
+a gap.
+
+**Which `revalidatePath` calls went, and which stayed** -- only a
+grid's *self*-revalidation was removed, since the grid now updates its
+own cache:
+- Gone: `saveCallingPlanningGrid`'s `/calling-planning`, all three
+  generic Table Admin actions, `saveAssignmentGrid`'s `/rotations`,
+  `saveTeachingGrid`'s two planning paths, `saveClassActivityGrid`'s
+  and `deleteClassActivity`'s own page.
+- Kept on purpose: `/announcements` and `/music` still revalidate
+  themselves (both render real content outside the grid, so those two
+  get the cached-navigation win but not the full save-speed win);
+  `/rotations`' push/sync/add/remove/reorder actions (they change the
+  Rotation Order cards elsewhere on the page -- only the grid save's
+  own call was safe to drop, since editing a cell never touches a
+  rotation's member order or pointer); and every cross-page path
+  (`/ym-yw-lessons`, `/youth-activities/upcoming`, `/events`, etc.).
+
+**Two refetch paths deliberately skip their sweeps, and this is a real
+hazard, not a nicety.** `getYouthActivities` and `getClassActivityGrid`
+normally run the generate/cancel/placeholder sweeps, and those sweeps
+**write** -- they create `youth_activities` rows and flip cancellation
+flags. With `refetchOnWindowFocus` on, re-running them would turn every
+tab focus into writes against real ward data. New
+`readYouthActivityRows()` and a `skipSweeps` option on
+`getClassActivityGrid` are the pure-read paths; the page's own server
+render still runs the sweeps on entry. The Teaching refetch likewise
+does not call `sweepMeetingCancellations()`.
+
+**Controlled drafts replaced uncontrolled `defaultValue` inputs in the
+three virtualized grids, which retired two long-standing
+workarounds.** A virtualized row unmounts when it scrolls out of view,
+so a value living only in the DOM would go with it -- drafts now live
+in React state. That removes the need for the `hidden`-but-mounted
+filtered rows, and the need for `key={row.<field>}` on every field
+(the 2026-10-12 "shows saved, reverts right away" fix, which existed
+only because React applies `defaultValue` once at mount). It also
+closes the documented gap where Candidates was the one Calling
+Planning column whose filter couldn't react to an in-progress edit.
+`SearchableSelect` gained an optional `onValueChange` and
+`MultiPersonSelect` an optional `onChange` for this -- both purely
+additive, every existing caller unaffected.
+
+**Sort compares committed values, filter compares live ones**, in all
+three Table-based grids -- both pre-existing, deliberate rules, now
+expressed through TanStack rather than by hand. Filtering is applied as
+a plain pass over the sorted row model rather than through
+`getFilteredRowModel`, because these filters compare resolved,
+draft-aware display text against an exclusion set.
+
+**Three bugs found and fixed in passing:**
+- Table Admin cells now read the draft-merged row instead of
+  `drafts[id]?.[col] ?? row[col]`, which sent a deliberate `null`
+  draft (what a `specialOptions` pick sets) straight back to the
+  committed value, since `null ?? x` is `x`.
+- Youth Activities' sort now uses this app's own `compareText`
+  (blanks last, numeric collation), set explicitly per column rather
+  than left to TanStack's auto-detected comparator, which would have
+  quietly changed how empty Time/Notes cells order.
+- The four Youth Activities pages each had their own inline
+  `getYouthActivities()` + date filter + (for Upcoming)
+  `explodeActivitiesByClass`; that is now one shared
+  `getActivitiesForView` in `lib/data/activity-views.ts`, which both
+  the pages and the refetch action call, so the two can't drift.
+
+**One accepted tradeoff, surfaced by eslint rather than guessed at:**
+`react-hooks/incompatible-library` warns that `useReactTable()` returns
+functions React Compiler cannot safely memoize, so the compiler skips
+auto-memoizing those three components. That is why every derived value
+in them sits inside an explicit `useMemo` -- hand-memoized on purpose.
+Three warnings, zero errors.
+
+`CallingPlanningGridForm` is left in place, unused, so the branch can
+be A/B'd or reverted by changing one import -- a deliberate, temporary
+exception to this repo's delete-dead-code convention. **Delete it if
+this lands.**
+
+New dependencies: `@tanstack/react-query`, `@tanstack/react-table`,
+`@tanstack/react-virtual`. Client chunks went 1.5 MB -> 1.6 MB raw.
+No migration, no schema change, nothing to run.
+
+Confirmed via `tsc`, project-wide `eslint` (0 errors, 3 warnings -- all
+the `useReactTable` one above) and `next build` only. **Nothing here is
+verified at runtime, and that gap is worse than usual:** this session
+overwrote the worktree's `.env.local` early on (it genuinely existed,
+despite this file's own repeated "this working copy has no `.env.local`"
+claims -- those should be *checked*, not trusted), so the app could not
+be run afterward at all, and the build now fails static generation with
+`supabaseUrl is required`. **Recreate `.env.local` from `.env.example`
+before anything here can be measured.** Then the things to actually
+check: navigating away from `/admin/people` and back is instant;
+saving one cell on `/calling-planning` or any admin table no longer
+re-renders the page; scrolling `/admin/people` or
+`/youth-activities/upcoming` mounts ~15 rows instead of 400+; every
+grid's sort/filter/column widths behave exactly as before (same
+localStorage keys, so saved widths carry over); and -- most
+importantly, given the sweep hazard above -- that focusing a tab on a
+Youth Activities page does **not** create or archive rows.
+
 **Drag-to-resize columns extended to three more "favorite grid format"
 pages plus Table Admin's own generic grid, 2026-12-02 -- no migration
 needed.** The user's own request, right after trying the mechanism
