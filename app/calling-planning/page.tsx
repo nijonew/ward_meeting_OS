@@ -13,7 +13,7 @@ import { getActivePeople } from "@/lib/data/people";
 import { getUpcomingMeetings } from "@/lib/data/meetings";
 import { getSelectOptions } from "@/lib/data/select-options";
 import { createCallingPlanningEntry } from "@/app/calling-planning/actions";
-import { CallingPlanningGridForm } from "@/components/calling-planning/CallingPlanningGridForm";
+import { CallingPlanningTable } from "@/components/calling-planning/CallingPlanningTable";
 import { PushCallingForm } from "@/components/calling-planning/PushCallingForm";
 import { FormSubmitButton } from "@/components/FormSubmitButton";
 import { SearchableSelect } from "@/components/SearchableSelect";
@@ -135,8 +135,9 @@ export default async function CallingPlanningPage({
         {rows.length === 0 ? (
           <p className="mt-4 text-sm text-ink-muted">No calling changes yet.</p>
         ) : (
-          <CallingPlanningGridForm
+          <CallingPlanningTable
             rows={rows}
+            callingFilter={callingFilter}
             callingOptions={callingOptions}
             people={people}
             callingStatusOptions={callingStatusOptions}

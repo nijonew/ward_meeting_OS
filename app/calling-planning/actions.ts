@@ -274,7 +274,15 @@ export async function saveCallingPlanningGrid(_prevState: unknown, formData: For
     })
   );
 
-  revalidatePath("/calling-planning");
+  // Deliberately NOT revalidatePath("/calling-planning") anymore
+  // (2026-12-02). The grid this action serves now holds its rows in a
+  // TanStack Query cache and merges a successful save into that cache
+  // itself, so revalidating this path would buy nothing and cost the
+  // whole thing we moved to Query to avoid: a full server re-render of
+  // the page (auth + 6 fetches + the meeting generate/cancel/archive
+  // sweep getUpcomingMeetings runs) followed by re-rendering every row.
+  // The three paths below are other pages that really do read what
+  // this action just changed, and still need it.
   revalidatePath("/admin/people");
   revalidatePath("/admin/callings");
   revalidatePath("/callings");
