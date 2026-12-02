@@ -388,3 +388,31 @@ export async function deleteAdminRow(config: AdminTableConfig, id: string): Prom
   if (error) return { error: error.message };
   return { success: true };
 }
+
+/**
+ * The three things an admin grid needs that all depend on `rows` --
+ * fetched together so a client-side refetch can replace all of them at
+ * once (2026-12-02, for AdminTableEditor's TanStack Query cache).
+ *
+ * Without bundling these, a refetch that returned only `rows` would
+ * leave `reverseLookupValues` stale: a reverse_lookup column (People's
+ * "Calling") has no real column on the row itself, so a newly inserted
+ * or newly reassigned row would render blank until the next full page
+ * render. Keeping them in one payload keeps them in step.
+ */
+export interface AdminGridData {
+  rows: AdminRow[];
+  scopedFkOptions: Record<string, Record<string, AdminOption[]>>;
+  reverseLookupValues: Record<string, Record<string, string>>;
+}
+
+/** Mirrors app/admin/[table]/page.tsx's own two-wave fetch exactly:
+ *  rows first, then the two things that need them, concurrently. */
+export async function getAdminGridData(config: AdminTableConfig): Promise<AdminGridData> {
+  const rows = await getAdminRows(config);
+  const [scopedFkOptions, reverseLookupValues] = await Promise.all([
+    getScopedFkOptions(config, rows),
+    getReverseLookupValues(config, rows),
+  ]);
+  return { rows, scopedFkOptions, reverseLookupValues };
+}
