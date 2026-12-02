@@ -3,18 +3,11 @@ import Link from "next/link";
 import { AppHeader } from "@/components/AppHeader";
 import { VerificationRequiredNotice } from "@/components/VerificationRequiredNotice";
 import { getSessionUser, hasFeature } from "@/lib/supabase/get-session-user";
-import { getYouthActivities } from "@/lib/data/youth-activities";
+import { getActivitiesForView } from "@/lib/data/activity-views";
 import { ActivitiesTable } from "@/components/youth-activities/ActivitiesTable";
 import { AddActivityForm } from "@/components/youth-activities/AddActivityForm";
-import { getMountainTimeNow } from "@/lib/data/timezone";
 
 // Mountain Time, not the server's own UTC clock (2026-10-20 bugfix) --
-// a plain UTC "today" would drop tonight's own activity from this
-// "upcoming" filter several hours before it's actually over.
-function todayISO(): string {
-  return getMountainTimeNow().dateIso;
-}
-
 /** Mostly read-only, pre-filtered to `group_name = "Combined YW"` --
  *  see /youth-activities/upcoming's own comment for the shared design.
  *  Gained an Add Activity form, a per-row Overwrite button, inline
@@ -43,9 +36,10 @@ export default async function CombinedYwActivitiesPage({
   const { readonly: rawReadOnly } = await searchParams;
   const canManage = hasFeature(profile, "youth_activity_planning") && rawReadOnly !== "1";
 
-  const all = await getYouthActivities();
-  const today = todayISO();
-  const activities = all.filter((a) => a.activity_date >= today && a.group_name === "Combined YW");
+  // Resolved by lib/data/activity-views.ts, which ActivitiesTable's own
+  // refetch action also calls -- one implementation of this view, so the
+  // two can't drift apart.
+  const activities = await getActivitiesForView("combined-yw");
 
   return (
     <main className="mx-auto flex min-h-screen max-w-3xl flex-col gap-6 px-6 py-12 sm:px-8">
@@ -63,6 +57,7 @@ export default async function CombinedYwActivitiesPage({
       <div className="rounded border border-rule bg-surface p-6">
         <ActivitiesTable
           activities={activities}
+          view="combined-yw"
           showGroupColumn={false}
           showPlanningGroupColumn
           showOverwriteColumn={canManage}

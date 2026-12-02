@@ -3,19 +3,11 @@ import Link from "next/link";
 import { AppHeader } from "@/components/AppHeader";
 import { VerificationRequiredNotice } from "@/components/VerificationRequiredNotice";
 import { getSessionUser, hasFeature } from "@/lib/supabase/get-session-user";
-import { getYouthActivities } from "@/lib/data/youth-activities";
-import { explodeActivitiesByClass } from "@/lib/data/class-activities-shared";
+import { getActivitiesForView } from "@/lib/data/activity-views";
 import { ActivitiesTable } from "@/components/youth-activities/ActivitiesTable";
 import { AddActivityForm } from "@/components/youth-activities/AddActivityForm";
-import { getMountainTimeNow } from "@/lib/data/timezone";
 
 // Mountain Time, not the server's own UTC clock (2026-10-20 bugfix) --
-// a plain UTC "today" would drop tonight's own activity from this
-// "upcoming" filter several hours before it's actually over.
-function todayISO(): string {
-  return getMountainTimeNow().dateIso;
-}
-
 /**
  * Read-only "every upcoming activity, all groups" view (2026-10-10,
  * the user's own spec: "show the activities for all youth, but will be
@@ -85,9 +77,10 @@ export default async function UpcomingActivitiesPage() {
   }
   const canManage = hasFeature(profile, "youth_activity_planning");
 
-  const all = await getYouthActivities();
-  const today = todayISO();
-  const upcoming = explodeActivitiesByClass(all.filter((a) => a.activity_date >= today));
+  // Resolved by lib/data/activity-views.ts (date filter +
+  // explodeActivitiesByClass), which ActivitiesTable's own refetch action
+  // also calls -- one implementation of this view, so the two can't drift.
+  const upcoming = await getActivitiesForView("upcoming");
 
   return (
     <main className="mx-auto flex min-h-screen max-w-3xl flex-col gap-6 px-6 py-12 sm:px-8">
@@ -111,6 +104,7 @@ export default async function UpcomingActivitiesPage() {
       <div className="rounded border border-rule bg-surface p-6">
         <ActivitiesTable
           activities={upcoming}
+          view="upcoming"
           showPlanningGroupColumn
           deletable={canManage}
           storageKey="activities-upcoming"
