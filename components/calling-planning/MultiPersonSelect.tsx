@@ -1,7 +1,78 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import type { PersonOption } from "@/lib/data/people";
+
+/**
+ * The "+" next to a candidate's chip, 2026-12-03 (the user's own
+ * request: "When someone is added as a candidate to be called into a
+ * new calling I want a '+' symbol... which, when clicked, adds the
+ * calling that the person already has as a new calling to be
+ * filled"). One of these renders per calling the candidate currently
+ * holds (usually just one) -- clicking it starts a brand-new Calling
+ * Planning row for THAT calling, via `onAdd`, so backfilling it is
+ * never forgotten just because planning focused on where this person
+ * is headed next.
+ *
+ * Local, ephemeral state only -- not tied to whether a planning row
+ * for that calling already exists (same as the page's own "+ Start
+ * New Calling Change" button, which has no such guard either). A
+ * fresh click always starts a new row; the checkmark below only
+ * prevents an accidental double-click on the same button, it doesn't
+ * persist across a reload.
+ */
+function AddBackfillCallingButton({
+  callingId,
+  callingName,
+  onAdd,
+}: {
+  callingId: string;
+  callingName: string;
+  onAdd: (callingId: string) => Promise<{ error?: string } | void>;
+}) {
+  const [pending, startTransition] = useTransition();
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const onClick = () => {
+    setError(null);
+    startTransition(async () => {
+      const result = await onAdd(callingId);
+      if (result && "error" in result && result.error) {
+        setError(result.error);
+      } else {
+        setDone(true);
+      }
+    });
+  };
+
+  if (done) {
+    return (
+      <span className="text-success" title={`Added "${callingName}" as a new calling to be filled`}>
+        &#10003;
+      </span>
+    );
+  }
+
+  return (
+    <span className="relative">
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={pending}
+        title={`Add "${callingName}" as a new calling to be filled`}
+        className="font-semibold text-accent hover:text-accent-deep disabled:opacity-50"
+      >
+        +
+      </button>
+      {error && (
+        <span className="absolute left-0 top-full z-10 mt-1 w-40 rounded border border-danger/40 bg-paper px-2 py-1 text-[10px] text-danger shadow">
+          {error}
+        </span>
+      )}
+    </span>
+  );
+}
 
 /**
  * A spreadsheet-style "data validation" multi-select: shows only the
@@ -27,17 +98,36 @@ import type { PersonOption } from "@/lib/data/people";
  * on the form's own onChange bubbling, since adding/removing a hidden
  * input via React state doesn't fire a native change event the form
  * would otherwise catch.
+ *
+ * **`callingsByPersonId`/`onAddBackfillCalling`, 2026-12-03** -- both
+ * optional, and both left unset by this component's other caller
+ * (RabnmPlanningCategorySection), which has nothing to do with calling
+ * backfill. When both are given, a candidate's chip shows a small "+"
+ * for each calling they currently hold (minus `excludeCallingId`, this
+ * row's own calling -- offering to "backfill" the very calling a
+ * candidate is being considered for would be nonsensical). See
+ * AddBackfillCallingButton above for what a click actually does.
  */
 export function MultiPersonSelect({
   name,
   people,
   value,
   onDirty,
+  callingsByPersonId,
+  excludeCallingId,
+  onAddBackfillCalling,
 }: {
   name: string;
   people: PersonOption[];
   value: string[];
   onDirty: () => void;
+  /** Calling(s) each person currently holds, keyed by person id. */
+  callingsByPersonId?: Map<string, { id: string; name: string }[]>;
+  /** Never offer a "+" for this one calling (this row's own). */
+  excludeCallingId?: string;
+  /** Starts a new Calling Planning row for the given calling id.
+   *  Returns `{ error }` on failure, or nothing on success. */
+  onAddBackfillCalling?: (callingId: string) => Promise<{ error?: string } | void>;
 }) {
   const [selected, setSelected] = useState<string[]>(value);
 
@@ -76,22 +166,29 @@ export function MultiPersonSelect({
 
       {selectedPeople.length > 0 && (
         <ul className="flex flex-wrap gap-1">
-          {selectedPeople.map((p) => (
-            <li
-              key={p.id}
-              className="flex items-center gap-1 rounded border border-rule bg-surface px-2 py-0.5 text-[11px] text-ink"
-            >
-              {p.name}
-              <button
-                type="button"
-                onClick={() => removePerson(p.id)}
-                aria-label={`Remove ${p.name}`}
-                className="text-ink-muted hover:text-ink"
+          {selectedPeople.map((p) => {
+            const heldCallings = (callingsByPersonId?.get(p.id) ?? []).filter((c) => c.id !== excludeCallingId);
+            return (
+              <li
+                key={p.id}
+                className="flex items-center gap-1 rounded border border-rule bg-surface px-2 py-0.5 text-[11px] text-ink"
               >
-                &times;
-              </button>
-            </li>
-          ))}
+                {p.name}
+                {onAddBackfillCalling &&
+                  heldCallings.map((c) => (
+                    <AddBackfillCallingButton key={c.id} callingId={c.id} callingName={c.name} onAdd={onAddBackfillCalling} />
+                  ))}
+                <button
+                  type="button"
+                  onClick={() => removePerson(p.id)}
+                  aria-label={`Remove ${p.name}`}
+                  className="text-ink-muted hover:text-ink"
+                >
+                  &times;
+                </button>
+              </li>
+            );
+          })}
         </ul>
       )}
 

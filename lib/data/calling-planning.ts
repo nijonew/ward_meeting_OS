@@ -130,12 +130,17 @@ export async function getCallingDetail(callingId: string): Promise<CallingDetail
  *
  * **Also resolves each calling's current holder, 2026-11-14** -- see
  * `formatCallingOptionLabel` above for why.
+ *
+ * **Also returns the raw `current_holder_id`/`active`, 2026-12-03** --
+ * so the Candidates field's own "+ add this calling as a new one to be
+ * filled" button (CallingPlanningGridForm) can look up, by id, which
+ * calling(s) a given candidate currently holds.
  */
 export async function getCallingOptions(): Promise<CallingOption[]> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("callings")
-    .select("id, name, title_prefix, people:current_holder_id(name)")
+    .select("id, name, title_prefix, active, current_holder_id, people:current_holder_id(name)")
     .order("sort_order");
 
   if (error || !data) return [];
@@ -144,6 +149,8 @@ export async function getCallingOptions(): Promise<CallingOption[]> {
     name: c.name,
     title_prefix: c.title_prefix,
     current_holder_name: personName(c.people),
+    current_holder_id: c.current_holder_id,
+    active: c.active,
   }));
 }
 

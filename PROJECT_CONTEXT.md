@@ -2068,6 +2068,56 @@ avoid confusing the two.
 
 ## Known open items
 
+**Calling Planning's Candidates field gained a "+" to backfill a
+candidate's own current calling, 2026-12-03 -- no migration needed.**
+The user's own request: "When someone is added as a candidate to be
+called into a new calling I want a '+' symbol or something like it
+next to their name which, when clicked, adds the calling that the
+person already has as a new calling to be filled." The real workflow
+this covers: if a candidate under consideration for a new calling
+actually gets it, their own current calling becomes vacant -- easy to
+forget to start tracking that backfill at the same moment, since
+nothing on this page pointed at it.
+
+`CallingOption` (`lib/data/calling-planning-shared.ts`) gained two new
+fields, `current_holder_id`/`active` -- `getCallingOptions()`
+(`lib/data/calling-planning.ts`) already selected everything else this
+needed, just not these two. `CallingPlanningGridForm.tsx` groups
+`callingOptions` by `current_holder_id` into a `callingsByPersonId` map
+(filtered to `active` callings only -- backfilling a calling that's
+being phased out isn't meaningful) and hands it, plus a new
+`addBackfillCalling` callback, down to every row's `MultiPersonSelect`.
+That callback is **just `createCallingPlanningEntry` called directly
+with the held calling's own id** -- the exact same server action
+"+ Start New Calling Change" already uses -- so the new row gets the
+identical auto-populated release side (that calling's current holder,
+which is this same candidate, marked "To be Released") with zero new
+logic needed there; see that action's own 2026-10-13 comment for why
+it already does this.
+
+`MultiPersonSelect.tsx` (shared with RabnmPlanningCategorySection,
+which doesn't pass either new prop and is completely unaffected) now
+renders a small "+" inside a candidate's own chip for each active
+calling they currently hold, excluding this row's own calling (via a
+new `excludeCallingId` prop -- offering to "backfill" the very calling
+a candidate is being considered for would be nonsensical). Clicking it
+shows a checkmark on success or a small inline error on failure, both
+purely local, ephemeral UI state -- not tied to whether a planning row
+for that calling already exists, same as the page's own main "+ Start
+New Calling Change" button, which has no such guard either; a second
+click (on a fresh instance of the button, e.g. after removing and
+re-adding the candidate) would start a second row the same way that
+button would.
+
+Confirmed via `tsc`/`eslint`/`next build --webpack` only, same no-live-
+database-access gap as everything else in this project -- ask the user
+to check `/calling-planning`: adding a candidate who currently holds an
+active calling shows a "+" next to their chip (labeled, on hover, with
+which calling it would add); clicking it creates a new row for that
+calling with its release side already pointed at this same candidate;
+and that a candidate with no current calling, or one matching this
+row's own calling, shows no "+" at all.
+
 **Drag-to-resize columns extended to three more "favorite grid format"
 pages plus Table Admin's own generic grid, 2026-12-02 -- no migration
 needed.** The user's own request, right after trying the mechanism

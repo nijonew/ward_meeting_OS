@@ -19,6 +19,14 @@ export interface CallingOption {
   /** Added 2026-11-14 for the Calling dropdown's own richer label --
    *  see formatCallingOptionLabel below. Null means currently vacant. */
   current_holder_name: string | null;
+  /** Added 2026-12-03 so a candidate's own currently-held calling(s)
+   *  can be looked up directly by id -- see CallingPlanningGridForm's
+   *  own comment on the Candidates field's "+ add this calling as a
+   *  new one to be filled" button. Null means currently vacant. */
+  current_holder_id: string | null;
+  /** Same addition, same reason -- a backfill suggestion is only
+   *  offered for a calling that's still a real, active one. */
+  active: boolean;
 }
 
 /**
