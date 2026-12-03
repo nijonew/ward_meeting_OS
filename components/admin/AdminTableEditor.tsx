@@ -68,6 +68,22 @@ const OTHER_SENTINEL = "Other";
 export type AdminRow = Record<string, unknown> & { id: string };
 type ActionResult = { success?: true; error?: string };
 
+/** Loose equality for two "row of raw column values" objects -- used
+ *  by the "Duplicate" feature below to tell whether a duplicated row
+ *  has actually been changed since it was made. `undefined` (a column
+ *  never touched on either side) and `null`/`""` are all treated as
+ *  "nothing there," so a never-filled-in field on one side can't read
+ *  as "different" from an explicit empty value on the other. */
+function recordsEqual(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  for (const k of keys) {
+    const av = a[k] ?? null;
+    const bv = b[k] ?? null;
+    if ((av === "" ? null : av) !== (bv === "" ? null : bv)) return false;
+  }
+  return true;
+}
+
 /** Nulls/blanks always sort last regardless of direction -- a common
  *  enough convention that "reversing" a sort doesn't also mean hunting
  *  for blanks at the top. Everything is compared as the same display
@@ -108,9 +124,10 @@ function defaultWidthForColumn(column: AdminColumnConfig): number {
   return 190;
 }
 const MIN_COLUMN_WIDTH = 90;
-/** Fixed, non-resizable -- just wide enough for "Delete"/"Archive" on
- *  an existing row, or "Add" on the trailing blank one. */
-const ACTION_COLUMN_WIDTH = 90;
+/** Fixed, non-resizable -- wide enough for "Duplicate" next to
+ *  "Delete"/"Archive" on an existing row (2026-12-03; was 90px when it
+ *  held only one button), or "Add" on the trailing blank one. */
+const ACTION_COLUMN_WIDTH = 150;
 
 /**
  * Generic spreadsheet-style grid for one table: every row's cells are
@@ -182,6 +199,28 @@ const ACTION_COLUMN_WIDTH = 90;
  * column *type* instead (see that function's own comment). Widths are
  * persisted per table (`table-admin-<table>-column-widths`), matching
  * this component's own existing per-table sort/filter key.
+ *
+ * **"Duplicate," 2026-12-03** (the user's own request, generalizing
+ * what was just built for Calling Planning: "add it to at least
+ * announcements" -- since this one component is shared by every
+ * `/admin/<table>` page *and* Manage Announcements *and* Music
+ * Planning, building it here covers all of them at once). Unlike
+ * Calling Planning's own bespoke array of pending rows (that grid has
+ * a fixed 7-field shape to build a real insert action against; this
+ * one serves ~20 tables with completely different column sets), this
+ * reuses the trailing blank "Add a row" line this component already
+ * had: "Duplicate" on any row just pre-fills that same `newRow` state
+ * with a copy of the clicked row's current values instead of leaving
+ * it blank, and remembers that starting snapshot (`duplicatedFrom`) so
+ * "Add" can tell whether anything's actually changed since. Clicking
+ * "Add" with nothing changed is a no-op (a caution note, not an
+ * error) -- the exact "can't be saved unless a change is made"
+ * constraint the user asked for, with no new array of pending rows,
+ * no new save-splitting logic, and no change to `onInsert`'s own
+ * contract. Only one row can be "being duplicated" at a time, same as
+ * this grid's own pre-existing one-blank-row-at-a-time Add design --
+ * duplicating a second row while one is already pending (unsaved)
+ * just replaces it, nothing having been persisted either way.
  */
 export function AdminTableEditor({
   table,
@@ -254,7 +293,15 @@ export function AdminTableEditor({
 
   const [drafts, setDrafts] = useState<Record<string, Record<string, unknown>>>({});
   const [newRow, setNewRow] = useState<Record<string, unknown>>({});
+  // Set only while `newRow` was populated by "Duplicate," never by a
+  // genuinely blank "Add a row" -- the snapshot `newRow` is compared
+  // against before an Add is actually allowed to insert anything. See
+  // this component's own 2026-12-03 doc comment above.
+  const [duplicatedFrom, setDuplicatedFrom] = useState<Record<string, unknown> | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // A distinct, non-error tone for "this duplicate hasn't changed yet"
+  // -- nothing went wrong, there's just nothing to save.
+  const [duplicateNotice, setDuplicateNotice] = useState<string | null>(null);
   // Set only on a fully successful Save All Changes; cleared the
   // instant any field is edited again (setValue/setNewRowValue), same
   // "Saved." lifecycle every other grid in this app already uses.
@@ -509,6 +556,7 @@ export function AdminTableEditor({
   const setNewRowValue = (column: AdminColumnConfig, value: unknown) => {
     const special = resolveSpecial(column, value);
     setJustSaved(false);
+    setDuplicateNotice(null);
     setNewRow((prev) => ({ ...prev, [column.column]: special ? null : value, ...(special?.patch ?? {}) }));
   };
 
@@ -606,6 +654,17 @@ export function AdminTableEditor({
 
   const addRow = () => {
     setError(null);
+    // The one real constraint "Duplicate" adds: a row that was
+    // pre-filled from another row, and hasn't been changed since,
+    // isn't inserted at all -- left exactly as it is, so nothing typed
+    // is lost and a retry after an actual edit works the same way.
+    // A genuinely blank "Add a row" (duplicatedFrom null) is completely
+    // unaffected -- this check never runs for it.
+    if (duplicatedFrom && recordsEqual(newRow, duplicatedFrom)) {
+      setDuplicateNotice("Nothing's changed yet -- edit a field before adding this duplicate.");
+      return;
+    }
+    setDuplicateNotice(null);
     run(async () => {
       const result = await onInsert(table, newRow);
       if (result.error) {
@@ -613,6 +672,7 @@ export function AdminTableEditor({
         return;
       }
       setNewRow({});
+      setDuplicatedFrom(null);
       // An insert's real row (its generated id, any database default,
       // its reverse-lookup text) only exists server-side, so unlike a
       // save or a delete there's nothing meaningful to merge -- refetch
@@ -620,6 +680,36 @@ export function AdminTableEditor({
       // whole page.
       void queryClient.invalidateQueries({ queryKey });
     });
+  };
+
+  /**
+   * Pre-fills the trailing blank "Add a row" line with a copy of the
+   * clicked row's CURRENT (draft-applied) values, and remembers that
+   * starting point in `duplicatedFrom` so `addRow` can tell whether
+   * anything's actually changed since. Skips `reverse_lookup`/
+   * `presence_indicator` columns -- neither is a real editable field on
+   * `newRow` to begin with (see their own branches in the render below),
+   * and copying a `presence_indicator` column's raw value (e.g. a
+   * login link) onto a brand-new row would carry over something that
+   * shouldn't just follow from being a copy of this one.
+   */
+  const duplicateRow = (row: AdminRow) => {
+    const snapshot: Record<string, unknown> = {};
+    for (const c of columns) {
+      if (c.type === "reverse_lookup" || c.type === "presence_indicator") continue;
+      snapshot[c.column] = valueFor(row, c.column);
+    }
+    setError(null);
+    setDuplicateNotice(null);
+    setJustSaved(false);
+    setNewRow(snapshot);
+    setDuplicatedFrom(snapshot);
+  };
+
+  const cancelDuplicate = () => {
+    setNewRow({});
+    setDuplicatedFrom(null);
+    setDuplicateNotice(null);
   };
 
   // --- Virtualization -------------------------------------------------
@@ -760,14 +850,24 @@ export function AdminTableEditor({
                 </td>
               ))}
               <td className="whitespace-nowrap py-2">
-                <button
-                  type="button"
-                  disabled={pending}
-                  onClick={() => removeRow(row)}
-                  className="text-xs text-danger/70 hover:text-danger"
-                >
-                  {deleteLabel ?? "Delete"}
-                </button>
+                <span className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={() => duplicateRow(row)}
+                    className="text-xs text-ink-muted hover:text-ink"
+                  >
+                    Duplicate
+                  </button>
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={() => removeRow(row)}
+                    className="text-xs text-danger/70 hover:text-danger"
+                  >
+                    {deleteLabel ?? "Delete"}
+                  </button>
+                </span>
               </td>
             </tr>
             );
@@ -775,6 +875,23 @@ export function AdminTableEditor({
           {paddingBottom > 0 && (
             <tr aria-hidden="true">
               <td colSpan={columns.length + 1} style={{ height: paddingBottom, padding: 0, border: 0 }} />
+            </tr>
+          )}
+
+          {/* Shown only while the blank line below holds a duplicate,
+              not a genuinely new row -- "Duplicate" pre-fills it but
+              never inserts anything on its own, so this is the one
+              place that state is visible before "Add" is clicked. */}
+          {duplicatedFrom && (
+            <tr aria-hidden="false">
+              <td colSpan={columns.length + 1} className="pb-1 pt-3">
+                <p className="text-xs text-ink-muted">
+                  Duplicating a row below -- not yet saved. Change something, then click Add.{" "}
+                  <button type="button" onClick={cancelDuplicate} className="underline hover:text-ink">
+                    Cancel
+                  </button>
+                </p>
+              </td>
             </tr>
           )}
 
@@ -823,6 +940,7 @@ export function AdminTableEditor({
           {pending ? "Saving..." : "Save All Changes"}
         </button>
         {error && <p className="text-sm text-danger">{error}</p>}
+        {duplicateNotice && !error && <p className="text-sm text-ink">{duplicateNotice}</p>}
         {!pending && !anyDirty && justSaved && !error && <p className="text-sm text-success">Saved.</p>}
         {isFetching && !pending && <p className="text-xs text-ink-muted">Refreshing&hellip;</p>}
       </div>

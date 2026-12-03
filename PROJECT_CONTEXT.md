@@ -2068,6 +2068,59 @@ avoid confusing the two.
 
 ## Known open items
 
+**"Duplicate" extended to Table Admin's generic grid -- and so, for
+free, to Manage Announcements, Music Planning, and every
+`/admin/<table>` page, 2026-12-03 -- no migration needed.** Direct
+follow-up to Calling Planning's own "Duplicate" (just below): "Yes now
+add it to at least announcements." Since `AdminTableEditor.tsx` is the
+one shared component behind all of those destinations (confirmed
+nothing per-table needed changing -- the component already states its
+own "no per-table logic of its own" rule, and that held here too),
+building it once in that component covers every one of them.
+
+**A genuinely different, simpler mechanism than Calling Planning's
+own** -- that grid built a whole new array of pending rows because it
+needed one for real (several duplicates at once, each independently
+save-able, against a fixed 7-column shape). This component already
+had a single, permanent "blank row at the bottom" (`newRow`) that
+feeds the existing `onInsert` unconditionally -- "Duplicate" on any row
+just pre-fills that same `newRow` with a copy of the clicked row's
+current (draft-applied) values instead of leaving it blank, and
+remembers that starting snapshot in a new `duplicatedFrom` state.
+`addRow` checks the two against each other (`recordsEqual`, a loose
+compare treating `undefined`/`null`/`""` as equivalent so an
+untouched field never reads as "changed") before ever calling
+`onInsert` -- unchanged if nothing differs, and the click is a no-op
+(a caution note, "Nothing's changed yet," not an error) rather than
+creating an identical copy. A genuinely blank "Add a row"
+(`duplicatedFrom` still null) is completely unaffected by any of this
+-- the check only ever runs when something was actually duplicated.
+
+**One real, deliberate limitation, inherited from the component's own
+pre-existing design rather than introduced by this feature**: only one
+row can be "pending" at a time, same as the blank Add row already only
+ever had one slot. Duplicating a second row while the first is still
+sitting there unsaved just replaces it -- nothing lost that was ever
+real, since nothing here is persisted until Add is actually clicked.
+
+`reverse_lookup`/`presence_indicator` columns are skipped when
+building the snapshot (neither is a real editable field on `newRow` to
+begin with) -- notably `presence_indicator`, since blindly copying its
+raw underlying value (e.g. a login link on `people`) onto a brand-new
+row would carry over something that has no business following from
+being "a copy of this one." `ACTION_COLUMN_WIDTH` widened from 90px to
+150px to fit "Duplicate" next to "Delete"/"Archive" on every row.
+
+Confirmed via `tsc`/`eslint`/`next build --webpack` only, same no-live-
+database-access gap as everything else in this project -- ask the user
+to check `/announcements` (named explicitly), plus `/music` and any
+`/admin/<table>` page: "Duplicate" on a row pre-fills the blank Add
+line at the bottom with a copy of it, with a "Duplicating a row
+below..." notice and a Cancel link; clicking "Add" with nothing changed
+shows "Nothing's changed yet" and inserts nothing; changing any field
+first and clicking Add creates a real new row; and that an ordinary,
+never-duplicated blank Add row still works exactly as it always has.
+
 **New: "Duplicate" a row on Calling Planning, with a real constraint
 behind it, 2026-12-03 -- no migration needed.** The user's own
 request: "Can we also get a way to duplicate rows in tables? So maybe
