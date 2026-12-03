@@ -2068,8 +2068,8 @@ avoid confusing the two.
 
 ## Known open items
 
-**The flagged "column filter doesn't persist" bug was a render loop, not
-a persistence bug -- root-caused and largely fixed, 2026-12-02. On the
+**The flagged "column filter doesn't persist" bug was THREE render loops,
+not a persistence bug -- all root-caused and fixed, 2026-12-02. On the
 `claude/tanstack-nextjs-perf-d6c6e1` branch, no migration needed.** The
 user asked to look into the one item the TanStack entry below had left
 flagged ("column **filter** state does not appear to persist to
@@ -2138,10 +2138,11 @@ same click wrote nothing. `/admin/<table>` and the Youth Activities
 pages measure 0 renders/second at rest, with 19 of 699 rows mounted on
 `/admin/hymnal_songs` (virtualization still working).
 
-**STILL BROKEN, and this is the open item: restoring a saved SORT onto a
-large virtualized grid starts a render loop of its own.** Isolated with
-a marker field written into the stored JSON (if the hook's effects run,
-the rewrite drops it):
+**A THIRD loop, and it is the one that actually broke sort: TanStack's
+`autoReset*` features writing into a controlled `state` that has no
+writer.** Found by chasing why a saved SORT still would not restore after
+the two fixes above. Isolated with a marker field written into the stored
+JSON (if the hook's effects run, the rewrite drops it):
 
 | Page | Saved state | Effects run? | Sort applied? |
 | --- | --- | --- | --- |
@@ -2150,12 +2151,46 @@ the rewrite drops it):
 | `/admin/hymnal_songs` (699 rows) | **a real sort** | **no** (10s+) | **no** |
 
 Clicking a sort header works live (it sorts, and the choice is saved) --
-it is specifically *restoring* it on the next load that loops. The
-likely mechanism, not yet proven: TanStack Virtual caches measured row
-heights **by index**, sorting reorders which row sits at each index, so
-`measureElement` re-measures, sizes change, the range changes, and it
-never converges. Confirmed NOT caused by the `scrollMargin` ref change
-(reverting just that change leaves the failure unchanged).
+it is specifically *restoring* it on the next load that looped.
+
+**The first theory was wrong and was disproven by testing it, which is
+worth recording because it nearly cost this app a real feature.** The
+theory was that TanStack Virtual caches measured row heights **by
+index**, and sorting changes which row sits at each index, so
+`measureElement` never converges. On that basis virtualization was
+dropped from `AdminTableEditor` -- and with Virtual gone,
+`/admin/hymnal_songs` (699 rows, all of them mounted) **failed exactly
+the same way**. Virtualization was never involved.
+
+**The real cause: `autoResetAll`.** TanStack Table's auto-reset features
+(page index, expanded, etc.) write state back through `onStateChange`,
+which lands in the table's own internal `useState`. This grid's `state`
+is *controlled* -- sort and filter are owned by `usePersistedSortFilter`
+-- and has no `on*Change` writer, so the external state never changes
+and the next render resets again, forever. It only bites when sorting is
+actually ACTIVE, which is exactly why the unsorted case looked fine and
+why memoizing `state` (the first fix) appeared sufficient: that was only
+ever tested with no sort applied. Fixed with `autoResetAll: false` in all
+three grids, which is also semantically right -- none of them paginates,
+expands or groups.
+
+**Verified against the real database after the fix:** with a saved sort
+restored, `/admin/hymnal_songs` now runs its effects, rewrites both
+localStorage keys and renders in title order; `/calling-planning` --
+which **still has Query + Table + Virtual** -- restores its saved sort
+with the arrow showing and 13 of 123 rows mounted; `/youth-activities/upcoming`
+(also still virtualized) runs its effects with 8 rows mounted; and
+`/admin/people` rewrites its key with 431 rows mounted.
+
+**Virtualization is therefore safe again, and `AdminTableEditor` is
+nevertheless left un-virtualized** -- the user chose to drop it while the
+wrong explanation was on the table, and reversing that silently is not a
+call to make for them. Restoring it is a contained change, spelled out in
+that component's own comment. The practical cost of leaving it dropped is
+that every row mounts (700 on `/admin/hymnal_songs`), which is what this
+grid did for its entire life before 2026-12-02, and was never the
+measured cost of these pages -- `/admin/people`'s 10s render was one bad
+Supabase query (`getReverseLookupValues`).
 
 **One caveat on all of this:** `requestAnimationFrame` never fires in
 this session's browser pane (measured: 0 frames in 800ms while
@@ -2167,19 +2202,6 @@ a genuinely visible tab, so **the large-table sort case specifically
 deserves a check in a real browser** (sort `/admin/people` by a column,
 reload, see whether it sticks).
 
-**The decision this leaves open, which is a real tradeoff and not
-Claude's to make unilaterally:** virtualizing `AdminTableEditor` bought
-reduced DOM mounting (verified: 19 rows instead of 699), and has now
-cost two separate render loops, the second of which still silently
-breaks sort on exactly the large tables virtualization exists for. The
-standard fix for index-keyed measurement churn is to stop measuring and
-use a fixed row height -- but rows here genuinely vary (textareas,
-multi-selects, image thumbnails), so that would misplace rows. The
-conservative alternative is to drop Virtual from this one shared
-component and keep Query + Table, which costs nothing this branch
-actually measured as a win (the branch's real win was the
-`getReverseLookupValues` query fix, which is unrelated). Ask before
-doing either.
 
 **Every grid moved onto TanStack Query, three of them onto TanStack
 Table + Virtual as well -- no migration needed, 2026-12-02. On the

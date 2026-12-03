@@ -354,6 +354,21 @@ export function CallingPlanningTable({
     data: gridRows,
     columns,
     state: tableState,
+    // No pagination, expansion or grouping in this grid, and these
+    // auto-resets MUST be off because `state` here is controlled with no
+    // `on*Change` writer (sort/filter are owned by usePersistedSortFilter).
+    // TanStack's auto-reset features write state back through
+    // `onStateChange`, which lands in the table's own internal useState;
+    // with the external state unchanged the next render resets again, so
+    // the component re-renders forever. That loop starves React's passive
+    // effects, so every useEffect in the component stops running.
+    //
+    // Measured 2026-12-02: with a saved sort restored, /admin/hymnal_songs
+    // (699 rows) never ran a single effect for 30s+ and the sort never
+    // applied; with `autoResetAll: false` it sorts and persists correctly.
+    // It only bites when sorting is actually ACTIVE, which is why the
+    // unsorted case looked fine and this took a second pass to find.
+    autoResetAll: false,
     getRowId: (row) => row.id,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
