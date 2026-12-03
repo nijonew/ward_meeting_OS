@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getCoreRowModel, getSortedRowModel, useReactTable, type ColumnDef, type SortingState } from "@tanstack/react-table";
+import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import { decodeCreateMeetingValue, type AdminColumnConfig, type AdminOption } from "@/lib/admin/types";
 import type { AdminGridData } from "@/lib/admin/table-data";
 import { MeetingDatePicker } from "./MeetingDatePicker";
@@ -13,6 +14,11 @@ import { DualScrollbar } from "@/components/DualScrollbar";
 import { usePersistedSortFilter } from "@/lib/hooks/use-persisted-sort-filter";
 import { useResizableColumns } from "@/lib/hooks/use-resizable-columns";
 import { MULTI_SELECT_SEPARATOR } from "@/lib/data/announcement-constants";
+
+/** Only sizes rows the virtualizer hasn't rendered yet; rows that ARE
+ *  rendered get measured for real, because heights vary a lot here
+ *  (textareas, multi-selects, image thumbnails). */
+const ESTIMATED_ROW_HEIGHT = 56;
 
 /** A row with any pending draft merged in, plus the untouched original
  *  kept alongside so sorting can compare committed values while
@@ -616,41 +622,60 @@ export function AdminTableEditor({
     });
   };
 
-  // --- Not virtualized, by the user's own call (2026-12-02) ----------
-  // This grid was briefly window-virtualized and is not any more. Read
-  // the reason carefully, because the reason originally given for
-  // dropping it turned out to be WRONG:
+  // --- Virtualization -------------------------------------------------
+  // Window-scrolled: these pages have never had their own vertical
+  // scroll area, and adding one would change the layout and fight
+  // DualScrollbar's horizontal strip.
   //
-  // Virtualizing it was blamed for a bug where restoring a saved SORT
-  // onto a large grid made the component stop running effects entirely
-  // (so sort/filter silently stopped persisting). The theory was that
-  // TanStack Virtual caches measured row heights by INDEX and sorting
-  // changes which row sits at each index. That theory was tested and is
-  // false: with Virtual removed, /admin/hymnal_songs (699 rows) still
-  // failed exactly the same way. The real cause was `autoResetAll`
-  // (see the note on the useReactTable call above), and with that fixed
-  // a still-virtualized grid -- /calling-planning -- restores a saved
-  // sort correctly with 13 of 123 rows mounted.
-  //
-  // So virtualization is SAFE here now and dropping it is no longer
-  // necessary. It stays dropped only because the user chose to drop it
-  // while the wrong explanation was on the table, and reversing that
-  // silently is not Claude's call. Restoring it is a contained change:
-  // re-add `useWindowVirtualizer` over `visibleRows` with a
-  // `scrollMargin` REF (never state -- see CallingPlanningTable's own
-  // note on why) plus the two spacer rows, exactly as the other two
-  // Table-based grids still do it.
-  //
-  // Worth knowing either way: every row mounts here now (700 on
-  // /admin/hymnal_songs), which is what this grid did for its whole life
-  // before that day, and it was never the measured cost of these pages
-  // -- /admin/people's 10s render was one bad Supabase query, see
-  // getReverseLookupValues.
-  //
-  // Query and Table both stay. So do controlled drafts: they were
-  // introduced to make virtualization safe, but they also retired the
-  // old `hidden`-but-mounted filtered rows and the `key={row.<field>}`
-  // remount trick, so they are worth keeping on their own merit.
+  // Removed and then restored on 2026-12-02, which is worth recording so
+  // nobody re-runs the dead end. Virtualizing this grid was blamed for a
+  // bug where restoring a saved SORT made the component stop running
+  // effects entirely, on the theory that TanStack Virtual caches measured
+  // row heights by INDEX and sorting changes which row sits at each
+  // index. That theory was tested and is false: with Virtual removed,
+  // /admin/hymnal_songs (699 rows, every one mounted) failed in exactly
+  // the same way. The real cause was `autoResetAll` -- see the note on
+  // the useReactTable call above -- and once that was fixed, a
+  // still-virtualized grid (/calling-planning) restored a saved sort
+  // correctly with 13 of 123 rows mounted. So this is safe, and it is
+  // back.
+  const tbodyRef = useRef<HTMLTableSectionElement>(null);
+  // A REF, not state -- see CallingPlanningTable's own full note on this.
+  // Short version: the virtualizer is one mutable instance whose options
+  // are re-applied every render, so a React state value here lets two
+  // renders with different snapshots pull it two ways and notify each
+  // other in a loop, which also starves every useEffect in the
+  // component. A ref has no snapshots. The counter only schedules ONE
+  // re-render after the first measurement, guarded so an unchanged value
+  // can never fire it.
+  const scrollMarginRef = useRef(0);
+  const [, bumpAfterMeasure] = useReducer((n: number) => n + 1, 0);
+
+  useEffect(() => {
+    const el = tbodyRef.current;
+    if (!el) return;
+    const measure = () => {
+      const next = el.getBoundingClientRect().top + window.scrollY;
+      if (next === scrollMarginRef.current) return;
+      scrollMarginRef.current = next;
+      bumpAfterMeasure();
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, []);
+
+  const virtualizer = useWindowVirtualizer({
+    count: visibleRows.length,
+    estimateSize: () => ESTIMATED_ROW_HEIGHT,
+    overscan: 6,
+    scrollMargin: scrollMarginRef.current,
+  });
+
+  const virtualRows = virtualizer.getVirtualItems();
+  const paddingTop = virtualRows.length > 0 ? virtualRows[0].start - virtualizer.options.scrollMargin : 0;
+  const paddingBottom =
+    virtualRows.length > 0 ? virtualizer.getTotalSize() - virtualRows[virtualRows.length - 1].end : 0;
 
   return (
     <div className="rounded border border-rule bg-surface p-6">
@@ -693,15 +718,27 @@ export function AdminTableEditor({
             <th className="pb-2" />
           </tr>
         </thead>
-        <tbody>
-          {visibleRows.map((visibleRow, rowIndex) => {
-            const row = visibleRow.original;
+        <tbody ref={tbodyRef}>
+          {/* Spacer rows stand in for the height of the rows above and
+              below the rendered window. Keeping the real <table> and its
+              <colgroup> intact this way is what preserves the
+              drag-to-resize column widths -- absolutely positioning each
+              row would take them out of the table's fixed layout. */}
+          {paddingTop > 0 && (
+            <tr aria-hidden="true">
+              <td colSpan={columns.length + 1} style={{ height: paddingTop, padding: 0, border: 0 }} />
+            </tr>
+          )}
+          {virtualRows.map((virtualRow) => {
+            const row = visibleRows[virtualRow.index].original;
             return (
             <tr
               key={row.id}
+              data-index={virtualRow.index}
+              ref={virtualizer.measureElement}
               className={[
                 "border-b border-rule/40 align-top hover:bg-accent/15",
-                rowIndex % 2 === 1 ? "bg-accent-soft" : "",
+                virtualRow.index % 2 === 1 ? "bg-accent-soft" : "",
               ].join(" ")}
             >
               {columns.map((c) => (
@@ -735,8 +772,14 @@ export function AdminTableEditor({
             </tr>
             );
           })}
+          {paddingBottom > 0 && (
+            <tr aria-hidden="true">
+              <td colSpan={columns.length + 1} style={{ height: paddingBottom, padding: 0, border: 0 }} />
+            </tr>
+          )}
 
-          {/* The add-a-row line always sits at the end of the list. */}
+          {/* The add-a-row line is deliberately outside the virtualized
+              window, so it is always rendered at the end of the list. */}
           <tr className="border-t-2 border-rule">
             {columns.map((c) => (
               <td key={c.column} className="py-2 pr-3">
