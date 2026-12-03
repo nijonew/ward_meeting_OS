@@ -14,7 +14,7 @@ import {
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
 
 import { saveCallingPlanningGrid, deleteCallingPlanningEntry, createCallingPlanningEntry } from "@/app/calling-planning/actions";
-import { fetchCallingPlanningRows } from "@/app/calling-planning/query-actions";
+import { fetchCallingPlanningRows, fetchOpenCallingPlanningCallingIds } from "@/app/calling-planning/query-actions";
 import { ColumnFilterDropdown } from "@/components/ColumnFilterDropdown";
 import { ColumnResizeHandle } from "@/components/ColumnResizeHandle";
 import { DualScrollbar } from "@/components/DualScrollbar";
@@ -124,6 +124,16 @@ import { useResizableColumns } from "@/lib/hooks/use-resizable-columns";
  * `MultiPersonSelect`, which renders the actual "+" next to a
  * candidate's chip -- see that component's own comment for the UI
  * side of this.
+ *
+ * **Reaching "Approved" prompts for the same thing, same day** (the
+ * user's own follow-up): with exactly one candidate selected, setting
+ * Status to "Approved" checks every calling that candidate currently
+ * holds and, for any that has no open (not-yet-announced)
+ * `calling_planning` row anywhere -- checked via a real server call,
+ * `fetchOpenCallingPlanningCallingIds`, since this page's own row
+ * cache can be scoped to a single `?calling=` and blind to every other
+ * calling's rows -- offers to start one, via a plain `window.confirm`
+ * per missing calling. See `maybePromptBackfill` below for the rest.
  */
 
 const COLUMNS = [
@@ -286,6 +296,53 @@ export function CallingPlanningTable({
     const result = await createCallingPlanningEntry(fd);
     if ("error" in result) return { error: result.error };
     void queryClient.invalidateQueries({ queryKey });
+  };
+
+  /**
+   * The "approved" wrinkle on the backfill feature above, 2026-12-03
+   * (the user's own follow-up): "If the calling status is moved to
+   * approved and a row does not exist already (either by manual
+   * creation or by the new feature '+' thing) then I want a prompt to
+   * the user that offers to create the row." Called from the Status
+   * select's own `onChange` -- it's edge-triggered the same way that
+   * event already is (only fires when the picked value genuinely
+   * changes), so flipping away from "Approved" and back prompts again,
+   * which reads as "moved to Approved" literally.
+   *
+   * Only fires with exactly one candidate -- with zero or several,
+   * there's no one specific person to check "what do they currently
+   * hold" against. Checks every calling that candidate currently holds
+   * (minus this row's own, same exclusion the "+" button uses), via a
+   * real server round trip (`fetchOpenCallingPlanningCallingIds`) --
+   * not the rows already sitting in this page's own query cache, which
+   * can be scoped to a single `?calling=` and blind to every other
+   * calling's rows. One plain `window.confirm` per calling still
+   * missing a row, matching this app's own established pattern for
+   * "offer an action, let the admin say yes or no" (every Delete
+   * button already works this way) -- declining one just skips that
+   * one calling, it never undoes the status change itself.
+   */
+  const maybePromptBackfill = async (callingId: string, candidateIds: string[]) => {
+    if (candidateIds.length !== 1) return;
+    const personId = candidateIds[0];
+    const heldCallings = (callingsByPersonId.get(personId) ?? []).filter((c) => c.id !== callingId);
+    if (heldCallings.length === 0) return;
+
+    const openIds = new Set(await fetchOpenCallingPlanningCallingIds(heldCallings.map((c) => c.id)));
+    const missing = heldCallings.filter((c) => !openIds.has(c.id));
+    if (missing.length === 0) return;
+
+    const personName = peopleById.get(personId) ?? "This candidate";
+    for (const c of missing) {
+      const wantsRow = window.confirm(
+        `${personName} currently holds "${c.name}." There's no row yet to track backfilling it once they're released -- create one now?`
+      );
+      if (!wantsRow) continue;
+      const result = await addBackfillCalling(c.id);
+      if (result && "error" in result && result.error) {
+        window.alert(`Couldn't create a row for "${c.name}": ${result.error}`);
+      }
+    }
   };
   const callingStatusLabels = useMemo(
     () => new Map(callingStatusOptions.map((s) => [s.value, s.label])),
@@ -712,7 +769,13 @@ export function CallingPlanningTable({
                   <td className="px-2 py-1.5">
                     <select
                       value={value("calling_status")}
-                      onChange={(e) => setDraft(row.id, "calling_status", e.target.value)}
+                      onChange={(e) => {
+                        const next = e.target.value;
+                        setDraft(row.id, "calling_status", next);
+                        if (next === "approved") {
+                          void maybePromptBackfill(row.calling_id, value("candidate_person_ids"));
+                        }
+                      }}
                       className={INPUT_CLASS}
                     >
                       {callingStatusOptions.map((s) => (

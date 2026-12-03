@@ -154,6 +154,37 @@ export async function getCallingOptions(): Promise<CallingOption[]> {
   }));
 }
 
+/**
+ * Which of the given callings currently have an open (not yet
+ * announced) `calling_planning` row -- the "a row does not exist
+ * already" check behind the "approved" backfill prompt, 2026-12-03
+ * (the user's own follow-up to the Candidates field's "+" backfill
+ * button: "If the calling status is moved to approved and a row does
+ * not exist already (either by manual creation or by the new feature
+ * '+' thing) then I want a prompt to the user that offers to create
+ * the row"). `announced_meeting_id is null` is the same "still
+ * pending, not yet resolved" boundary `getCallableCallingPlanningItems`
+ * already uses elsewhere -- a calling whose last backfill cycle
+ * already finished (announced, then presumably set apart) doesn't
+ * count as "already being tracked" for a brand-new one.
+ *
+ * Deliberately run server-side rather than checked against whatever
+ * rows the browser already has -- `/calling-planning` can be scoped to
+ * one calling via `?calling=`, which would make a client-side check
+ * blind to every other calling's own rows and wrongly think none of
+ * them exist yet.
+ */
+export async function getOpenCallingPlanningCallingIds(callingIds: string[]): Promise<string[]> {
+  if (callingIds.length === 0) return [];
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("calling_planning")
+    .select("calling_id")
+    .in("calling_id", callingIds)
+    .is("announced_meeting_id", null);
+  return [...new Set((data ?? []).map((r) => r.calling_id as string))];
+}
+
 export interface CallableCallingItem {
   /** calling_planning.id -- what Ward Business's pull/un-pull actions
    *  key off (app/meetings/[id]/ward-business-actions.ts). */

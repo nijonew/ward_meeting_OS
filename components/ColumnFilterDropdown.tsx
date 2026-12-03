@@ -71,6 +71,15 @@ const EMPTY_LABEL = "(Blanks)";
  * listener, an internally-scrollable panel) and so had the same latent
  * bug -- fixed proactively here too, before anyone happened to need to
  * scroll a long enough value list to notice it.
+ *
+ * **Trigger icon, 2026-12-03** (the user's own report: "the filter
+ * button... has the same symbol as the sort field arrow" --
+ * `&#9660;`/▼, identical to the sort-descending indicator sitting
+ * right next to it in the same header cell). Replaced with the
+ * standard three-horizontal-lines-of-decreasing-width "filter" glyph
+ * instead -- a plain inline SVG, same reasoning `DragHandle.tsx`
+ * already gives for its own six-dot grip icon rather than pulling in
+ * an icon library for one shape.
  */
 export function ColumnFilterDropdown({
   values,
@@ -134,10 +143,14 @@ export function ColumnFilterDropdown({
         ref={buttonRef}
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className={["ml-1 px-0.5 text-[9px] leading-none", isFiltered ? "text-accent" : "text-ink-muted/50 hover:text-ink"].join(" ")}
+        className={["ml-1 flex items-center px-0.5", isFiltered ? "text-accent" : "text-ink-muted/50 hover:text-ink"].join(" ")}
         title="Filter this column"
       >
-        &#9660;
+        <svg width="11" height="9" viewBox="0 0 11 9" aria-hidden="true">
+          <rect x="0" y="0" width="11" height="1.6" rx="0.8" fill="currentColor" />
+          <rect x="1.8" y="3.7" width="7.4" height="1.6" rx="0.8" fill="currentColor" />
+          <rect x="3.6" y="7.4" width="3.8" height="1.6" rx="0.8" fill="currentColor" />
+        </svg>
       </button>
       {open &&
         position &&

@@ -1,6 +1,10 @@
 "use server";
 
-import { getAllCallingPlanningRows, type CallingPlanningRow } from "@/lib/data/calling-planning";
+import {
+  getAllCallingPlanningRows,
+  getOpenCallingPlanningCallingIds,
+  type CallingPlanningRow,
+} from "@/lib/data/calling-planning";
 import { getSessionUser, hasFeature } from "@/lib/supabase/get-session-user";
 
 /**
@@ -31,4 +35,16 @@ export async function fetchCallingPlanningRows(callingId?: string): Promise<Call
   const { user, profile } = await getSessionUser();
   if (!user || !hasFeature(profile, "calling_planning")) return [];
   return getAllCallingPlanningRows(callingId);
+}
+
+/**
+ * The read half of the "approved" backfill prompt (CallingPlanningTable)
+ * -- see `getOpenCallingPlanningCallingIds`'s own comment for why this
+ * has to be a real server round trip rather than a client-side check
+ * against whatever rows are already in the browser's own query cache.
+ */
+export async function fetchOpenCallingPlanningCallingIds(callingIds: string[]): Promise<string[]> {
+  const { user, profile } = await getSessionUser();
+  if (!user || !hasFeature(profile, "calling_planning")) return [];
+  return getOpenCallingPlanningCallingIds(callingIds);
 }

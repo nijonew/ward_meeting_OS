@@ -2068,6 +2068,67 @@ avoid confusing the two.
 
 ## Known open items
 
+**Filter-dropdown trigger changed to a distinct icon, and the
+Candidates backfill feature gained an "Approved" prompt, 2026-12-03 --
+no migration needed.** Two follow-ups from the user in one message.
+
+1. **Filter icon.** "The filter button... has the same symbol as the
+   sort field arrow" -- both the sort-descending indicator and the
+   filter trigger next to it in every sortable/filterable header
+   (Calling Planning, Youth Activities, Table Admin -- all three share
+   `ColumnFilterDropdown.tsx`) used the identical `&#9660;`/▼ glyph,
+   easy to confuse. Replaced with the standard three-horizontal-bars-
+   of-decreasing-width "filter" icon (a plain inline SVG, same
+   reasoning `DragHandle.tsx`'s own six-dot grip gives for not pulling
+   in an icon library for one shape) -- visually confirmed in the
+   built-in browser against a standalone static repro before shipping,
+   since this was specifically a visual-distinctness complaint.
+2. **"Approved" backfill prompt.** Direct follow-up to the Candidates
+   field's "+" button (below): "If the calling status is moved to
+   approved and a row does not exist already (either by manual
+   creation or by the new feature '+' thing) then I want a prompt to
+   the user that offers to create the row." With exactly one candidate
+   selected (0 or 2+ has no one specific person to check), setting
+   Status to "Approved" now checks every active calling that candidate
+   currently holds (minus this row's own, same exclusion the "+"
+   button uses) and offers a plain `window.confirm` per one that has
+   no open row yet -- same `createCallingPlanningEntry` call the "+"
+   button already makes on acceptance.
+
+   **New `getOpenCallingPlanningCallingIds(callingIds)`**
+   (`lib/data/calling-planning.ts`, exposed to the client via a new
+   `fetchOpenCallingPlanningCallingIds` in
+   `app/calling-planning/query-actions.ts`) -- "a row does not exist
+   already" means `announced_meeting_id is null` for that calling, the
+   same "still pending" boundary `getCallableCallingPlanningItems`
+   already uses elsewhere; a calling whose last backfill cycle already
+   finished doesn't count as "still being tracked." **Deliberately a
+   real server round trip, not a check against `rows` already sitting
+   in this page's own TanStack Query cache** -- `/calling-planning` can
+   be scoped to one calling via `?calling=`, which would make a
+   client-side check blind to every other calling's own rows and
+   wrongly think none of them have one yet.
+
+   Fires from the Status `<select>`'s own `onChange`, which is already
+   edge-triggered (only fires when the picked value actually changes)
+   -- flipping away from "Approved" and back prompts again, read as
+   "moved to Approved" literally, not "entered Approved for the first
+   time ever." Declining a given calling's own confirm only skips that
+   one; it never undoes the status change itself.
+
+Confirmed via `tsc`/`eslint`/`next build --webpack` only, same no-live-
+database-access gap as everything else in this project (the filter
+icon's own visual change was confirmed directly, see above) -- ask the
+user to check: every filterable column header across
+`/calling-planning`, `/youth-activities` (any of its four grid pages),
+and any `/admin/<table>` page now shows the three-bar filter icon
+instead of a triangle, still opening the same checklist when clicked;
+and on `/calling-planning`, narrowing Candidates down to one person who
+currently holds an active calling with no open row, then setting Status
+to "Approved," shows a confirm offering to create one -- accepting it
+creates the row (same release-side auto-fill as the "+" button),
+declining leaves the status change in place with nothing else created.
+
 **Calling Planning's Candidates field gained a "+" to backfill a
 candidate's own current calling, 2026-12-03 -- no migration needed.**
 The user's own request: "When someone is added as a candidate to be
