@@ -20,7 +20,7 @@ import { usePersistedSortFilter } from "@/lib/hooks/use-persisted-sort-filter";
 import { useResizableColumns } from "@/lib/hooks/use-resizable-columns";
 import { DualScrollbar } from "@/components/DualScrollbar";
 import { classesForCombinedGroup, COMBINED_GROUP_PATHS } from "@/lib/data/class-activities-shared";
-import { saveActivityGrid, deleteYouthActivity } from "@/app/youth-activities/actions";
+import { saveActivityGrid, deleteYouthActivity, addYouthActivity } from "@/app/youth-activities/actions";
 import type { YouthActivityRow } from "@/lib/data/youth-activities";
 
 /**
@@ -119,13 +119,14 @@ const DEFAULT_COLUMN_WIDTHS: Record<ResizableKey, number> = {
   overwrite: 160,
 };
 const MIN_COLUMN_WIDTH = 72;
-/** Fixed, non-resizable -- just wide enough for the sticky Delete
- *  button/error message. Resizing a sticky `position: sticky` column
+/** Fixed, non-resizable -- wide enough for "Duplicate" next to the
+ *  sticky Delete button/error message (2026-12-03; was 110px when it
+ *  held only Delete). Resizing a sticky `position: sticky` column
  *  would add real complexity (its own pinned background has to track
  *  whatever width it's dragged to) for a column nobody drags in
  *  practice -- same "Delete stays fixed" precedent as
  *  CallingPlanningGridForm's own DELETE_COLUMN_WIDTH. */
-const DELETE_COLUMN_WIDTH = 110;
+const DELETE_COLUMN_WIDTH = 140;
 
 function formatDate(iso: string) {
   return new Date(`${iso}T00:00:00`).toLocaleDateString("en-US", {
@@ -354,6 +355,42 @@ function compareText(a: string, b: string): number {
  * never collides with that same key's own sort/filter entry. The
  * sticky Delete column stays a fixed width, not resizable -- see
  * DELETE_COLUMN_WIDTH's own comment.
+ *
+ * **"Duplicate," 2026-12-03** (the user's own request, extending what
+ * was already built for Calling Planning and Table Admin: "Let's also
+ * do youth activities"). `editable`-only, like Delete is `deletable`-
+ * only -- there is no inline-edit UI anywhere on the read-only
+ * (Upcoming Activities) pages for a duplicate to actually be changed
+ * on before saving, so the button simply isn't offered there.
+ *
+ * A genuinely different mechanism from both of those, since this grid
+ * has no existing "blank new row" slot to reuse (unlike
+ * `AdminTableEditor`) and no fixed small column set to build a
+ * one-size insert action against the way Calling Planning's did --
+ * what it does have is `addYouthActivity`, the exact same server
+ * action the separate `AddActivityForm` already calls. "Duplicate" on
+ * any row (real or itself an unsaved duplicate) copies its CURRENT
+ * (draft-applied) values into a new `pendingNewRows` entry -- a real
+ * `YouthActivityRow` shape with a temporary `new-<uuid>` id, merged
+ * into `allRows` so it flows through the exact same sort/filter/
+ * virtualization pipeline every real row already does. `cancelled`/
+ * `cancellation_note` are reset on the copy (a fresh duplicate
+ * shouldn't inherit "already cancelled"); every field this grid
+ * doesn't itself edit (Date, Group, Location, Category, Leads) copies
+ * straight through unchanged, since there's no UI here to change any
+ * of them anyway.
+ *
+ * It only becomes a real row on "Save All Changes," and only if its
+ * current values differ from the snapshot it was duplicated from in
+ * at least one of the five fields this grid actually edits -- an
+ * untouched duplicate is left pending, unsaved, every time Save is
+ * clicked, which is what "can't be saved unless a change is made"
+ * means here (the same constraint Calling Planning's own version
+ * enforces, by the same comparison shape). `save`'s own mutation
+ * splits real-row edits (still `saveActivityGrid`, unchanged) from
+ * duplicate-row inserts (`addYouthActivity`, one call per duplicate
+ * that actually changed) and `describeSaveOutcome` folds both halves
+ * into one status line.
  */
 /** The five editable fields, held as strings while unsaved so an input
  *  can be controlled by them directly. `confirmed` is "true"/"false"
@@ -374,6 +411,58 @@ function committedDraft(row: YouthActivityRow): ActivityDraft {
     notes: row.notes ?? "",
     confirmed: row.confirmed ? "true" : "false",
   };
+}
+
+/** Whether two drafts are identical across every editable field --
+ *  what tells "Duplicate" (below) apart from a genuinely new save. */
+function draftsEqual(a: ActivityDraft, b: ActivityDraft): boolean {
+  return (
+    a.activity_time === b.activity_time &&
+    a.title === b.title &&
+    a.planning_group === b.planning_group &&
+    a.notes === b.notes &&
+    a.confirmed === b.confirmed
+  );
+}
+
+/** What one "Save All Changes" click did, once it could also create
+ *  duplicate activities alongside updating existing ones. */
+interface SaveOutcome {
+  existing: { error?: string; success?: boolean } | null;
+  insertedTempIds: string[];
+  insertErrors: string[];
+  skippedUnchangedCount: number;
+}
+
+/** One combined status line -- see CallingPlanningTable's own
+ *  identically-shaped `describeSaveOutcome` for the full reasoning;
+ *  this grid's own existing-row result never carries a success+warning
+ *  combination the way that one's roster sync can, so there is one
+ *  fewer case to fold in here. */
+function describeSaveOutcome(outcome: SaveOutcome | undefined, dirty: boolean): { tone: "success" | "caution" | "danger"; text: string } | null {
+  if (!outcome) return null;
+  if (outcome.existing && !outcome.existing.success) {
+    return { tone: "danger", text: outcome.existing.error ?? "Couldn't save." };
+  }
+
+  const parts: string[] = [];
+  let tone: "success" | "caution" | "danger" = "success";
+
+  if (outcome.insertedTempIds.length > 0) {
+    parts.push(`${outcome.insertedTempIds.length} duplicate activit${outcome.insertedTempIds.length === 1 ? "y" : "ies"} created.`);
+  }
+  if (outcome.insertErrors.length > 0) {
+    parts.push(`${outcome.insertErrors.length} duplicate(s) couldn't be created: ${outcome.insertErrors.join("; ")}`);
+    tone = "danger";
+  }
+  if (outcome.skippedUnchangedCount > 0) {
+    const n = outcome.skippedUnchangedCount;
+    parts.push(`${n} duplicate${n === 1 ? "" : "s"} not saved -- change something to create ${n === 1 ? "it" : "them"}.`);
+    if (tone === "success") tone = "caution";
+  }
+
+  if (parts.length === 0) return dirty ? null : { tone: "success", text: "Saved." };
+  return { tone, text: parts.join(" ") };
 }
 
 /** Only sizes rows the virtualizer hasn't rendered yet (so it governs
@@ -429,7 +518,17 @@ export function ActivitiesTable({
   // mid-edit) unmounts, and an edit that lived only in the DOM would go
   // with it.
   const [drafts, setDrafts] = useState<Record<string, Partial<ActivityDraft>>>({});
+  // Unsaved duplicates -- real `YouthActivityRow` shapes with a
+  // temporary `new-<uuid>` id. See this component's own 2026-12-03
+  // doc comment above.
+  const [pendingNewRows, setPendingNewRows] = useState<YouthActivityRow[]>([]);
   const dirty = Object.keys(drafts).length > 0;
+
+  // Real rows plus whatever's been duplicated but not yet saved --
+  // every row-shaped thing this grid sorts, filters, renders and (once
+  // actually edited) can save, in one list.
+  const allRows = useMemo(() => [...activities, ...pendingNewRows], [activities, pendingNewRows]);
+  const pendingIds = useMemo(() => new Set(pendingNewRows.map((r) => r.id)), [pendingNewRows]);
 
   const columns = ALL_COLUMNS.filter(
     (c) => (c.key !== "group" || showGroupColumn) && (c.key !== "planning_group" || showPlanningGroupColumn)
@@ -470,6 +569,45 @@ export function ActivitiesTable({
 
   const setDraft = <K extends keyof ActivityDraft>(rowId: string, field: K, value: ActivityDraft[K]) => {
     setDrafts((prev) => ({ ...prev, [rowId]: { ...prev[rowId], [field]: value } }));
+  };
+
+  /**
+   * "Duplicate" on any row (real or itself an unsaved duplicate) --
+   * copies its CURRENT (draft-applied) values for the five fields this
+   * grid edits, and everything else straight off the source row
+   * verbatim (Date, Group, Location, Category, Leads -- none editable
+   * here, so there is no draft to apply to any of them). `cancelled`/
+   * `cancellation_note` are reset -- a fresh duplicate shouldn't start
+   * out already cancelled.
+   */
+  const duplicateRow = (sourceRow: YouthActivityRow) => {
+    const snapshot: YouthActivityRow = {
+      ...sourceRow,
+      id: `new-${crypto.randomUUID()}`,
+      activity_time: valueOf(sourceRow, "activity_time") || null,
+      title: valueOf(sourceRow, "title"),
+      planning_group: valueOf(sourceRow, "planning_group") || null,
+      notes: valueOf(sourceRow, "notes") || null,
+      confirmed: valueOf(sourceRow, "confirmed") === "true",
+      cancelled: false,
+      cancellation_note: null,
+      source_group_name: undefined,
+    };
+    setPendingNewRows((prev) => [...prev, snapshot]);
+  };
+
+  /** A pending duplicate has never been saved anywhere -- discarding
+   *  it is just local state, no server call and no "cannot be undone"
+   *  confirm needed, unlike a real row's own Delete. */
+  const removePendingRow = (id: string) => {
+    if (!window.confirm("Discard this duplicate? Nothing has been saved yet.")) return;
+    setPendingNewRows((prev) => prev.filter((r) => r.id !== id));
+    setDrafts((prev) => {
+      if (!(id in prev)) return prev;
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
   };
 
   /** Committed (last-saved) display text -- what sorting compares, so a
@@ -552,7 +690,7 @@ export function ActivitiesTable({
     [sort]
   );
   const tableInstance = useReactTable({
-    data: activities,
+    data: allRows,
     columns: tanstackColumns,
     state: tableState,
     // No pagination, expansion or grouping in this grid, and these
@@ -578,10 +716,10 @@ export function ActivitiesTable({
   const columnValues = useMemo(() => {
     const result = {} as Record<ColumnKey, string[]>;
     for (const c of columns) {
-      result[c.key] = [...new Set(activities.map((r) => cellText(r, c.key)))];
+      result[c.key] = [...new Set(allRows.map((r) => cellText(r, c.key)))];
     }
     return result;
-  }, [activities, columns]);
+  }, [allRows, columns]);
 
   // Filtering runs over TanStack's sorted row model and compares
   // DRAFT-AWARE text, so editing a cell to a value the active filter
@@ -604,59 +742,128 @@ export function ActivitiesTable({
     })
   );
 
-  // saveActivityGrid needs the COMPLETE five-field set for every row it
-  // is given -- it defaults anything missing to "" and then rejects a
-  // blank title -- so a dirty row sends all five of its current values,
-  // not just the fields that changed. (Different contract from
-  // saveCallingPlanningGrid, which patches only what it is sent.)
+  // saveActivityGrid needs the COMPLETE five-field set for every REAL
+  // row it is given -- it defaults anything missing to "" and then
+  // rejects a blank title -- so a dirty row sends all five of its
+  // current values, not just the fields that changed. (Different
+  // contract from saveCallingPlanningGrid, which patches only what it
+  // is sent.) A pending duplicate never reaches that action at all --
+  // it goes to `addYouthActivity` instead, one INSERT per duplicate
+  // that's actually changed since it was made. See this component's
+  // own 2026-12-03 doc comment above.
   const save = useMutation({
-    mutationFn: async (pending: Record<string, Partial<ActivityDraft>>) => {
-      const fd = new FormData();
-      for (const rowId of Object.keys(pending)) {
-        const row = activities.find((a) => a.id === rowId);
-        if (!row) continue;
-        const merged = { ...committedDraft(row), ...pending[rowId] };
-        fd.set(`${rowId}::activity_time`, merged.activity_time);
-        fd.set(`${rowId}::title`, merged.title);
-        fd.set(`${rowId}::planning_group`, merged.planning_group);
-        fd.set(`${rowId}::notes`, merged.notes);
-        fd.set(`${rowId}::confirmed`, merged.confirmed);
+    mutationFn: async (pending: Record<string, Partial<ActivityDraft>>): Promise<SaveOutcome> => {
+      const existingPending: Record<string, Partial<ActivityDraft>> = {};
+      const newRowDrafts: { tempId: string; row: YouthActivityRow; merged: ActivityDraft }[] = [];
+      let skippedUnchangedCount = 0;
+
+      for (const [id, patch] of Object.entries(pending)) {
+        const source = pendingNewRows.find((r) => r.id === id);
+        if (!source) {
+          existingPending[id] = patch;
+          continue;
+        }
+        const base = committedDraft(source);
+        const merged = { ...base, ...patch };
+        if (draftsEqual(merged, base)) skippedUnchangedCount++;
+        else newRowDrafts.push({ tempId: id, row: source, merged });
       }
-      return saveActivityGrid(initialSaveState, fd);
+
+      let existing: { error?: string; success?: boolean } | null = null;
+      if (Object.keys(existingPending).length > 0) {
+        const fd = new FormData();
+        for (const rowId of Object.keys(existingPending)) {
+          const row = activities.find((a) => a.id === rowId);
+          if (!row) continue;
+          const merged = { ...committedDraft(row), ...existingPending[rowId] };
+          fd.set(`${rowId}::activity_time`, merged.activity_time);
+          fd.set(`${rowId}::title`, merged.title);
+          fd.set(`${rowId}::planning_group`, merged.planning_group);
+          fd.set(`${rowId}::notes`, merged.notes);
+          fd.set(`${rowId}::confirmed`, merged.confirmed);
+        }
+        existing = await saveActivityGrid(initialSaveState, fd);
+      }
+
+      const insertedTempIds: string[] = [];
+      const insertErrors: string[] = [];
+      for (const { tempId, row, merged } of newRowDrafts) {
+        const fd = new FormData();
+        fd.set("activity_date", row.activity_date);
+        fd.set("activity_time", merged.activity_time);
+        fd.set("title", merged.title);
+        fd.set("group_name", row.group_name);
+        fd.set("location", row.location ?? "");
+        fd.set("development_category", row.development_category ?? "");
+        fd.set("planning_group", merged.planning_group);
+        fd.set("youth_lead", row.youth_lead ?? "");
+        fd.set("advisor_lead", row.advisor_lead ?? "");
+        fd.set("notes", merged.notes);
+        const result = await addYouthActivity(fd);
+        if ("error" in result) insertErrors.push(result.error);
+        else insertedTempIds.push(tempId);
+      }
+
+      return { existing, insertedTempIds, insertErrors, skippedUnchangedCount };
     },
-    onSuccess: (result, pending) => {
-      // A failure keeps the drafts on screen so nothing typed is lost.
-      if (!result?.success) return;
-      queryClient.setQueryData<YouthActivityRow[]>(queryKey, (old) =>
-        (old ?? []).map((row) => {
-          const d = pending[row.id];
-          if (!d) return row;
-          const merged = { ...committedDraft(row), ...d };
-          return {
-            ...row,
-            activity_time: merged.activity_time || null,
-            title: merged.title,
-            planning_group: merged.planning_group || null,
-            notes: merged.notes || null,
-            confirmed: merged.confirmed === "true",
-          };
-        })
-      );
-      setDrafts({});
-      // Refetch only when a Combined row was saved (2026-12-02, after
-      // measuring an unconditional refetch roughly doubling save cost
-      // in Table Admin's grid). Saving a Combined row also pushes its
-      // content out to every attending class via
-      // overwriteClassesFromCombined, which changes OTHER rows and so
-      // cannot be expressed by the merge above -- that case genuinely
-      // needs the refetch. Saving an ordinary single-class row changes
-      // only itself, so the merge is complete and a refetch would just
-      // re-fetch what the client already supplied.
-      const touchedCombinedRow = Object.keys(pending).some((id) => {
-        const row = activities.find((a) => a.id === id);
-        return row ? classesForCombinedGroup(row.group_name) !== null : false;
+    onSuccess: (outcome, pending) => {
+      // A hard failure on the existing-row half keeps every existing
+      // row's draft on screen so nothing typed is lost -- same rule as
+      // before this feature, just scoped to that half now that a save
+      // can also independently create duplicate rows.
+      if (outcome.existing?.success) {
+        queryClient.setQueryData<YouthActivityRow[]>(queryKey, (old) =>
+          (old ?? []).map((row) => {
+            const d = pending[row.id];
+            if (!d) return row;
+            const merged = { ...committedDraft(row), ...d };
+            return {
+              ...row,
+              activity_time: merged.activity_time || null,
+              title: merged.title,
+              planning_group: merged.planning_group || null,
+              notes: merged.notes || null,
+              confirmed: merged.confirmed === "true",
+            };
+          })
+        );
+      }
+
+      setDrafts((prev) => {
+        const next = { ...prev };
+        if (outcome.existing?.success) {
+          for (const id of Object.keys(pending)) {
+            if (!pendingIds.has(id)) delete next[id];
+          }
+        }
+        for (const id of outcome.insertedTempIds) delete next[id];
+        return next;
       });
-      if (touchedCombinedRow) void queryClient.invalidateQueries({ queryKey });
+
+      if (outcome.insertedTempIds.length > 0) {
+        setPendingNewRows((prev) => prev.filter((r) => !outcome.insertedTempIds.includes(r.id)));
+      }
+
+      // Refetch when a Combined row was saved on the existing-row half
+      // (2026-12-02, after measuring an unconditional refetch roughly
+      // doubling save cost in Table Admin's grid -- saving a Combined
+      // row also pushes its content out to every attending class via
+      // overwriteClassesFromCombined, which changes OTHER rows and so
+      // cannot be expressed by the merge above), or whenever a
+      // duplicate was actually inserted (its own real id/shape only
+      // exists server-side -- `addYouthActivity`'s own auto-overwrite
+      // has the identical "changes other rows" problem for a Combined
+      // duplicate, on top of that).
+      const existingTouchedCombinedRow =
+        outcome.existing?.success &&
+        Object.keys(pending).some((id) => {
+          if (pendingIds.has(id)) return false;
+          const row = activities.find((a) => a.id === id);
+          return row ? classesForCombinedGroup(row.group_name) !== null : false;
+        });
+      if (existingTouchedCombinedRow || outcome.insertedTempIds.length > 0) {
+        void queryClient.invalidateQueries({ queryKey });
+      }
     },
   });
 
@@ -704,7 +911,7 @@ export function ActivitiesTable({
   const paddingBottom =
     virtualRows.length > 0 ? virtualizer.getTotalSize() - virtualRows[virtualRows.length - 1].end : 0;
 
-  if (activities.length === 0) {
+  if (allRows.length === 0) {
     return <p className="text-sm text-ink-muted">Nothing scheduled yet.</p>;
   }
 
@@ -793,6 +1000,7 @@ export function ActivitiesTable({
               : virtualRow.index % 2 === 1
                 ? "bg-accent-soft"
                 : "bg-surface";
+            const isPendingRow = pendingIds.has(row.id);
             return (
               <tr
                 key={row.id}
@@ -829,6 +1037,11 @@ export function ActivitiesTable({
                   )}
                   {row.cancelled && (
                     <span className="ml-2 font-mono text-[10px] uppercase tracking-wider text-danger">Cancelled</span>
+                  )}
+                  {isPendingRow && (
+                    <span className="ml-2 font-mono text-[10px] uppercase tracking-wider text-accent">
+                      New -- not yet saved
+                    </span>
                   )}
                   {!editable && (
                     <div className="mt-1">
@@ -882,7 +1095,10 @@ export function ActivitiesTable({
                 )}
                 {showOverwriteColumn &&
                   (() => {
-                    const targets = classesForCombinedGroup(row.group_name);
+                    // A pending duplicate has no real row in the
+                    // database yet for this to push from -- never
+                    // offered until it's actually been saved.
+                    const targets = isPendingRow ? null : classesForCombinedGroup(row.group_name);
                     return (
                       <td className="px-2 py-1.5">
                         {targets && <PushToClassesButton activityId={row.id} label={targets.join(", ")} />}
@@ -891,11 +1107,32 @@ export function ActivitiesTable({
                   })()}
                 {showDeleteColumn && (
                   <td className={["sticky right-0 z-10 border-l border-rule/60 px-2 py-1.5", rowBgClass].join(" ")}>
-                    <DeleteActivityButton
-                      activityId={realActivityId(row.id)}
-                      label={row.title}
-                      warnShared={realActivityId(row.id) !== row.id}
-                    />
+                    <div className="flex flex-col items-start gap-1">
+                      {editable && (
+                        <button
+                          type="button"
+                          onClick={() => duplicateRow(row)}
+                          className="text-xs text-ink-muted hover:text-ink"
+                        >
+                          Duplicate
+                        </button>
+                      )}
+                      {isPendingRow ? (
+                        <button
+                          type="button"
+                          onClick={() => removePendingRow(row.id)}
+                          className="text-xs text-danger/70 hover:text-danger"
+                        >
+                          Remove
+                        </button>
+                      ) : (
+                        <DeleteActivityButton
+                          activityId={realActivityId(row.id)}
+                          label={row.title}
+                          warnShared={realActivityId(row.id) !== row.id}
+                        />
+                      )}
+                    </div>
                   </td>
                 )}
               </tr>
@@ -921,7 +1158,7 @@ export function ActivitiesTable({
   // No wrapping <form> anymore: every field is controlled state, so the
   // save sends its own FormData rather than relying on the DOM. That
   // also means a virtualized (unmounted) row still saves correctly.
-  const result = save.data;
+  const status = describeSaveOutcome(save.data, dirty);
   return (
     <div>
       {table}
@@ -934,9 +1171,15 @@ export function ActivitiesTable({
         >
           {save.isPending ? "Saving..." : "Save All Changes"}
         </button>
-        {result?.error && <p className="text-sm text-danger">{result.error}</p>}
-        {!save.isPending && !dirty && result?.success && !result.error && (
-          <p className="text-sm text-success">Saved.</p>
+        {/* A stale "Saved." is suppressed the instant a new save starts
+            (matching the original behavior); a stale caution/danger
+            message is deliberately left showing through a retry rather
+            than flashing away -- see CallingPlanningTable's own
+            identical choice. */}
+        {status && (!save.isPending || status.tone !== "success") && (
+          <p className={`text-sm ${status.tone === "danger" ? "text-danger" : status.tone === "caution" ? "text-ink" : "text-success"}`}>
+            {status.text}
+          </p>
         )}
         {isFetching && !save.isPending && <p className="text-xs text-ink-muted">Refreshing&hellip;</p>}
       </div>

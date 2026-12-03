@@ -2068,6 +2068,63 @@ avoid confusing the two.
 
 ## Known open items
 
+**"Duplicate" extended to Youth Activities' own grid, 2026-12-03 -- no
+migration needed.** Direct follow-up to the two already-shipped
+versions: "Let's also do youth activities and assignment rotations."
+Youth Activities fits the same real pattern Calling Planning/Table
+Admin already established (a row is a free-standing record you can
+genuinely create another of); Assignment Rotations does not -- see the
+note at the very top of this section for why that one needed a
+clarifying question instead of a guess.
+
+**A third, genuinely different mechanism again** -- this grid
+(`ActivitiesTable.tsx`, shared by Upcoming Activities and the three
+Combined-group pages) has neither Calling Planning's own array-shaped
+insert action nor Table Admin's existing "blank row at the bottom"
+slot to reuse. What it does have is `addYouthActivity`, the exact
+server action the separate `AddActivityForm` already calls for an
+ordinary new activity -- "Duplicate" on any row (real or itself an
+unsaved duplicate) copies its current, draft-applied values into a new
+`pendingNewRows` entry (a real `YouthActivityRow` shape with a
+temporary `new-<uuid>` id), merged into `allRows` so it flows through
+the exact same sort/filter/virtualization pipeline every real row
+already does -- `cancelled`/`cancellation_note` reset on the copy (a
+fresh duplicate shouldn't start out already cancelled); every field
+this grid has no UI to edit (Date, Group, Location, Category, Leads)
+copies straight through unchanged.
+
+Gated on `editable` specifically, not `deletable` -- Upcoming
+Activities (`deletable` only, no inline-edit inputs anywhere) has
+nothing for a duplicate to actually be changed on before saving, so
+the button only appears on the three Combined-group pages. The
+Overwrite button is also suppressed on a still-pending row -- it looks
+up a real database row by id to push to attending classes, and a
+duplicate has no such row yet.
+
+Same constraint as the other two versions, enforced the same way: only
+inserted via `addYouthActivity` (one call per duplicate) if its
+current values differ from the snapshot it was duplicated from across
+the five fields this grid actually edits (`draftsEqual`); otherwise
+left pending, untouched, every time Save is clicked. `save`'s own
+mutation splits real-row edits (still `saveActivityGrid`, unchanged)
+from duplicate-row inserts, and `describeSaveOutcome` folds both
+halves into one status line. `DELETE_COLUMN_WIDTH` widened from 110px
+to 140px to fit "Duplicate" next to the sticky Delete/Remove button.
+
+Confirmed via `tsc`/`eslint`/`next build --webpack` only, same no-live-
+database-access gap as everything else in this project -- ask the user
+to check any of the three Combined-group pages (`/youth-activities/
+combined-ym`, `combined-ym-yw`, `combined-yw`): "Duplicate" on a row
+adds a copy marked "New -- not yet saved" right in the actions column,
+with no Overwrite button of its own; "Save All Changes" leaves an
+untouched duplicate sitting there with a "not saved -- change
+something" note; editing any field (Time/Title/Planning Group/Notes/
+Confirmed) and saving creates a real activity (auto-pushed to its
+attending classes if it's a Combined one, same as any other save here);
+and "Remove" on a still-pending duplicate discards it locally with no
+server call. Upcoming Activities is unaffected -- no "Duplicate" button
+there at all, matching its existing read-only-besides-Delete design.
+
 **"Duplicate" extended to Table Admin's generic grid -- and so, for
 free, to Manage Announcements, Music Planning, and every
 `/admin/<table>` page, 2026-12-03 -- no migration needed.** Direct
