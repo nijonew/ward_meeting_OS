@@ -1,12 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState, useTransition } from "react";
 import { ColumnFilterDropdown } from "@/components/ColumnFilterDropdown";
 import { ColumnResizeHandle } from "@/components/ColumnResizeHandle";
 import { PushToClassesButton } from "@/components/youth-activities/PushToClassesButton";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getCoreRowModel, getSortedRowModel, useReactTable, type ColumnDef } from "@tanstack/react-table";
+import {
+  getCoreRowModel,
+  getSortedRowModel,
+  useReactTable,
+  type ColumnDef,
+  type SortingState,
+} from "@tanstack/react-table";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import type { ActivityView } from "@/lib/data/activity-views";
 import { fetchActivitiesForView } from "@/app/youth-activities/query-actions";
@@ -526,13 +532,29 @@ export function ActivitiesTable({
     []
   );
 
+  // Memoized, and that is load-bearing rather than tidiness (2026-12-02
+  // bugfix, found in a browser). Passing a freshly-built `state` object
+  // to useReactTable on every render puts the component into a render
+  // loop -- roughly 1600 renders/second here, with no error and no
+  // React warning. The loop starves React's passive effects, so every
+  // useEffect in the component effectively stops running, which is how
+  // this surfaced: sort/filter silently stopped persisting to
+  // localStorage, because usePersistedSortFilter's restore and save
+  // effects never ran. `data` and `columns` were already memoized (the
+  // two stability requirements TanStack documents); `state` needs the
+  // same treatment and is easy to miss.
+  //
+  // Sort state stays owned by usePersistedSortFilter (localStorage, per
+  // account) and driven by toggleSort -- this grid's saved format is
+  // deliberately unchanged.
+  const tableState = useMemo(
+    () => ({ sorting: (sort ? [{ id: sort.key, desc: sort.direction === "desc" }] : []) as SortingState }),
+    [sort]
+  );
   const tableInstance = useReactTable({
     data: activities,
     columns: tanstackColumns,
-    // Sort state stays owned by usePersistedSortFilter (localStorage,
-    // per account) and driven by toggleSort -- this grid's saved format
-    // is deliberately unchanged.
-    state: { sorting: sort ? [{ id: sort.key, desc: sort.direction === "desc" }] : [] },
+    state: tableState,
     getRowId: (row) => row.id,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
@@ -630,14 +652,26 @@ export function ActivitiesTable({
   // in particular re-attributes each Combined row to every attending
   // class, so it can run to several hundred rows.
   const tbodyRef = useRef<HTMLTableSectionElement>(null);
-  const [scrollMargin, setScrollMargin] = useState(0);
+  // A REF, not state -- see CallingPlanningTable's own full note on this
+  // (2026-12-02 bugfix). Short version: the virtualizer is one mutable
+  // instance whose options are re-applied every render, so a React state
+  // value here lets two renders with different snapshots pull it two
+  // ways and notify each other in a loop, which also starves every
+  // useEffect in the component. A ref has no snapshots. The counter only
+  // schedules ONE re-render after the first measurement, guarded so an
+  // unchanged value can never fire it.
+  const scrollMarginRef = useRef(0);
+  const [, bumpAfterMeasure] = useReducer((n: number) => n + 1, 0);
 
   useEffect(() => {
     const el = tbodyRef.current;
     if (!el) return;
-    // Reading a real DOM position and syncing it into state is the
-    // legitimate "read an external system" useEffect case.
-    const measure = () => setScrollMargin(el.getBoundingClientRect().top + window.scrollY);
+    const measure = () => {
+      const next = el.getBoundingClientRect().top + window.scrollY;
+      if (next === scrollMarginRef.current) return;
+      scrollMarginRef.current = next;
+      bumpAfterMeasure();
+    };
     measure();
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
@@ -647,7 +681,7 @@ export function ActivitiesTable({
     count: visibleRows.length,
     estimateSize: () => ESTIMATED_ROW_HEIGHT,
     overscan: 6,
-    scrollMargin,
+    scrollMargin: scrollMarginRef.current,
   });
 
   const virtualRows = virtualizer.getVirtualItems();

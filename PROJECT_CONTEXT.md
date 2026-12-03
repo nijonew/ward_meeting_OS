@@ -2068,6 +2068,119 @@ avoid confusing the two.
 
 ## Known open items
 
+**The flagged "column filter doesn't persist" bug was a render loop, not
+a persistence bug -- root-caused and largely fixed, 2026-12-02. On the
+`claude/tanstack-nextjs-perf-d6c6e1` branch, no migration needed.** The
+user asked to look into the one item the TanStack entry below had left
+flagged ("column **filter** state does not appear to persist to
+localStorage while **sort** does"). That framing turned out to be wrong
+in two ways, and the real cause was a bug this branch introduced.
+
+**Sort did not persist either, and nothing was wrong with
+`usePersistedSortFilter`.** Injecting a known value straight into
+localStorage and reloading showed it was neither applied nor
+overwritten, and the sort-arrow span was empty -- so the hook's own
+restore and save effects were not running at all. Logging confirmed it:
+the restore effect ran once, read the right value, called its three
+setters -- and no re-render followed. Then a render counter found the
+real problem: **the component was re-rendering about 1600 times per
+second**, with the same DOM nodes (so a loop, not a remount) and state
+permanently stuck at its defaults. A render loop that tight starves
+React's passive effects, so every `useEffect` in the component
+effectively stops running. Persistence was the visible symptom; the
+loop was the disease.
+
+**Root cause: a freshly-built `state` object passed to `useReactTable`
+on every render.** Bisected by stubbing out one hook at a time against
+the real database: TanStack **Query** was innocent (a Query-only grid,
+`/rotations`, rendered 0 times in 1.5s), `initialData` identity was
+innocent, `measureElement` was innocent, and bypassing the virtualizer
+entirely did not help -- but stubbing `useReactTable` dropped it to 0
+renders immediately. The offending line was
+`state: { sorting: sort ? [...] : [] }`: a new array (and a new wrapper
+object) every render. `data` and `columns` were already memoized --
+those are the two stability requirements TanStack documents -- and
+`state` needs exactly the same treatment. Memoizing it alone fixes the
+loop; `onSortingChange` is not needed (tested separately).
+
+Fixed in all three Table-based grids -- `AdminTableEditor` (~22
+`/admin/<table>` pages plus Manage Announcements and Music Planning),
+`ActivitiesTable` (4 Youth Activities pages) and `CallingPlanningTable`
+-- by memoizing the whole `state` object. `CallingPlanningTable` was
+rebuilding BOTH slices per render, `columnFilters` included.
+
+**A second, independent loop on `/calling-planning`, also fixed:
+`scrollMargin` must be a ref, not state.** After the fix above that page
+still churned (~99 renders/second in a *production* build, so not a dev
+artifact) and still wrote nothing to localStorage. Instrumenting showed
+`scrollMargin` alternating between its initial `0` and the measured
+`364.03` -- while `measure()` was provably never called again after
+mount. So the state never actually changed; **two renders with different
+state snapshots disagreed about it**, and since the virtualizer
+`useWindowVirtualizer` returns is a single MUTABLE instance whose
+options are re-applied on every render, each render set its
+`scrollMargin` to the other value and made it notify, which re-rendered.
+A ref has no snapshots, so every render reads the same value. This is
+the pattern TanStack's own window-virtualized table example uses (a
+`parentOffsetRef`), not something invented here; a guarded counter
+schedules exactly one re-render after the first measurement so the
+initial row window still uses the real offset. Applied to all three
+grids. It demonstrably restored effect execution on `/calling-planning`
+(its localStorage keys appeared, where they had never been written
+before).
+
+**Verified end to end, in a browser, against the real database:** on
+`/admin/ward_settings`, unchecking a value in a column filter by
+clicking now writes `{"sort":null,"filters":{"ward_name":["Heritage"]}}`
+to localStorage, hides the row, and -- after a full reload -- the row is
+still hidden with the filter indicator still active. Before the fix the
+same click wrote nothing. `/admin/<table>` and the Youth Activities
+pages measure 0 renders/second at rest, with 19 of 699 rows mounted on
+`/admin/hymnal_songs` (virtualization still working).
+
+**STILL BROKEN, and this is the open item: restoring a saved SORT onto a
+large virtualized grid starts a render loop of its own.** Isolated with
+a marker field written into the stored JSON (if the hook's effects run,
+the rewrite drops it):
+
+| Page | Saved state | Effects run? | Sort applied? |
+| --- | --- | --- | --- |
+| `/admin/ward_settings` (1 row) | sort + filter | yes | yes |
+| `/admin/hymnal_songs` (699 rows) | filter only, no sort | yes | n/a |
+| `/admin/hymnal_songs` (699 rows) | **a real sort** | **no** (10s+) | **no** |
+
+Clicking a sort header works live (it sorts, and the choice is saved) --
+it is specifically *restoring* it on the next load that loops. The
+likely mechanism, not yet proven: TanStack Virtual caches measured row
+heights **by index**, sorting reorders which row sits at each index, so
+`measureElement` re-measures, sizes change, the range changes, and it
+never converges. Confirmed NOT caused by the `scrollMargin` ref change
+(reverting just that change leaves the failure unchanged).
+
+**One caveat on all of this:** `requestAnimationFrame` never fires in
+this session's browser pane (measured: 0 frames in 800ms while
+`document.visibilityState` reads "visible"), because the pane is not
+compositing. Everything above was measured anyway via console logs,
+localStorage and DOM counts, and the loops reproduce in a production
+build -- but a virtualizer that waits on rAF could behave differently in
+a genuinely visible tab, so **the large-table sort case specifically
+deserves a check in a real browser** (sort `/admin/people` by a column,
+reload, see whether it sticks).
+
+**The decision this leaves open, which is a real tradeoff and not
+Claude's to make unilaterally:** virtualizing `AdminTableEditor` bought
+reduced DOM mounting (verified: 19 rows instead of 699), and has now
+cost two separate render loops, the second of which still silently
+breaks sort on exactly the large tables virtualization exists for. The
+standard fix for index-keyed measurement churn is to stop measuring and
+use a fixed row height -- but rows here genuinely vary (textareas,
+multi-selects, image thumbnails), so that would misplace rows. The
+conservative alternative is to drop Virtual from this one shared
+component and keep Query + Table, which costs nothing this branch
+actually measured as a win (the branch's real win was the
+`getReverseLookupValues` query fix, which is unrelated). Ask before
+doing either.
+
 **Every grid moved onto TanStack Query, three of them onto TanStack
 Table + Virtual as well -- no migration needed, 2026-12-02. On the
 `claude/tanstack-nextjs-perf-d6c6e1` branch, NOT yet merged. Since
@@ -2356,10 +2469,12 @@ a tab focus into writes against real ward data, which is what the
 
 Still unverified: Table Admin's Add and Delete buttons share the new
 pending flag but were not exercised, because doing so would have written
-real rows. And flagged but untouched: column **filter** state does not
-appear to persist to localStorage while **sort** does, in
-`lib/hooks/use-persisted-sort-filter.ts`, which this branch never
-modifies -- pre-existing, needs its own look.
+real rows. And the column-filter persistence item flagged
+here has since been chased down -- it was not a persistence bug at all
+but a render loop this branch introduced, and `use-persisted-sort-filter.ts`
+turned out to be blameless; see the entry at the very top of these Known
+open items for the full root cause, the fix, and the one case still
+broken.
 
 **Drag-to-resize columns extended to three more "favorite grid format"
 pages plus Table Admin's own generic grid, 2026-12-02 -- no migration

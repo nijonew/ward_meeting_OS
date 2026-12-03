@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState, useTransition } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   getCoreRowModel,
@@ -8,6 +8,8 @@ import {
   getSortedRowModel,
   useReactTable,
   type ColumnDef,
+  type ColumnFiltersState,
+  type SortingState,
 } from "@tanstack/react-table";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
 
@@ -321,20 +323,37 @@ export function CallingPlanningTable({
     [textOf]
   );
 
-  const table = useReactTable({
-    data: gridRows,
-    columns,
-    // Sort/filter state is owned by usePersistedSortFilter
-    // (localStorage, per account) and driven by the handlers below
-    // rather than by TanStack's own setters -- this grid's saved-state
-    // format predates the rebuild and is deliberately unchanged.
-    state: {
-      sorting: sort ? [{ id: sort.key, desc: sort.direction === "desc" }] : [],
+  // Memoized, and that is load-bearing rather than tidiness (2026-12-02
+  // bugfix, found in a browser). Passing a freshly-built `state` object
+  // to useReactTable on every render puts the component into a render
+  // loop -- hundreds to thousands of renders a second, with no error and
+  // no React warning. The loop starves React's passive effects, so every
+  // useEffect in the component effectively stops running, which is how
+  // this surfaced: sort/filter silently stopped persisting to
+  // localStorage, because usePersistedSortFilter's restore and save
+  // effects never ran. `data` and `columns` were already memoized (the
+  // two stability requirements TanStack documents); `state` needs the
+  // same treatment and is easy to miss. Note this grid rebuilt BOTH
+  // slices per render, `columnFilters` included.
+  //
+  // Sort/filter state itself is owned by usePersistedSortFilter
+  // (localStorage, per account) and driven by the handlers below
+  // rather than by TanStack's own setters -- this grid's saved-state
+  // format predates the rebuild and is deliberately unchanged.
+  const tableState = useMemo(
+    () => ({
+      sorting: (sort ? [{ id: sort.key, desc: sort.direction === "desc" }] : []) as SortingState,
       columnFilters: COLUMNS.flatMap((c) => {
         const excluded = filters[c.key];
         return excluded ? [{ id: c.key, value: excluded }] : [];
-      }),
-    },
+      }) as ColumnFiltersState,
+    }),
+    [sort, filters]
+  );
+  const table = useReactTable({
+    data: gridRows,
+    columns,
+    state: tableState,
     getRowId: (row) => row.id,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
@@ -364,18 +383,44 @@ export function CallingPlanningTable({
   // layout and fight DualScrollbar's horizontal strip. `scrollMargin`
   // tells the virtualizer how far down the document the rows start.
   const bodyAnchorRef = useRef<HTMLTableSectionElement>(null);
-  const [scrollMargin, setScrollMargin] = useState(0);
+  // `scrollMargin` lives in a REF, not state, and that is load-bearing
+  // (2026-12-02 bugfix, found in a browser against real data). It used
+  // to be useState + an effect that measured once on mount. That put
+  // this component into a render loop -- ~100 renders/second in a
+  // production build, with no error and no React warning -- because the
+  // virtualizer `useWindowVirtualizer` returns is a single MUTABLE
+  // instance whose options are re-applied on every render. React is
+  // free to render a component more than once with different state
+  // snapshots, and when it did, the two renders set the instance's
+  // `scrollMargin` to two different values in turn; each change made the
+  // virtualizer notify, which re-rendered, which set it back. Measuring
+  // proved the effect itself ran exactly once -- the state never
+  // actually changed again, the renders simply disagreed about it.
+  //
+  // A ref has no snapshots, so every render -- whatever lane it belongs
+  // to -- reads the same value and the instance stops being pulled two
+  // ways. This is the pattern TanStack's own window-virtualized table
+  // example uses (a `parentOffsetRef`), not a workaround invented here.
+  // The counter exists only to schedule ONE re-render after the first
+  // measurement, so the initial row window is computed from the real
+  // offset rather than 0; it is guarded so it can never fire for an
+  // unchanged value, which is what keeps it from becoming its own loop.
+  //
+  // The loop also starved React's passive effects, so every useEffect in
+  // the component stopped running -- which is how this was found at all:
+  // sort/filter silently stopped persisting to localStorage.
+  const scrollMarginRef = useRef(0);
+  const [, bumpAfterMeasure] = useReducer((n: number) => n + 1, 0);
 
   useEffect(() => {
     const el = bodyAnchorRef.current;
     if (!el) return;
-    // Reading a real DOM position and syncing it into state is the
-    // legitimate "read an external system" useEffect case -- same
-    // justification as useResizableColumns' own localStorage read. (No
-    // eslint-disable needed: react-hooks/set-state-in-effect only fires
-    // for a setState in the effect body itself, not inside a handler
-    // the effect defines and then calls.)
-    const measure = () => setScrollMargin(el.getBoundingClientRect().top + window.scrollY);
+    const measure = () => {
+      const next = el.getBoundingClientRect().top + window.scrollY;
+      if (next === scrollMarginRef.current) return;
+      scrollMarginRef.current = next;
+      bumpAfterMeasure();
+    };
     measure();
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
@@ -385,7 +430,7 @@ export function CallingPlanningTable({
     count: visibleRows.length,
     estimateSize: () => ESTIMATED_ROW_HEIGHT,
     overscan: 6,
-    scrollMargin,
+    scrollMargin: scrollMarginRef.current,
   });
 
   const virtualRows = virtualizer.getVirtualItems();
