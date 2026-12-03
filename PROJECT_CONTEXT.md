@@ -2182,15 +2182,34 @@ with the arrow showing and 13 of 123 rows mounted; `/youth-activities/upcoming`
 (also still virtualized) runs its effects with 8 rows mounted; and
 `/admin/people` rewrites its key with 431 rows mounted.
 
-**Virtualization is therefore safe again, and `AdminTableEditor` is
-nevertheless left un-virtualized** -- the user chose to drop it while the
-wrong explanation was on the table, and reversing that silently is not a
-call to make for them. Restoring it is a contained change, spelled out in
-that component's own comment. The practical cost of leaving it dropped is
-that every row mounts (700 on `/admin/hymnal_songs`), which is what this
-grid did for its entire life before 2026-12-02, and was never the
-measured cost of these pages -- `/admin/people`'s 10s render was one bad
-Supabase query (`getReverseLookupValues`).
+**Virtualization was therefore safe again, and `AdminTableEditor` has it
+back** (the user's call, once told the original explanation had been
+disproven). It had been dropped from that one component while the wrong
+theory was still standing; it is now restored to match the two grids that
+never lost it -- `useWindowVirtualizer` over `visibleRows`, `scrollMargin`
+in a **ref** (never state), two spacer rows so the real `<table>` and its
+`<colgroup>` stay intact for the drag-to-resize widths, and
+`measureElement` with `data-index` since row heights here genuinely vary.
+
+**Verified at runtime afterwards, which is the combination that had never
+been tested** (this grid + Virtual + a restored sort). On
+`/admin/hymnal_songs` with `{sort: title desc, filters: {songbook:
+[two excluded]}}` saved: both localStorage keys are rewritten (so every
+effect runs), the Title column shows `▼`, the Songbook column's filter
+indicator is active and no other column's is, the rows really are
+descending by title, every visible row belongs to the one songbook not
+excluded, and **19 of 699 rows are mounted**.
+
+**One thing still unverifiable in this session, and it is not a code
+concern:** whether the virtual window MOVES on scroll. `window.scrollY`
+changes correctly (0 -> 9000 -> 12000 against a 39126px document) but the
+pane fires **zero scroll events** -- confirmed by registering a listener
+directly on `window` and receiving none -- so TanStack Virtual has
+nothing to recompute from. Same non-compositing artifact as the paused
+`requestAnimationFrame`. Scroll-window movement WAS verified earlier in
+the same session on `/admin/people` (indices 0-15, then 249-278, then
+408-429), just not after this restore. Worth one glance in a real
+browser: scroll a long `/admin/<table>` and confirm rows keep appearing.
 
 **One caveat on all of this:** `requestAnimationFrame` never fires in
 this session's browser pane (measured: 0 frames in 800ms while
