@@ -2068,6 +2068,30 @@ avoid confusing the two.
 
 ## Known open items
 
+**"Duplicate" deliberately NOT built for Assignment Rotations,
+2026-12-03 -- a real architectural mismatch, confirmed with the user
+rather than guessed at.** Asked for in the same breath as Youth
+Activities (below): "Let's also do youth activities and assignment
+rotations." Checked the actual grid first rather than assuming parity
+with the other three: every row on `/rotations` is one specific,
+already-scheduled meeting (generated automatically from
+`/meeting-schedule`'s own rules, one real occurrence per row), not a
+free-standing record a user can create another of the way a Calling
+Planning row, a Table Admin row, or a Youth Activity all are --
+there's no "add a row" concept anywhere on this page at all. "Duplicate
+a row" has no sensible "insert a new row" meaning here, since you
+can't just conjure up a second occurrence of a given meeting.
+
+Presented this directly via `AskUserQuestion` rather than building
+something that only superficially resembled "duplicate": skip it
+entirely (since "Push rotations starting `<date>`"/"Fill Presiding/
+Conducting for upcoming meetings" already covers "apply this pattern
+forward," the real thing a literal duplicate would have been reaching
+for), or a narrower "copy one meeting's assignments onto a different,
+already-existing meeting" one-off override. The user chose to skip it
+-- nothing built here, and this is the recorded reason, so it isn't
+re-investigated or re-proposed the same way next time it comes up.
+
 **"Duplicate" extended to Youth Activities' own grid, 2026-12-03 -- no
 migration needed.** Direct follow-up to the two already-shipped
 versions: "Let's also do youth activities and assignment rotations."
