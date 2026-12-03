@@ -2340,13 +2340,24 @@ no longer re-rendering the page; (4) cached navigation, which does not
 work at all. **If only one commit from this branch is ever taken, it
 should be the `getReverseLookupValues` fix.**
 
-Still not verified: that focusing a tab on a Youth Activities page does
-**not** create or archive rows (the sweep hazard above) -- the most
-important remaining check, since it is the one with a real data
-consequence. Also unverified: Table Admin's Add and Delete buttons share
-the new pending flag but were not exercised, because doing so would have
-written real rows. And flagged but untouched: column **filter** state
-does not appear to persist to localStorage while **sort** does, in
+**The sweep hazard is now verified safe, and it was the one check with a
+real data consequence.** Both sweep entry points were temporarily
+instrumented with a `console.log` naming which one ran (reverted after
+measuring) -- definitive, rather than inferring from row counts, since a
+sweep with nothing to do writes nothing and counts cannot tell the two
+apart. Loading `/youth-activities/upcoming` logs
+`runYouthActivitySweeps CALLED` once, from the page's own server render,
+exactly as intended. Waiting out the 30s `staleTime` and then firing a
+`visibilitychange` produces a `POST .. fetchActivitiesForView("upcoming")`
+whose only log is `readYouthActivityRows (pure read, no sweeps)` -- **no
+second sweep call**. So `refetchOnWindowFocus` on these pages cannot turn
+a tab focus into writes against real ward data, which is what the
+`skipSweeps` / `readYouthActivityRows` split exists to guarantee.
+
+Still unverified: Table Admin's Add and Delete buttons share the new
+pending flag but were not exercised, because doing so would have written
+real rows. And flagged but untouched: column **filter** state does not
+appear to persist to localStorage while **sort** does, in
 `lib/hooks/use-persisted-sort-filter.ts`, which this branch never
 modifies -- pre-existing, needs its own look.
 
