@@ -2068,6 +2068,70 @@ avoid confusing the two.
 
 ## Known open items
 
+**New: "Duplicate" a row on Calling Planning, with a real constraint
+behind it, 2026-12-03 -- no migration needed.** The user's own
+request: "Can we also get a way to duplicate rows in tables? So maybe
+a duplication that can't be saved unless a change is made. This is
+particularly helpful in calling planning." Scoped to Calling Planning
+for now, the one place named concretely -- building the same thing
+generically for Table Admin's own `/admin/<table>` grid (a real,
+separate undertaking, since that component has no fixed field shape
+to build an insert action against the way Calling Planning's 7 known
+columns do) wasn't attempted here; offered to the user as a follow-up
+rather than guessed at.
+
+**The mechanic**: "Duplicate" on any row (real or itself an unsaved
+duplicate) adds a plain client-side snapshot to a new `pendingNewRows`
+array -- not a real `calling_planning` row yet, just a
+`CallingPlanningRow`-shaped object with a temporary `new-<uuid>` id,
+merged into the exact same `baseRows` → `gridRows` → sort/filter/
+virtualization pipeline every real row already goes through (`rows`
+itself, from `useQuery`, is untouched -- `baseRows = [...rows,
+...pendingNewRows]` is the only new seam). This is why the feature
+needed almost no new rendering logic: a pending row already behaves
+like a real one for every purpose except where it's explicitly
+special-cased (Delete vs. Remove, Save vs. skip).
+
+**The constraint, satisfied with no extra machinery**: `dirty` (what
+enables "Save All Changes") is still just `Object.keys(drafts).length
+> 0`, completely unchanged -- duplicating a row alone never touches
+`drafts`, so an untouched duplicate leaves Save exactly as disabled as
+it already was. The moment ANY field on the duplicate is actually
+edited, it gets a `drafts` entry like any other row, enabling Save;
+clicking it then compares that draft's fully-merged values against the
+duplicate's own original snapshot (`draftsEqual`, an order-insensitive
+check same as the server's existing `sameIdSet`) and only proceeds to
+`duplicateCallingPlanningEntry` (a new INSERT action, taking every
+field as given rather than re-deriving anything the way
+`createCallingPlanningEntry` does) when something genuinely differs.
+A duplicate that was touched but is still identical to its source
+(e.g. typed something, then deleted it back to the original text) is
+left pending, untouched, every time -- never silently discarded, so
+nothing is lost by clicking Save "too early."
+
+**Save's own mutation had to split in two**, since a pending duplicate
+has no real row to UPDATE: `existingPatches` (real-row edits) still go
+through the unchanged `saveCallingPlanningGrid`, while duplicate drafts
+that actually changed go through the new insert action, one call per
+duplicate. `describeSaveOutcome` folds both halves' results into one
+status line (created/failed/not-yet-changed counts for duplicates,
+alongside the existing-row success/failure/roster-sync-warning
+wording) rather than two independently-conditioned paragraphs guessing
+at each other's state.
+
+Confirmed via `tsc`/`eslint`/`next build --webpack` only (one build
+attempt hit the known, unrelated transient Google Fonts fetch failure
+on `app/layout.tsx`'s own `next/font/google` import -- a retry built
+clean), same no-live-database-access gap as everything else in this
+project -- ask the user to check `/calling-planning`: clicking
+"Duplicate" on any row adds a copy marked "New -- not yet saved" right
+in the actions column; with nothing changed on it, "Save All Changes"
+either stays disabled (if it's the only pending thing) or, with some
+other edit elsewhere enabling it, leaves the untouched duplicate
+sitting there with a "not saved -- change something" note; editing any
+field on the duplicate and saving creates a real row; and "Remove" on
+a still-pending duplicate discards it locally with no server call.
+
 **Filter-dropdown trigger changed to a distinct icon, and the
 Candidates backfill feature gained an "Approved" prompt, 2026-12-03 --
 no migration needed.** Two follow-ups from the user in one message.

@@ -68,6 +68,53 @@ export async function createCallingPlanningEntry(formData: FormData): Promise<Ac
   return { success: true };
 }
 
+/**
+ * Inserts a brand-new `calling_planning` row with every field taken
+ * directly from the given values -- the server half of "duplicate
+ * this row" (CallingPlanningTable, 2026-12-03, the user's own
+ * request: "a way to duplicate rows in tables... a duplication that
+ * can't be saved unless a change is made. This is particularly
+ * helpful in calling planning"). Unlike `createCallingPlanningEntry`
+ * just above (which only ever takes a calling id and looks up its own
+ * release side), this takes the full row shape as given -- a
+ * duplicate is meant to copy everything from its source row, not
+ * re-derive anything. The client only ever calls this once it's
+ * confirmed the duplicate's current values differ from what it was
+ * duplicated from in at least one field -- nothing here re-checks
+ * that, matching `createCallingPlanningEntry`'s own "trust the
+ * caller" scope.
+ */
+export async function duplicateCallingPlanningEntry(formData: FormData): Promise<ActionResult> {
+  const denied = await requireCallingPlanningFeature();
+  if (denied) return denied;
+
+  const supabase = await createClient();
+
+  const callingId = String(formData.get("calling_id") ?? "");
+  if (!callingId) return { error: "Choose a calling." };
+
+  const dateInitiated = String(formData.get("date_initiated") ?? "") || null;
+  const candidateIds = formData.getAll("candidate_person_ids").map(String).filter(Boolean);
+  const callingStatus = String(formData.get("calling_status") ?? "") || "discussing";
+  const notes = String(formData.get("notes") ?? "") || null;
+  const releasePersonId = String(formData.get("release_person_id") ?? "") || null;
+  const releaseStatus = String(formData.get("release_status") ?? "") || "previously_vacant";
+
+  const { error } = await supabase.from("calling_planning").insert({
+    calling_id: callingId,
+    date_initiated: dateInitiated,
+    candidate_person_ids: candidateIds,
+    calling_status: callingStatus,
+    notes,
+    release_person_id: releasePersonId,
+    release_status: releaseStatus,
+  });
+
+  if (error) return { error: error.message };
+  revalidatePath("/calling-planning");
+  return { success: true };
+}
+
 /** Grid field names are "<planningId>::<fieldKey>" so one <form> can
  *  carry every row's every field at once, same convention as the
  *  Assignment Rotations and Teaching Calendar grids. */

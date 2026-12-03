@@ -13,7 +13,12 @@ import {
 } from "@tanstack/react-table";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
 
-import { saveCallingPlanningGrid, deleteCallingPlanningEntry, createCallingPlanningEntry } from "@/app/calling-planning/actions";
+import {
+  saveCallingPlanningGrid,
+  deleteCallingPlanningEntry,
+  createCallingPlanningEntry,
+  duplicateCallingPlanningEntry,
+} from "@/app/calling-planning/actions";
 import { fetchCallingPlanningRows, fetchOpenCallingPlanningCallingIds } from "@/app/calling-planning/query-actions";
 import { ColumnFilterDropdown } from "@/components/ColumnFilterDropdown";
 import { ColumnResizeHandle } from "@/components/ColumnResizeHandle";
@@ -134,6 +139,25 @@ import { useResizableColumns } from "@/lib/hooks/use-resizable-columns";
  * cache can be scoped to a single `?calling=` and blind to every other
  * calling's rows -- offers to start one, via a plain `window.confirm`
  * per missing calling. See `maybePromptBackfill` below for the rest.
+ *
+ * **Duplicate a row, 2026-12-03** (the user's own request: "a way to
+ * duplicate rows in tables... a duplication that can't be saved
+ * unless a change is made. This is particularly helpful in calling
+ * planning"). "Duplicate" on any row (real or itself an unsaved
+ * duplicate) adds a plain client-side copy to `pendingNewRows` -- not
+ * a real `calling_planning` row yet, just a snapshot merged into the
+ * same `gridRows`/sort/filter/virtualization pipeline every real row
+ * already goes through, so it needs no parallel rendering logic of its
+ * own. It only ever becomes real on "Save All Changes," and only if
+ * its current (draft-applied) values differ from the snapshot it was
+ * duplicated from in at least one field -- an untouched duplicate is
+ * simply left sitting there, unsaved, every time Save is clicked,
+ * which is what "can't be saved unless a change is made" means here.
+ * `duplicateCallingPlanningEntry` (unlike `createCallingPlanningEntry`
+ * above) takes every field as given rather than re-deriving anything,
+ * since the whole point is copying the source row, not starting fresh.
+ * See `duplicateRow`/the `save` mutation/`describeSaveOutcome` below
+ * for the rest.
  */
 
 const COLUMNS = [
@@ -165,8 +189,10 @@ const DEFAULT_COLUMN_WIDTHS: Record<ColumnKey, number> = {
 };
 const MIN_COLUMN_WIDTH = 72;
 const MIN_COLUMN_WIDTHS: Partial<Record<ColumnKey, number>> = { calling: 170, candidates: 170 };
-/** Fixed, non-resizable -- just wide enough for the Delete button. */
-const DELETE_COLUMN_WIDTH = 64;
+/** Fixed, non-resizable -- wide enough for both the Duplicate and
+ *  Delete buttons now sitting in this column (2026-12-03; was 64px
+ *  when it held only Delete). */
+const DELETE_COLUMN_WIDTH = 120;
 
 /** A row's height varies (Notes is a 3-row textarea, Candidates grows
  *  a chip per selected person), so the virtualizer measures each
@@ -213,6 +239,85 @@ function draftOf(row: CallingPlanningRow): RowDraft {
   };
 }
 
+/** Order-insensitive array equality -- the client-side twin of
+ *  `sameIdSet` in app/calling-planning/actions.ts (not imported
+ *  directly, since that file is "use server" and this comparison
+ *  needs to run synchronously on the client). */
+function sameStringSet(a: string[], b: string[]): boolean {
+  if (a.length !== b.length) return false;
+  const sortedA = [...a].sort();
+  const sortedB = [...b].sort();
+  return sortedA.every((v, i) => v === sortedB[i]);
+}
+
+function draftsEqual(a: RowDraft, b: RowDraft): boolean {
+  return (
+    a.calling_id === b.calling_id &&
+    a.date_initiated === b.date_initiated &&
+    a.calling_status === b.calling_status &&
+    a.notes === b.notes &&
+    a.release_person_id === b.release_person_id &&
+    a.release_status === b.release_status &&
+    sameStringSet(a.candidate_person_ids, b.candidate_person_ids)
+  );
+}
+
+/** What one "Save All Changes" click actually did -- split out from a
+ *  plain `SaveGridActionResult` once a save could also create
+ *  duplicate rows alongside updating existing ones. */
+interface SaveOutcome {
+  /** The existing-row UPDATE call's own result, or null when nothing
+   *  this round touched a real, already-saved row. */
+  existing: { error?: string; success?: boolean } | null;
+  /** Pending duplicates that got created for real. */
+  insertedTempIds: string[];
+  /** One message per duplicate that failed to insert -- kept pending,
+   *  draft included, so the edit isn't lost and can be retried. */
+  insertErrors: string[];
+  /** Duplicates that were touched this round (had a draft entry) but
+   *  turned out identical to what they were duplicated from -- left
+   *  pending, untouched, nothing attempted. Purely for messaging. */
+  skippedUnchangedCount: number;
+}
+
+/** One combined status line for the area under "Save All Changes" --
+ *  folds the existing-row result together with whatever happened to
+ *  any duplicate rows this round, so the two don't need two separate,
+ *  independently-conditioned paragraphs guessing at each other's state. */
+function describeSaveOutcome(
+  outcome: SaveOutcome | undefined,
+  dirty: boolean
+): { tone: "success" | "caution" | "danger"; text: string } | null {
+  if (!outcome) return null;
+
+  if (outcome.existing && !outcome.existing.success) {
+    return { tone: "danger", text: outcome.existing.error ?? "Couldn't save." };
+  }
+
+  const parts: string[] = [];
+  let tone: "success" | "caution" | "danger" = "success";
+
+  if (outcome.existing?.success && outcome.existing.error) {
+    parts.push(outcome.existing.error);
+    tone = "caution";
+  }
+  if (outcome.insertedTempIds.length > 0) {
+    parts.push(`${outcome.insertedTempIds.length} duplicate row${outcome.insertedTempIds.length === 1 ? "" : "s"} created.`);
+  }
+  if (outcome.insertErrors.length > 0) {
+    parts.push(`${outcome.insertErrors.length} duplicate row(s) couldn't be created: ${outcome.insertErrors.join("; ")}`);
+    tone = "danger";
+  }
+  if (outcome.skippedUnchangedCount > 0) {
+    const n = outcome.skippedUnchangedCount;
+    parts.push(`${n} duplicate row${n === 1 ? "" : "s"} not saved -- change something to create ${n === 1 ? "it" : "them"}.`);
+    if (tone === "success") tone = "caution";
+  }
+
+  if (parts.length === 0) return dirty ? null : { tone: "success", text: "Saved." };
+  return { tone, text: parts.join(" ") };
+}
+
 export function CallingPlanningTable({
   rows: initialRows,
   callingFilter,
@@ -249,6 +354,12 @@ export function CallingPlanningTable({
   });
 
   const [drafts, setDrafts] = useState<Record<string, Partial<RowDraft>>>({});
+  // Unsaved duplicates -- real `CallingPlanningRow` shapes with a
+  // temporary `new-<uuid>` id, merged into `baseRows` below so they
+  // flow through the exact same sort/filter/virtualization pipeline
+  // every real row already does. See this component's own 2026-12-03
+  // doc comment above.
+  const [pendingNewRows, setPendingNewRows] = useState<CallingPlanningRow[]>([]);
   const [deleting, startDeleteTransition] = useTransition();
   const { sort, setSort, filters, setFilters } = usePersistedSortFilter<ColumnKey>(STORAGE_KEY, userId);
   const { widths, resizeColumn, resetColumn } = useResizableColumns<ColumnKey>(
@@ -382,12 +493,18 @@ export function CallingPlanningTable({
     [peopleById, callingStatusLabels, releaseStatusLabels]
   );
 
+  // Real rows plus whatever's been duplicated but not yet saved --
+  // every row-shaped thing this grid sorts, filters, renders and (once
+  // actually edited) can save, in one list.
+  const baseRows = useMemo(() => [...rows, ...pendingNewRows], [rows, pendingNewRows]);
+  const pendingIds = useMemo(() => new Set(pendingNewRows.map((r) => r.id)), [pendingNewRows]);
+
   // Rows with their pending drafts applied -- this is what the table
   // sorts, filters and renders. Rebuilt whenever a draft changes, which
   // is what makes the filter react live to an in-progress edit.
   const gridRows = useMemo<GridRow[]>(
     () =>
-      rows.map((row) => {
+      baseRows.map((row) => {
         const d = drafts[row.id];
         if (!d) return { ...row, __committed: row };
         const callingId = d.calling_id ?? row.calling_id;
@@ -407,7 +524,7 @@ export function CallingPlanningTable({
           __committed: row,
         };
       }),
-    [rows, drafts, callingNameById]
+    [baseRows, drafts, callingNameById]
   );
 
   const columns = useMemo<ColumnDef<GridRow>[]>(
@@ -495,10 +612,10 @@ export function CallingPlanningTable({
   const columnValues = useMemo(() => {
     const result = {} as Record<ColumnKey, string[]>;
     for (const c of COLUMNS) {
-      result[c.key] = [...new Set(rows.map((r) => textOf(r, c.key)))];
+      result[c.key] = [...new Set(baseRows.map((r) => textOf(r, c.key)))];
     }
     return result;
-  }, [rows, textOf]);
+  }, [baseRows, textOf]);
 
   // --- Virtualization -------------------------------------------------
   // Scrolled by the window, not an inner container: this page has never
@@ -564,67 +681,130 @@ export function CallingPlanningTable({
   // --- Saving ---------------------------------------------------------
   const save = useMutation({
     // Deliberately still goes through the existing, unchanged
-    // `saveCallingPlanningGrid` FormData action rather than a new JSON
-    // one: that action carries a lot of hard-won behavior (per-row
-    // change diffing, concurrent writes, the roster sync and its
-    // partial-success reporting -- the 2026-11-21 and 2026-10-30
-    // fixes), and replacing its entry point would put all of it back at
-    // risk for no gain. Only *what it is sent* changed: just the fields
-    // actually edited, instead of every field of every row on the page.
-    mutationFn: async (pending: Record<string, Partial<RowDraft>>) => {
-      const fd = new FormData();
-      for (const [rowId, d] of Object.entries(pending)) {
-        if (d.calling_id !== undefined) fd.set(`${rowId}::calling_id`, d.calling_id);
-        if (d.date_initiated !== undefined) fd.set(`${rowId}::date_initiated`, d.date_initiated);
-        if (d.calling_status !== undefined) fd.set(`${rowId}::calling_status`, d.calling_status);
-        if (d.notes !== undefined) fd.set(`${rowId}::notes`, d.notes);
-        if (d.release_person_id !== undefined) fd.set(`${rowId}::release_person_id`, d.release_person_id);
-        if (d.release_status !== undefined) fd.set(`${rowId}::release_status`, d.release_status);
-        if (d.candidate_person_ids !== undefined) {
-          // The leading blank entry is what lets "remove every
-          // candidate" submit as an explicit empty list rather than
-          // omitting the field -- the same contract
-          // MultiPersonSelect's own hidden inputs have always used, and
-          // what saveCallingPlanningGrid still expects.
-          fd.append(`${rowId}::candidate_person_ids`, "");
-          for (const id of d.candidate_person_ids) fd.append(`${rowId}::candidate_person_ids`, id);
+    // `saveCallingPlanningGrid` FormData action for every REAL row's
+    // own edits -- that action carries a lot of hard-won behavior
+    // (per-row change diffing, concurrent writes, the roster sync and
+    // its partial-success reporting -- the 2026-11-21 and 2026-10-30
+    // fixes), and replacing its entry point would put all of it back
+    // at risk for no gain. A pending duplicate (a `pendingNewRows` id)
+    // never reaches that action at all -- it's not a real row to
+    // UPDATE yet -- and is split out to `duplicateCallingPlanningEntry`
+    // instead, one INSERT per duplicate that's actually changed since
+    // it was made. See this component's own 2026-12-03 doc comment.
+    mutationFn: async (pending: Record<string, Partial<RowDraft>>): Promise<SaveOutcome> => {
+      const existingPatches: Record<string, Partial<RowDraft>> = {};
+      const newRowDrafts: { tempId: string; values: RowDraft }[] = [];
+      let skippedUnchangedCount = 0;
+
+      for (const [id, patch] of Object.entries(pending)) {
+        const source = pendingNewRows.find((r) => r.id === id);
+        if (!source) {
+          existingPatches[id] = patch;
+          continue;
+        }
+        const base = draftOf(source);
+        const merged: RowDraft = { ...base, ...patch };
+        if (draftsEqual(merged, base)) {
+          skippedUnchangedCount++;
+        } else {
+          newRowDrafts.push({ tempId: id, values: merged });
         }
       }
-      return saveCallingPlanningGrid(null, fd);
+
+      let existing: { error?: string; success?: boolean } | null = null;
+      if (Object.keys(existingPatches).length > 0) {
+        const fd = new FormData();
+        for (const [rowId, d] of Object.entries(existingPatches)) {
+          if (d.calling_id !== undefined) fd.set(`${rowId}::calling_id`, d.calling_id);
+          if (d.date_initiated !== undefined) fd.set(`${rowId}::date_initiated`, d.date_initiated);
+          if (d.calling_status !== undefined) fd.set(`${rowId}::calling_status`, d.calling_status);
+          if (d.notes !== undefined) fd.set(`${rowId}::notes`, d.notes);
+          if (d.release_person_id !== undefined) fd.set(`${rowId}::release_person_id`, d.release_person_id);
+          if (d.release_status !== undefined) fd.set(`${rowId}::release_status`, d.release_status);
+          if (d.candidate_person_ids !== undefined) {
+            // The leading blank entry is what lets "remove every
+            // candidate" submit as an explicit empty list rather than
+            // omitting the field -- the same contract
+            // MultiPersonSelect's own hidden inputs have always used,
+            // and what saveCallingPlanningGrid still expects.
+            fd.append(`${rowId}::candidate_person_ids`, "");
+            for (const id of d.candidate_person_ids) fd.append(`${rowId}::candidate_person_ids`, id);
+          }
+        }
+        existing = await saveCallingPlanningGrid(null, fd);
+      }
+
+      const insertedTempIds: string[] = [];
+      const insertErrors: string[] = [];
+      for (const { tempId, values } of newRowDrafts) {
+        const fd = new FormData();
+        fd.set("calling_id", values.calling_id);
+        fd.set("date_initiated", values.date_initiated);
+        fd.append("candidate_person_ids", "");
+        for (const id of values.candidate_person_ids) fd.append("candidate_person_ids", id);
+        fd.set("calling_status", values.calling_status);
+        fd.set("notes", values.notes);
+        fd.set("release_person_id", values.release_person_id);
+        fd.set("release_status", values.release_status);
+        const result = await duplicateCallingPlanningEntry(fd);
+        if ("error" in result) insertErrors.push(result.error);
+        else insertedTempIds.push(tempId);
+      }
+
+      return { existing, insertedTempIds, insertErrors, skippedUnchangedCount };
     },
-    onSuccess: (result, pending) => {
-      // A hard failure keeps the drafts on screen so nothing typed is
-      // lost. A partial success (`success` AND `error`, which is how a
-      // blocked roster sync reports itself) really did save the rows,
-      // so it clears them like any other success.
-      if (!result?.success) return;
-      queryClient.setQueryData<CallingPlanningRow[]>(queryKey, (old) =>
-        (old ?? []).map((row) => {
-          const d = pending[row.id];
-          if (!d) return row;
-          const callingId = d.calling_id ?? row.calling_id;
-          return {
-            ...row,
-            calling_id: callingId,
-            calling_name: callingNameById.get(callingId) ?? row.calling_name,
-            date_initiated: d.date_initiated !== undefined ? d.date_initiated || null : row.date_initiated,
-            candidate_person_ids: d.candidate_person_ids ?? row.candidate_person_ids,
-            calling_status: d.calling_status ?? row.calling_status,
-            notes: d.notes !== undefined ? d.notes || null : row.notes,
-            release_person_id: d.release_person_id !== undefined ? d.release_person_id || null : row.release_person_id,
-            release_status: d.release_status ?? row.release_status,
-          };
-        })
-      );
-      setDrafts({});
-      // No refetch (2026-12-02, after measuring an unconditional one
-      // roughly doubling save cost in Table Admin's grid). Checked
-      // rather than assumed: saveCallingPlanningGrid writes exactly the
-      // submitted patch to `calling_planning`, and the only other thing
-      // it touches is `callings.current_holder_id` via
-      // syncCallingRosterFromPlanning -- a different table this query
-      // doesn't cache. So the merge above is already complete, and a
-      // refetch would re-fetch data the client just supplied.
+    onSuccess: (outcome, pending) => {
+      // A hard failure on the existing-row half keeps every existing
+      // row's draft on screen so nothing typed is lost -- same rule as
+      // before this feature, just scoped to that half specifically now
+      // that a save can also independently create duplicate rows.
+      if (outcome.existing?.success) {
+        queryClient.setQueryData<CallingPlanningRow[]>(queryKey, (old) =>
+          (old ?? []).map((row) => {
+            const d = pending[row.id];
+            if (!d) return row;
+            const callingId = d.calling_id ?? row.calling_id;
+            return {
+              ...row,
+              calling_id: callingId,
+              calling_name: callingNameById.get(callingId) ?? row.calling_name,
+              date_initiated: d.date_initiated !== undefined ? d.date_initiated || null : row.date_initiated,
+              candidate_person_ids: d.candidate_person_ids ?? row.candidate_person_ids,
+              calling_status: d.calling_status ?? row.calling_status,
+              notes: d.notes !== undefined ? d.notes || null : row.notes,
+              release_person_id: d.release_person_id !== undefined ? d.release_person_id || null : row.release_person_id,
+              release_status: d.release_status ?? row.release_status,
+            };
+          })
+        );
+      }
+
+      setDrafts((prev) => {
+        const next = { ...prev };
+        if (outcome.existing?.success) {
+          for (const id of Object.keys(pending)) {
+            if (!pendingIds.has(id)) delete next[id];
+          }
+        }
+        for (const id of outcome.insertedTempIds) delete next[id];
+        return next;
+      });
+
+      if (outcome.insertedTempIds.length > 0) {
+        setPendingNewRows((prev) => prev.filter((r) => !outcome.insertedTempIds.includes(r.id)));
+        // A refetch IS needed here, unlike the existing-row merge above
+        // (which has every field it needs to patch the cache by hand)
+        // -- a freshly-inserted duplicate's own real id, created_at,
+        // etc. only exist in the database now, not on the client.
+        void queryClient.invalidateQueries({ queryKey });
+      }
+      // No refetch for the existing-row half on its own (2026-12-02,
+      // after measuring an unconditional one roughly doubling save cost
+      // in Table Admin's grid) -- saveCallingPlanningGrid writes exactly
+      // the submitted patch to `calling_planning`, and the only other
+      // thing it touches is `callings.current_holder_id` via
+      // syncCallingRosterFromPlanning, a different table this query
+      // doesn't cache. The merge above already covers it.
     },
   });
 
@@ -633,6 +813,21 @@ export function CallingPlanningTable({
   };
 
   const removeRow = (id: string) => {
+    // A pending duplicate has never been saved anywhere -- discarding
+    // it is just local state, no server call and no "this cannot be
+    // undone" confirm needed, unlike a real row's own Delete.
+    if (pendingIds.has(id)) {
+      if (!window.confirm("Discard this duplicate? Nothing has been saved yet.")) return;
+      setPendingNewRows((prev) => prev.filter((r) => r.id !== id));
+      setDrafts((prev) => {
+        if (!(id in prev)) return prev;
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
+      return;
+    }
+
     if (!window.confirm("Delete this calling change? This cannot be undone.")) return;
     startDeleteTransition(async () => {
       const result = await deleteCallingPlanningEntry(id);
@@ -650,6 +845,33 @@ export function CallingPlanningTable({
     });
   };
 
+  /**
+   * "Duplicate" on any row (real or itself an unsaved duplicate) --
+   * snapshots its CURRENT (draft-applied) values via `gridRows`, so
+   * duplicating a row mid-edit copies what's on screen, not whatever
+   * was last saved. `new-<uuid>` ids make a pending row's own id
+   * instantly distinguishable from a real one -- `pendingIds` (a Set
+   * built from `pendingNewRows`) is what every other function here
+   * actually checks, this prefix is just for a human reading state in
+   * devtools.
+   */
+  const duplicateRow = (sourceId: string) => {
+    const source = gridRows.find((r) => r.id === sourceId);
+    if (!source) return;
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- discarding __committed on purpose
+    const { __committed, ...rest } = source;
+    setPendingNewRows((prev) => [
+      ...prev,
+      {
+        ...rest,
+        id: `new-${crypto.randomUUID()}`,
+        candidate_person_ids: [...rest.candidate_person_ids],
+        announced_meeting_id: null,
+        created_at: new Date().toISOString(),
+      },
+    ]);
+  };
+
   const toggleSort = (key: ColumnKey) => {
     setSort((prev) => {
       if (!prev || prev.key !== key) return { key, direction: "asc" };
@@ -659,7 +881,7 @@ export function CallingPlanningTable({
   };
 
   const totalTableWidth = COLUMNS.reduce((sum, c) => sum + widths[c.key], 0) + DELETE_COLUMN_WIDTH;
-  const result = save.data;
+  const status = describeSaveOutcome(save.data, dirty);
 
   return (
     <div className="mt-4">
@@ -725,6 +947,7 @@ export function CallingPlanningTable({
               const value = <K extends keyof RowDraft>(field: K): RowDraft[K] =>
                 (d[field] ?? committed[field]) as RowDraft[K];
               const striped = virtualRow.index % 2 === 1;
+              const isPendingRow = pendingIds.has(row.id);
 
               return (
                 <tr
@@ -821,14 +1044,30 @@ export function CallingPlanningTable({
                     </select>
                   </td>
                   <td className="px-2 py-1.5">
-                    <button
-                      type="button"
-                      disabled={deleting}
-                      onClick={() => removeRow(row.id)}
-                      className="text-xs text-danger/70 hover:text-danger disabled:opacity-30"
-                    >
-                      Delete
-                    </button>
+                    <div className="flex flex-col items-start gap-1">
+                      {isPendingRow && (
+                        <span className="font-mono text-[9px] uppercase tracking-wider text-accent">
+                          New -- not yet saved
+                        </span>
+                      )}
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => duplicateRow(row.id)}
+                          className="text-xs text-ink-muted hover:text-ink"
+                        >
+                          Duplicate
+                        </button>
+                        <button
+                          type="button"
+                          disabled={deleting}
+                          onClick={() => removeRow(row.id)}
+                          className="text-xs text-danger/70 hover:text-danger disabled:opacity-30"
+                        >
+                          {isPendingRow ? "Remove" : "Delete"}
+                        </button>
+                      </div>
+                    </div>
                   </td>
                 </tr>
               );
@@ -852,16 +1091,17 @@ export function CallingPlanningTable({
         >
           {save.isPending ? "Saving..." : "Save All Changes"}
         </button>
-        {/* A row's own edits can save successfully even when its roster
-            sync couldn't (2026-10-30 bug fix, see
-            saveCallingPlanningGrid's own comment) -- `error` can be set
-            alongside `success` in exactly that case, so it renders as a
-            plain caution note rather than danger-red, which would
-            otherwise read as "nothing was saved" when the opposite is
-            true. */}
-        {result?.error && <p className={`text-sm ${result.success ? "text-ink" : "text-danger"}`}>{result.error}</p>}
-        {!save.isPending && !dirty && result?.success && !result.error && (
-          <p className="text-sm text-success">Saved.</p>
+        {/* One combined line now -- see describeSaveOutcome's own
+            comment for how it folds the existing-row result together
+            with whatever happened to any duplicate rows this round.
+            A stale "Saved." is suppressed the instant a new save
+            starts (matching the original behavior); a stale caution/
+            danger message is deliberately left showing through a retry
+            rather than flashing away. */}
+        {status && (!save.isPending || status.tone !== "success") && (
+          <p className={`text-sm ${status.tone === "danger" ? "text-danger" : status.tone === "caution" ? "text-ink" : "text-success"}`}>
+            {status.text}
+          </p>
         )}
         {isFetching && !save.isPending && <p className="text-xs text-ink-muted">Refreshing&hellip;</p>}
       </div>
