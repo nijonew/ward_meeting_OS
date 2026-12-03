@@ -56,8 +56,17 @@ export async function runYouthActivitySweeps(): Promise<void> {
   await fillYouthActivityPlaceholders();
 }
 
-export async function getYouthActivities(): Promise<YouthActivityRow[]> {
-  await runYouthActivitySweeps();
+/**
+ * A pure read, with none of the lazy sweeps above (2026-12-02).
+ *
+ * Exists for a client-side TanStack Query refetch: the page's own
+ * server render already ran the sweeps on entry, so re-running them on
+ * every background revalidate (or every window focus) would turn an
+ * ordinary refresh into repeated **writes** -- those sweeps create
+ * `youth_activities` rows and flip cancellation flags. A refetch should
+ * only ever read.
+ */
+export async function readYouthActivityRows(): Promise<YouthActivityRow[]> {
   const supabase = await createClient();
   const { data } = await supabase
     .from("youth_activities")
@@ -66,4 +75,9 @@ export async function getYouthActivities(): Promise<YouthActivityRow[]> {
     )
     .order("activity_date", { ascending: true });
   return (data ?? []) as YouthActivityRow[];
+}
+
+export async function getYouthActivities(): Promise<YouthActivityRow[]> {
+  await runYouthActivitySweeps();
+  return readYouthActivityRows();
 }

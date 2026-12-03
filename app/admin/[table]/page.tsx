@@ -12,6 +12,7 @@ import {
 } from "@/lib/admin/table-data";
 import { AdminTableEditor } from "@/components/admin/AdminTableEditor";
 import { updateRow, insertRow, deleteRow } from "./actions";
+import { fetchAdminGridData } from "./query-actions";
 
 export default async function AdminTablePage({ params }: { params: Promise<{ table: string }> }) {
   const { table } = await params;
@@ -74,6 +75,7 @@ export default async function AdminTablePage({ params }: { params: Promise<{ tab
         fkOptions={fkOptions}
         scopedFkOptions={scopedFkOptions}
         reverseLookupValues={reverseLookupValues}
+        fetchRows={fetchAdminGridData}
         onUpdate={updateRow}
         onInsert={insertRow}
         onDelete={deleteRow}

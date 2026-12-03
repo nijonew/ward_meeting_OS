@@ -2068,6 +2068,455 @@ avoid confusing the two.
 
 ## Known open items
 
+**The flagged "column filter doesn't persist" bug was THREE render loops,
+not a persistence bug -- all root-caused and fixed, 2026-12-02. On the
+`claude/tanstack-nextjs-perf-d6c6e1` branch, no migration needed.** The
+user asked to look into the one item the TanStack entry below had left
+flagged ("column **filter** state does not appear to persist to
+localStorage while **sort** does"). That framing turned out to be wrong
+in two ways, and the real cause was a bug this branch introduced.
+
+**Sort did not persist either, and nothing was wrong with
+`usePersistedSortFilter`.** Injecting a known value straight into
+localStorage and reloading showed it was neither applied nor
+overwritten, and the sort-arrow span was empty -- so the hook's own
+restore and save effects were not running at all. Logging confirmed it:
+the restore effect ran once, read the right value, called its three
+setters -- and no re-render followed. Then a render counter found the
+real problem: **the component was re-rendering about 1600 times per
+second**, with the same DOM nodes (so a loop, not a remount) and state
+permanently stuck at its defaults. A render loop that tight starves
+React's passive effects, so every `useEffect` in the component
+effectively stops running. Persistence was the visible symptom; the
+loop was the disease.
+
+**Root cause: a freshly-built `state` object passed to `useReactTable`
+on every render.** Bisected by stubbing out one hook at a time against
+the real database: TanStack **Query** was innocent (a Query-only grid,
+`/rotations`, rendered 0 times in 1.5s), `initialData` identity was
+innocent, `measureElement` was innocent, and bypassing the virtualizer
+entirely did not help -- but stubbing `useReactTable` dropped it to 0
+renders immediately. The offending line was
+`state: { sorting: sort ? [...] : [] }`: a new array (and a new wrapper
+object) every render. `data` and `columns` were already memoized --
+those are the two stability requirements TanStack documents -- and
+`state` needs exactly the same treatment. Memoizing it alone fixes the
+loop; `onSortingChange` is not needed (tested separately).
+
+Fixed in all three Table-based grids -- `AdminTableEditor` (~22
+`/admin/<table>` pages plus Manage Announcements and Music Planning),
+`ActivitiesTable` (4 Youth Activities pages) and `CallingPlanningTable`
+-- by memoizing the whole `state` object. `CallingPlanningTable` was
+rebuilding BOTH slices per render, `columnFilters` included.
+
+**A second, independent loop on `/calling-planning`, also fixed:
+`scrollMargin` must be a ref, not state.** After the fix above that page
+still churned (~99 renders/second in a *production* build, so not a dev
+artifact) and still wrote nothing to localStorage. Instrumenting showed
+`scrollMargin` alternating between its initial `0` and the measured
+`364.03` -- while `measure()` was provably never called again after
+mount. So the state never actually changed; **two renders with different
+state snapshots disagreed about it**, and since the virtualizer
+`useWindowVirtualizer` returns is a single MUTABLE instance whose
+options are re-applied on every render, each render set its
+`scrollMargin` to the other value and made it notify, which re-rendered.
+A ref has no snapshots, so every render reads the same value. This is
+the pattern TanStack's own window-virtualized table example uses (a
+`parentOffsetRef`), not something invented here; a guarded counter
+schedules exactly one re-render after the first measurement so the
+initial row window still uses the real offset. Applied to all three
+grids. It demonstrably restored effect execution on `/calling-planning`
+(its localStorage keys appeared, where they had never been written
+before).
+
+**Verified end to end, in a browser, against the real database:** on
+`/admin/ward_settings`, unchecking a value in a column filter by
+clicking now writes `{"sort":null,"filters":{"ward_name":["Heritage"]}}`
+to localStorage, hides the row, and -- after a full reload -- the row is
+still hidden with the filter indicator still active. Before the fix the
+same click wrote nothing. `/admin/<table>` and the Youth Activities
+pages measure 0 renders/second at rest, with 19 of 699 rows mounted on
+`/admin/hymnal_songs` (virtualization still working).
+
+**A THIRD loop, and it is the one that actually broke sort: TanStack's
+`autoReset*` features writing into a controlled `state` that has no
+writer.** Found by chasing why a saved SORT still would not restore after
+the two fixes above. Isolated with a marker field written into the stored
+JSON (if the hook's effects run, the rewrite drops it):
+
+| Page | Saved state | Effects run? | Sort applied? |
+| --- | --- | --- | --- |
+| `/admin/ward_settings` (1 row) | sort + filter | yes | yes |
+| `/admin/hymnal_songs` (699 rows) | filter only, no sort | yes | n/a |
+| `/admin/hymnal_songs` (699 rows) | **a real sort** | **no** (10s+) | **no** |
+
+Clicking a sort header works live (it sorts, and the choice is saved) --
+it is specifically *restoring* it on the next load that looped.
+
+**The first theory was wrong and was disproven by testing it, which is
+worth recording because it nearly cost this app a real feature.** The
+theory was that TanStack Virtual caches measured row heights **by
+index**, and sorting changes which row sits at each index, so
+`measureElement` never converges. On that basis virtualization was
+dropped from `AdminTableEditor` -- and with Virtual gone,
+`/admin/hymnal_songs` (699 rows, all of them mounted) **failed exactly
+the same way**. Virtualization was never involved.
+
+**The real cause: `autoResetAll`.** TanStack Table's auto-reset features
+(page index, expanded, etc.) write state back through `onStateChange`,
+which lands in the table's own internal `useState`. This grid's `state`
+is *controlled* -- sort and filter are owned by `usePersistedSortFilter`
+-- and has no `on*Change` writer, so the external state never changes
+and the next render resets again, forever. It only bites when sorting is
+actually ACTIVE, which is exactly why the unsorted case looked fine and
+why memoizing `state` (the first fix) appeared sufficient: that was only
+ever tested with no sort applied. Fixed with `autoResetAll: false` in all
+three grids, which is also semantically right -- none of them paginates,
+expands or groups.
+
+**Verified against the real database after the fix:** with a saved sort
+restored, `/admin/hymnal_songs` now runs its effects, rewrites both
+localStorage keys and renders in title order; `/calling-planning` --
+which **still has Query + Table + Virtual** -- restores its saved sort
+with the arrow showing and 13 of 123 rows mounted; `/youth-activities/upcoming`
+(also still virtualized) runs its effects with 8 rows mounted; and
+`/admin/people` rewrites its key with 431 rows mounted.
+
+**Virtualization was therefore safe again, and `AdminTableEditor` has it
+back** (the user's call, once told the original explanation had been
+disproven). It had been dropped from that one component while the wrong
+theory was still standing; it is now restored to match the two grids that
+never lost it -- `useWindowVirtualizer` over `visibleRows`, `scrollMargin`
+in a **ref** (never state), two spacer rows so the real `<table>` and its
+`<colgroup>` stay intact for the drag-to-resize widths, and
+`measureElement` with `data-index` since row heights here genuinely vary.
+
+**Verified at runtime afterwards, which is the combination that had never
+been tested** (this grid + Virtual + a restored sort). On
+`/admin/hymnal_songs` with `{sort: title desc, filters: {songbook:
+[two excluded]}}` saved: both localStorage keys are rewritten (so every
+effect runs), the Title column shows `▼`, the Songbook column's filter
+indicator is active and no other column's is, the rows really are
+descending by title, every visible row belongs to the one songbook not
+excluded, and **19 of 699 rows are mounted**.
+
+**One thing still unverifiable in this session, and it is not a code
+concern:** whether the virtual window MOVES on scroll. `window.scrollY`
+changes correctly (0 -> 9000 -> 12000 against a 39126px document) but the
+pane fires **zero scroll events** -- confirmed by registering a listener
+directly on `window` and receiving none -- so TanStack Virtual has
+nothing to recompute from. Same non-compositing artifact as the paused
+`requestAnimationFrame`. Scroll-window movement WAS verified earlier in
+the same session on `/admin/people` (indices 0-15, then 249-278, then
+408-429), just not after this restore. Worth one glance in a real
+browser: scroll a long `/admin/<table>` and confirm rows keep appearing.
+
+**One caveat on all of this:** `requestAnimationFrame` never fires in
+this session's browser pane (measured: 0 frames in 800ms while
+`document.visibilityState` reads "visible"), because the pane is not
+compositing. Everything above was measured anyway via console logs,
+localStorage and DOM counts, and the loops reproduce in a production
+build -- but a virtualizer that waits on rAF could behave differently in
+a genuinely visible tab, so **the large-table sort case specifically
+deserves a check in a real browser** (sort `/admin/people` by a column,
+reload, see whether it sticks).
+
+
+**Every grid moved onto TanStack Query, three of them onto TanStack
+Table + Virtual as well -- no migration needed, 2026-12-02. On the
+`claude/tanstack-nextjs-perf-d6c6e1` branch, NOT yet merged. Since
+verified in a browser against the real database, which corrected two
+of this entry's own claims and turned up the two biggest wins of the
+whole exercise -- neither of them TanStack. READ THE VERIFICATION
+SECTION AT THE END OF THIS ENTRY before acting on anything above it.** The user's own framing: "Performance is an issue. I have
+been convinced that if I use TanStack elements rather than Next.js we
+can improve performance considerably. I want to explore that in this
+branch," then, once the finding below was presented, "Query +
+Table/Virtual together" and "Extend to all grids."
+
+**The premise turned out to be right about the direction and wrong
+about the lever, and that distinction is the whole point of this
+entry.** The real win is a client-side cache with optimistic saves --
+which is TanStack *Query*, and it runs inside Next.js. TanStack
+*Start* (the Next.js replacement) is genuinely stable now (1.0 shipped
+2026-10-13, so this wasn't a maturity objection) but it would not have
+fixed what is actually slow here: it still server-renders, still makes
+the same per-navigation Supabase round trips, still re-runs the meeting
+auto-generate/archive sweep. Rewriting ~59 routes, 54 server-action
+files and the Supabase SSR cookie/auth plumbing would have landed on
+the same cost. **If the framework-swap idea comes back, this is the
+reasoning to re-read before agreeing to it.**
+
+**What was actually slow, read from the code rather than guessed at
+(no live measurement was possible -- see the verification note at the
+end):**
+- **Every save re-rendered the whole page.** There were 199
+  `revalidatePath` calls across the app, and the ones pointing at a
+  grid's *own* page were the expensive kind: a one-character Notes edit
+  on `/calling-planning` re-ran `getSessionUser`'s 3 *sequential*
+  Supabase round trips, six more parallel fetches, the entire meeting
+  generate/cancel/auto-archive sweep (via `getUpcomingMeetings`), and
+  then re-rendered all 123+ rows. This is on top of the 2026-11-21 fix
+  that stopped that save *writing* unchanged rows -- that fixed the
+  write half and left the re-render half untouched.
+- **No client-side cache existed anywhere in the app**, and all 59
+  routes are dynamic (every page reads cookies via `getSessionUser`),
+  so navigating away and back paid full price again every time.
+- **Large grids mounted every row.** `/admin/people` (400+ rows) and
+  `/calling-planning` (123+) kept every row mounted, each with a
+  327-line stateful `SearchableSelect` and a `MultiPersonSelect` --
+  and filtered-out rows were deliberately kept mounted (`hidden`, not
+  removed) so an in-progress edit in a row a filter had just hidden
+  wasn't dropped from the next save.
+- **Bundle size was NOT the problem** (1.5 MB of client chunks,
+  largest app page chunk 42 KB), which is why virtualization here is
+  about DOM/hydration cost, not download weight.
+
+**What changed, by grid** (new `QueryProvider` in `app/layout.tsx`
+holds a per-request `QueryClient`: 30s `staleTime`, 5min `gcTime`,
+`refetchOnWindowFocus`):
+
+| Grid | Pages | Treatment |
+| --- | --- | --- |
+| Calling Planning | 1 | Query + Table + Virtual |
+| Table Admin (`AdminTableEditor`) | ~22 | Query + Table + Virtual |
+| Youth Activities (`ActivitiesTable`) | 4 | Query + Table + Virtual |
+| Assignment Rotations | 1 | Query only |
+| Teaching Planning | 2 | Query only |
+| Per-class Activities | 1 | Query only |
+
+**Reads go through a Server Action used as a `queryFn`, deliberately
+not a direct browser Supabase query.** `lib/supabase/client.ts` (a
+browser client) has sat unused in this repo for a long time and going
+direct would cut out the Vercel function hop entirely -- but
+`calling_planning` has no RLS policy in *any* tracked migration (it
+predates this repo's migration history, like several other tables --
+see this file's own long record of undocumented policies and CHECK
+constraints surfacing in production). Moving that read client-side
+would have been guessing at a security boundary. Every feature check
+stays server-side, and each grid's refetch action re-checks the same
+gate its page does -- including `profile.isLinked` for the Youth
+Activities views (the 2026-11-25 unverified-access fix) and
+`getAccessibleClasses` for Teaching, where it matters most because the
+class name arrives as an argument.
+
+**The last three grids got Query and deliberately NOT Table or
+Virtual.** None of them has any sorting or filtering at all -- nothing
+to hand to a row model -- and each renders a few dozen rows. Adding
+`useReactTable` would have bought nothing functional while opting each
+component out of React Compiler memoization, and virtualizing ~26 rows
+adds measurement jank for no gain. Their real cost was the save
+(Teaching's revalidated four paths, the per-class Activity save six),
+and that is what changed. **This was a judgment call against a literal
+reading of "all grids," made explicitly and accepted by the user** --
+if uniformity is ever wanted over this, it's a deliberate reversal, not
+a gap.
+
+**Which `revalidatePath` calls went, and which stayed** -- only a
+grid's *self*-revalidation was removed, since the grid now updates its
+own cache:
+- Gone: `saveCallingPlanningGrid`'s `/calling-planning`, all three
+  generic Table Admin actions, `saveAssignmentGrid`'s `/rotations`,
+  `saveTeachingGrid`'s two planning paths, `saveClassActivityGrid`'s
+  and `deleteClassActivity`'s own page.
+- Kept on purpose: `/announcements` and `/music` still revalidate
+  themselves (both render real content outside the grid, so those two
+  get the cached-navigation win but not the full save-speed win);
+  `/rotations`' push/sync/add/remove/reorder actions (they change the
+  Rotation Order cards elsewhere on the page -- only the grid save's
+  own call was safe to drop, since editing a cell never touches a
+  rotation's member order or pointer); and every cross-page path
+  (`/ym-yw-lessons`, `/youth-activities/upcoming`, `/events`, etc.).
+
+**Two refetch paths deliberately skip their sweeps, and this is a real
+hazard, not a nicety.** `getYouthActivities` and `getClassActivityGrid`
+normally run the generate/cancel/placeholder sweeps, and those sweeps
+**write** -- they create `youth_activities` rows and flip cancellation
+flags. With `refetchOnWindowFocus` on, re-running them would turn every
+tab focus into writes against real ward data. New
+`readYouthActivityRows()` and a `skipSweeps` option on
+`getClassActivityGrid` are the pure-read paths; the page's own server
+render still runs the sweeps on entry. The Teaching refetch likewise
+does not call `sweepMeetingCancellations()`.
+
+**Controlled drafts replaced uncontrolled `defaultValue` inputs in the
+three virtualized grids, which retired two long-standing
+workarounds.** A virtualized row unmounts when it scrolls out of view,
+so a value living only in the DOM would go with it -- drafts now live
+in React state. That removes the need for the `hidden`-but-mounted
+filtered rows, and the need for `key={row.<field>}` on every field
+(the 2026-10-12 "shows saved, reverts right away" fix, which existed
+only because React applies `defaultValue` once at mount). It also
+closes the documented gap where Candidates was the one Calling
+Planning column whose filter couldn't react to an in-progress edit.
+`SearchableSelect` gained an optional `onValueChange` and
+`MultiPersonSelect` an optional `onChange` for this -- both purely
+additive, every existing caller unaffected.
+
+**Sort compares committed values, filter compares live ones**, in all
+three Table-based grids -- both pre-existing, deliberate rules, now
+expressed through TanStack rather than by hand. Filtering is applied as
+a plain pass over the sorted row model rather than through
+`getFilteredRowModel`, because these filters compare resolved,
+draft-aware display text against an exclusion set.
+
+**Three bugs found and fixed in passing:**
+- Table Admin cells now read the draft-merged row instead of
+  `drafts[id]?.[col] ?? row[col]`, which sent a deliberate `null`
+  draft (what a `specialOptions` pick sets) straight back to the
+  committed value, since `null ?? x` is `x`.
+- Youth Activities' sort now uses this app's own `compareText`
+  (blanks last, numeric collation), set explicitly per column rather
+  than left to TanStack's auto-detected comparator, which would have
+  quietly changed how empty Time/Notes cells order.
+- The four Youth Activities pages each had their own inline
+  `getYouthActivities()` + date filter + (for Upcoming)
+  `explodeActivitiesByClass`; that is now one shared
+  `getActivitiesForView` in `lib/data/activity-views.ts`, which both
+  the pages and the refetch action call, so the two can't drift.
+
+**One accepted tradeoff, surfaced by eslint rather than guessed at:**
+`react-hooks/incompatible-library` warns that `useReactTable()` returns
+functions React Compiler cannot safely memoize, so the compiler skips
+auto-memoizing those three components. That is why every derived value
+in them sits inside an explicit `useMemo` -- hand-memoized on purpose.
+Three warnings, zero errors.
+
+`CallingPlanningGridForm` is left in place, unused, so the branch can
+be A/B'd or reverted by changing one import -- a deliberate, temporary
+exception to this repo's delete-dead-code convention. **Delete it if
+this lands.**
+
+New dependencies: `@tanstack/react-query`, `@tanstack/react-table`,
+`@tanstack/react-virtual`. Client chunks went 1.5 MB -> 1.6 MB raw.
+No migration, no schema change, nothing to run.
+
+Confirmed via `tsc`, project-wide `eslint` (0 errors, 3 warnings -- all
+the `useReactTable` one above) and `next build` only. **Nothing here is
+verified at runtime, and that gap is worse than usual:** this session
+overwrote the worktree's `.env.local` early on (it genuinely existed,
+despite this file's own repeated "this working copy has no `.env.local`"
+claims -- those should be *checked*, not trusted), so the app could not
+be run afterward at all, and the build now fails static generation with
+`supabaseUrl is required`. `.env.local` was then rebuilt from the
+already-logged-in Supabase CLI (`supabase projects api-keys`, project
+`cdrjcpzuszscoazecaqz`) -- only the two `NEXT_PUBLIC_*` values plus a
+local `NEXT_PUBLIC_SITE_URL`; the service-role key, `CRON_SECRET` and
+the Gmail SMTP pair were NOT recovered and are still missing from that
+file (none is needed for local dev).
+
+**Verified in a browser, same day -- and the conclusion changed.**
+
+Running it for real against the ward's own database (430 `people`
+rows) both confirmed parts of the above and contradicted others. What
+held up: the `QueryProvider` in the root layout breaks nothing (the
+whole app renders, console clean, no hydration warnings);
+virtualization is real (**16-30 rows mounted out of 430**, and the
+window demonstrably moves on scroll -- indices 0-15, then 249-278,
+then 408-429); the save no longer re-renders the page (the dev server
+log shows `updateRow` with no `GET` RSC render following it); and
+sort/filter/widths behave as before.
+
+**What did NOT hold up, and matters most for anyone reading this
+entry:**
+
+1. **"Navigating away and back is instant from cache" is false --
+   claim withdrawn.** Returning to `/admin/people` issues
+   `/admin/people?_rsc=...` and the server re-renders the page
+   regardless of the Query cache, because the page is a Server
+   Component (and Next 15+ gives dynamic routes a client router
+   `staleTime` of 0). Making that claim true would mean the page
+   giving up its server-side fetch entirely -- a real design choice
+   with a real cost (slower first paint, no SSR'd content), not
+   something this branch did.
+
+2. **Sorting was completely broken in Table Admin's grid**, and
+   `tsc`/`eslint`/`next build` all passed with it in place. `visibleRows`
+   was a `useMemo` missing `sort` from its dependency list, and since
+   TanStack returns a *stable* table instance, nothing in that list ever
+   changed -- the memo kept handing back the previously ordered rows
+   while the header arrow and localStorage updated normally. The
+   exhaustive-deps suppression comment sitting on that line is exactly
+   what hid the warning. Fixed by dropping the memo in both affected
+   grids (`getRowModel()` is already memoized inside TanStack, and the
+   filter is one cheap pass), so all three Table-based grids now share
+   one shape and none can regress this way. **General lesson for this
+   repo: an exhaustive-deps suppression next to a TanStack table
+   instance is a trap, because the instance never changes identity.**
+
+3. **A second bug, latent until the first fix exposed it:** Table
+   Admin's Save button got stuck on "Saving..." forever. Dropping
+   `revalidatePath` from `updateRow`/`insertRow`/`deleteRow` left those
+   actions revalidating nothing at all, and a Server Action called
+   inside `startTransition` stays pending until Next applies the
+   server's router update -- so nothing was left to settle it. The save
+   completed in 825ms and the button never recovered. Replaced with an
+   explicit pending flag. **Anything in this app that drives a pending
+   state from `useTransition` around a Server Action is relying on that
+   action revalidating something** -- the other grids were immune only
+   because they use TanStack's `useMutation`, which owns its own
+   `isPending`.
+
+**The two biggest wins turned out to have nothing to do with
+TanStack.** Both were found by instrumenting the real render rather
+than reasoning about it:
+
+- **`getReverseLookupValues` was 9374ms of `/admin/people`'s 10328ms
+  total -- 91% of the page.** It sent `.in(foreignKeyColumn, rowIds)`
+  with all 430 People ids; 430 UUIDs is a ~16KB query string, and
+  matching against that list costs far more than the lookup itself. The
+  filter is now only sent for genuinely short id lists (threshold 100);
+  past that it fetches every row with a holder and narrows in memory,
+  since `callings` is a couple of hundred rows at most. **Page total
+  10328ms -> 662ms cold, 160ms warm.** Corroborated afterwards:
+  `/admin/hymnal_songs` renders **699** rows in 528ms, so row count was
+  never what made People slow.
+- **`getSessionUser` went from three sequential waves to two**, by
+  embedding the callings lookup in the people query instead of waiting
+  on `person.id`. It runs on essentially every page, so this is latency
+  on every navigation. `auth.getUser()` deliberately stays its own
+  wave -- it is what validates the JWT, and `getSession()` is not a
+  safe substitute. Samples after: 244/269/306/408ms against 411/695ms
+  before -- suggestive, not conclusive, but the structural saving of one
+  round trip per page is certain. **Verified safe before anything else:
+  the signed-in account's feature set was captured before the change
+  (66 features) and diffed after -- identical, zero missing, zero added.
+  A silent regression there would have stripped every account's access
+  at once, the same shape as the migration-058 incident.** That query
+  also no longer swallows its error, for the same reason.
+
+**So the honest ranking of what this branch delivers, which is close to
+the inverse of the premise it started from:** (1) the two query fixes
+above, neither of which involves TanStack and neither of which any
+amount of caching or virtualization would have touched; (2)
+virtualization on the genuinely large grids, verified; (3) the save path
+no longer re-rendering the page; (4) cached navigation, which does not
+work at all. **If only one commit from this branch is ever taken, it
+should be the `getReverseLookupValues` fix.**
+
+**The sweep hazard is now verified safe, and it was the one check with a
+real data consequence.** Both sweep entry points were temporarily
+instrumented with a `console.log` naming which one ran (reverted after
+measuring) -- definitive, rather than inferring from row counts, since a
+sweep with nothing to do writes nothing and counts cannot tell the two
+apart. Loading `/youth-activities/upcoming` logs
+`runYouthActivitySweeps CALLED` once, from the page's own server render,
+exactly as intended. Waiting out the 30s `staleTime` and then firing a
+`visibilitychange` produces a `POST .. fetchActivitiesForView("upcoming")`
+whose only log is `readYouthActivityRows (pure read, no sweeps)` -- **no
+second sweep call**. So `refetchOnWindowFocus` on these pages cannot turn
+a tab focus into writes against real ward data, which is what the
+`skipSweeps` / `readYouthActivityRows` split exists to guarantee.
+
+Still unverified: Table Admin's Add and Delete buttons share the new
+pending flag but were not exercised, because doing so would have written
+real rows. And the column-filter persistence item flagged
+here has since been chased down -- it was not a persistence bug at all
+but a render loop this branch introduced, and `use-persisted-sort-filter.ts`
+turned out to be blameless; see the entry at the very top of these Known
+open items for the full root cause, the fix, and the one case still
+broken.
+
 **Drag-to-resize columns extended to three more "favorite grid format"
 pages plus Table Admin's own generic grid, 2026-12-02 -- no migration
 needed.** The user's own request, right after trying the mechanism

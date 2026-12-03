@@ -1,6 +1,8 @@
 "use client";
 
-import { useState, useActionState } from "react";
+import { useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { fetchTeachingRows } from "@/app/youth-teaching-planning/query-actions";
 import { saveTeachingGrid } from "@/app/youth-teaching-planning/actions";
 import { ColumnResizeHandle } from "@/components/ColumnResizeHandle";
 import { DualScrollbar } from "@/components/DualScrollbar";
@@ -117,20 +119,56 @@ function formatDate(iso: string) {
  * component side by side, Elders Quorum and Relief Society, which need
  * their own remembered widths rather than clobbering each other's).
  */
+/**
+ * Reads go through a TanStack Query cache (2026-12-02). Deliberately
+ * Query only -- no TanStack Table, no virtualization. This grid has no
+ * sorting and no filtering to hand to a row model, and renders a few
+ * dozen rows, so both would be pure overhead (Table also opts the
+ * component out of React Compiler memoization). What was actually
+ * costly here was the save: it revalidated this very page, forcing a
+ * full server re-render of what you were already looking at. The grid
+ * now refetches just its own rows instead.
+ */
 export function TeachingGridForm({
   teachingClass,
-  rows,
+  rows: initialRows,
+  throughDate,
   userId,
 }: {
   teachingClass: string;
   rows: TeachingGridRow[];
+  /** The page's own "through" date -- part of the cache key, and what
+   *  the refetch action resolves rows for. */
+  throughDate: string;
   /** The signed-in account's own id, so this grid's remembered column
    *  widths are scoped per person rather than shared by whoever last
    *  touched it on the same browser -- see useResizableColumns. */
   userId?: string | null;
 }) {
-  const [state, formAction, pending] = useActionState(saveTeachingGrid, initialState);
+  const queryClient = useQueryClient();
+  const queryKey = useMemo(
+    () => ["teaching-grid", teachingClass, throughDate] as const,
+    [teachingClass, throughDate]
+  );
+  const { data: rows = [], isFetching } = useQuery({
+    queryKey,
+    queryFn: () => fetchTeachingRows(teachingClass, throughDate),
+    initialData: initialRows,
+  });
+
   const [dirty, setDirty] = useState(false);
+  // Fields stay uncontrolled -- see this component's own note above on
+  // why Query alone was the right scope here.
+  const save = useMutation({
+    mutationFn: (formData: FormData) => saveTeachingGrid(initialState, formData),
+    onSuccess: (result) => {
+      if (!result?.success) return;
+      setDirty(false);
+      void queryClient.invalidateQueries({ queryKey });
+    },
+  });
+  const state = save.data ?? initialState;
+  const pending = save.isPending;
   const { widths, resizeColumn, resetColumn } = useResizableColumns<ColumnKey>(
     `teaching-grid-column-widths::${teachingClass}`,
     DEFAULT_COLUMN_WIDTHS,
@@ -139,16 +177,21 @@ export function TeachingGridForm({
 
   // Reset "dirty" the moment a save completes -- adjusting state during
   // render rather than an effect, matching AssignmentGridForm.
-  const [lastHandledState, setLastHandledState] = useState(state);
-  if (state !== lastHandledState) {
-    setLastHandledState(state);
-    if (state.success && dirty) setDirty(false);
-  }
 
   const totalTableWidth = COLUMNS.reduce((sum, c) => sum + widths[c.key], 0);
 
   return (
-    <form action={formAction} onChange={() => setDirty(true)}>
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        // Fields here are uncontrolled, so the live <form> itself is the
+        // source of truth -- read it at submit time and hand it to the
+        // mutation, instead of letting Next run the action directly (which
+        // would revalidate this whole page).
+        save.mutate(new FormData(e.currentTarget));
+      }}
+      onChange={() => setDirty(true)}
+    >
       <input type="hidden" name="class_name" value={teachingClass} />
       <div className="mt-4">
         <DualScrollbar>
@@ -240,6 +283,7 @@ export function TeachingGridForm({
         </button>
         {state.error && <p className="text-sm text-danger">{state.error}</p>}
         {!pending && !dirty && state.success && !state.error && <p className="text-sm text-success">Saved.</p>}
+        {isFetching && !pending && <p className="text-xs text-ink-muted">Refreshing&hellip;</p>}
       </div>
     </form>
   );

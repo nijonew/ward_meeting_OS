@@ -1,7 +1,11 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
-import type { AdminColumnConfig, AdminOption } from "@/lib/admin/types";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { getCoreRowModel, getSortedRowModel, useReactTable, type ColumnDef, type SortingState } from "@tanstack/react-table";
+import { useWindowVirtualizer } from "@tanstack/react-virtual";
+import { decodeCreateMeetingValue, type AdminColumnConfig, type AdminOption } from "@/lib/admin/types";
+import type { AdminGridData } from "@/lib/admin/table-data";
 import { MeetingDatePicker } from "./MeetingDatePicker";
 import { MultiSelectDropdown } from "./MultiSelectDropdown";
 import { ColumnFilterDropdown } from "@/components/ColumnFilterDropdown";
@@ -10,6 +14,16 @@ import { DualScrollbar } from "@/components/DualScrollbar";
 import { usePersistedSortFilter } from "@/lib/hooks/use-persisted-sort-filter";
 import { useResizableColumns } from "@/lib/hooks/use-resizable-columns";
 import { MULTI_SELECT_SEPARATOR } from "@/lib/data/announcement-constants";
+
+/** Only sizes rows the virtualizer hasn't rendered yet; rows that ARE
+ *  rendered get measured for real, because heights vary a lot here
+ *  (textareas, multi-selects, image thumbnails). */
+const ESTIMATED_ROW_HEIGHT = 56;
+
+/** A row with any pending draft merged in, plus the untouched original
+ *  kept alongside so sorting can compare committed values while
+ *  filtering compares live ones. */
+type GridRow = AdminRow & { __committed: AdminRow };
 
 /**
  * Parses a "multi_select" column's stored, joined string back into
@@ -172,10 +186,11 @@ const ACTION_COLUMN_WIDTH = 90;
 export function AdminTableEditor({
   table,
   columns,
-  rows,
+  rows: initialRows,
   fkOptions,
-  scopedFkOptions,
-  reverseLookupValues,
+  scopedFkOptions: initialScopedFkOptions,
+  reverseLookupValues: initialReverseLookupValues,
+  fetchRows,
   onUpdate,
   onInsert,
   onDelete,
@@ -191,6 +206,14 @@ export function AdminTableEditor({
   /** Per-column, per-row display text for a reverse_lookup column --
    *  see AdminColumnConfig.reverseLookup. */
   reverseLookupValues?: Record<string, Record<string, string>>;
+  /** This grid's own read action, used as a TanStack Query `queryFn`
+   *  so navigating back here is a cache hit and a save no longer needs
+   *  a full server re-render of the page (2026-12-02). Passed in rather
+   *  than imported because the three pages that render this component
+   *  gate on three different features -- see
+   *  app/admin/[table]/query-actions.ts and its two siblings. Mirrors
+   *  how onUpdate/onInsert/onDelete are already supplied. */
+  fetchRows: (table: string) => Promise<AdminGridData>;
   onUpdate: (table: string, id: string, patch: Record<string, unknown>) => Promise<ActionResult>;
   onInsert: (table: string, patch: Record<string, unknown>) => Promise<ActionResult>;
   onDelete: (table: string, id: string) => Promise<ActionResult>;
@@ -204,6 +227,31 @@ export function AdminTableEditor({
    *  last touched it on the same browser -- see usePersistedSortFilter. */
   userId?: string | null;
 }) {
+  const queryClient = useQueryClient();
+  const queryKey = useMemo(() => ["admin-grid", table] as const, [table]);
+
+  // The server render's own rows seed the cache, so first paint costs
+  // exactly what it did before. After that, returning to this table is
+  // a cache hit with a background revalidate, and a mutation updates
+  // the cache directly instead of going through revalidatePath -> full
+  // server re-render (rows + every column's live options + every
+  // foreign-key option list + reverse lookups) on every single save.
+  const initialData = useMemo(
+    () =>
+      ({
+        rows: initialRows,
+        scopedFkOptions: initialScopedFkOptions ?? {},
+        reverseLookupValues: initialReverseLookupValues ?? {},
+      }) satisfies AdminGridData,
+    [initialRows, initialScopedFkOptions, initialReverseLookupValues]
+  );
+  const { data: gridData, isFetching } = useQuery({
+    queryKey,
+    queryFn: () => fetchRows(table),
+    initialData,
+  });
+  const { rows, scopedFkOptions, reverseLookupValues } = gridData;
+
   const [drafts, setDrafts] = useState<Record<string, Record<string, unknown>>>({});
   const [newRow, setNewRow] = useState<Record<string, unknown>>({});
   const [error, setError] = useState<string | null>(null);
@@ -211,7 +259,27 @@ export function AdminTableEditor({
   // instant any field is edited again (setValue/setNewRowValue), same
   // "Saved." lifecycle every other grid in this app already uses.
   const [justSaved, setJustSaved] = useState(false);
-  const [pending, startTransition] = useTransition();
+  // Explicit pending flag rather than useTransition (2026-12-02
+  // bugfix, found in a browser against real data).
+  //
+  // These three mutations call Server Actions, and this component used
+  // to drive its "Saving..." state from useTransition's isPending. A
+  // Server Action invoked inside a transition keeps that transition
+  // pending until Next applies the server's router update -- and once
+  // revalidatePath was removed from updateRow/insertRow/deleteRow (so a
+  // save would stop re-rendering the whole page), those actions
+  // revalidate nothing at all, leaving no update to settle it. The save
+  // succeeded in 825ms and the button sat on "Saving..." forever.
+  //
+  // Owning the flag directly makes the button's state depend only on
+  // whether our own async work has finished, not on Next's router
+  // machinery. (The other rebuilt grids avoid this by using TanStack's
+  // useMutation, which owns its own isPending the same way.)
+  const [pending, setPending] = useState(false);
+  const run = (fn: () => Promise<void>) => {
+    setPending(true);
+    void fn().finally(() => setPending(false));
+  };
   const { sort, setSort, filters, setFilters } = usePersistedSortFilter<string>(`table-admin-${table}-sort-filter`, userId);
   // Per-column drag-to-resize widths, persisted the same way -- see
   // this component's own 2026-12-02 doc comment above. `columns` is
@@ -240,10 +308,11 @@ export function AdminTableEditor({
     });
   };
 
-  // No local copy of `rows`: onUpdate/onInsert/onDelete are server actions
-  // called inside startTransition, so Next refreshes this route's props
-  // (via each action's revalidatePath) once the transition resolves --
-  // `rows` below is always the latest server state.
+  // `rows` comes from the TanStack Query cache above, not straight from
+  // props: onUpdate/onInsert/onDelete no longer revalidate this route
+  // (that was the whole point -- a save used to force a full server
+  // re-render of the page), so this component keeps its own cache in
+  // step instead. See saveAll/removeRow/addRow below.
   const valueFor = (row: AdminRow, column: string) => drafts[row.id]?.[column] ?? row[column];
 
   // Resolves any column's value to the display text sort/filter/the
@@ -285,17 +354,80 @@ export function AdminTableEditor({
   const liveCellText = (row: AdminRow, column: AdminColumnConfig): string =>
     resolveDisplayText(column, valueFor(row, column.column), row);
 
-  // Client-side only, per the open item this closes: re-sort the already-
-  // fetched `rows` prop in place for display, nothing server-side or
-  // persisted.
-  const sortedRows = useMemo(() => {
-    if (!sort) return rows;
-    const column = columns.find((c) => c.column === sort.key);
-    if (!column) return rows;
-    const sorted = [...rows].sort((a, b) => compareValues(cellText(a, column), cellText(b, column)));
-    return sort.direction === "desc" ? sorted.reverse() : sorted;
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- cellText closes over fkOptions/reverseLookupValues already in deps
-  }, [rows, sort, columns, fkOptions, reverseLookupValues]);
+  // Rows with any pending draft already merged in, plus the untouched
+  // original alongside for sorting. This is what TanStack Table sorts,
+  // filters and renders -- its identity changes whenever a draft
+  // changes, which is what makes the filter react to an in-progress
+  // edit (see this component's own note on live vs. committed below).
+  //
+  // Merging rather than reading through the old `valueFor` helper also
+  // fixes a real if narrow bug: `drafts[id]?.[col] ?? row[col]` sends a
+  // deliberate null draft (what a specialOptions pick sets) straight
+  // back to the committed value, because `null ?? x` is `x`. A spread
+  // applies the null correctly.
+  const gridRows = useMemo<GridRow[]>(
+    () =>
+      rows.map((row) => {
+        const d = drafts[row.id];
+        return d ? ({ ...row, ...d, __committed: row } as GridRow) : ({ ...row, __committed: row } as GridRow);
+      }),
+    [rows, drafts]
+  );
+
+  const tanstackColumns = useMemo<ColumnDef<GridRow>[]>(
+    () =>
+      columns.map((c) => ({
+        id: c.column,
+        accessorFn: (row: GridRow) => cellText(row, c),
+        sortingFn: (a, b) => compareValues(cellText(a.original.__committed, c), cellText(b.original.__committed, c)),
+      })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- cellText closes over fkOptions/reverseLookupValues, both already deps
+    [columns, fkOptions, reverseLookupValues]
+  );
+
+  // Memoized, and that is load-bearing rather than tidiness (2026-12-02
+  // bugfix, found in a browser). Passing a freshly-built `state` object
+  // to useReactTable on every render puts the component into a render
+  // loop -- roughly 1600 renders/second here, with no error and no
+  // React warning. The loop starves React's passive effects, so every
+  // useEffect in the component effectively stops running, which is how
+  // this surfaced: sort/filter silently stopped persisting to
+  // localStorage, because usePersistedSortFilter's restore and save
+  // effects never ran. `data` and `columns` were already memoized (the
+  // two stability requirements TanStack documents); `state` needs the
+  // same treatment and is easy to miss.
+  //
+  // Sort state itself stays owned by usePersistedSortFilter
+  // (localStorage, per account) and driven by toggleSort below -- this
+  // grid's saved format predates the rebuild and is deliberately
+  // unchanged.
+  const tableState = useMemo(
+    () => ({ sorting: (sort ? [{ id: sort.key, desc: sort.direction === "desc" }] : []) as SortingState }),
+    [sort]
+  );
+  const tableInstance = useReactTable({
+    data: gridRows,
+    columns: tanstackColumns,
+    state: tableState,
+    // No pagination, expansion or grouping in this grid, and these
+    // auto-resets MUST be off because `state` here is controlled with no
+    // `on*Change` writer (sort/filter are owned by usePersistedSortFilter).
+    // TanStack's auto-reset features write state back through
+    // `onStateChange`, which lands in the table's own internal useState;
+    // with the external state unchanged the next render resets again, so
+    // the component re-renders forever. That loop starves React's passive
+    // effects, so every useEffect in the component stops running.
+    //
+    // Measured 2026-12-02: with a saved sort restored, /admin/hymnal_songs
+    // (699 rows) never ran a single effect for 30s+ and the sort never
+    // applied; with `autoResetAll: false` it sorts and persists correctly.
+    // It only bites when sorting is actually ACTIVE, which is why the
+    // unsorted case looked fine and this took a second pass to find.
+    autoResetAll: false,
+    getRowId: (row) => row.id,
+    getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+  });
 
   // Every distinct value per column, across the whole (unsorted,
   // unfiltered) dataset -- what each column's own filter dropdown
@@ -310,27 +442,39 @@ export function AdminTableEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- cellText closes over fkOptions/reverseLookupValues already in deps
   }, [rows, columns, fkOptions, reverseLookupValues]);
 
-  const matchesFilters = (row: AdminRow) =>
+  // Filtering is applied here, over TanStack's sorted row model, rather
+  // than through its own getFilteredRowModel. The reason is that these
+  // filters compare RESOLVED, DRAFT-AWARE display text against an
+  // exclusion set, and doing it as a plain pass over the sorted rows
+  // keeps that obviously correct and naturally reactive to an
+  // in-progress edit. Sorting deliberately uses committed values
+  // (above) so a cell edit never resorts the table mid-edit, while
+  // filtering uses live ones so editing a cell to an excluded value
+  // hides the row right away -- both pre-existing, deliberate rules.
+  //
+  // Rows are no longer kept mounted-but-hidden to protect an edit in a
+  // row a filter just hid: drafts live in React state, not in the DOM,
+  // so a row leaving the render tree can't lose anything. That is also
+  // what makes virtualization safe here.
+  // Deliberately NOT memoized (2026-12-02 bugfix). This was a useMemo
+  // whose dependency list left out `sort`, and because TanStack returns
+  // a STABLE table instance, the memo never recomputed when the sort
+  // changed -- it kept handing back the previously sorted rows, so
+  // clicking a column header updated the header arrow and localStorage
+  // but never reordered anything. tsc, eslint and next build all passed;
+  // only clicking it in a browser found it -- and the exhaustive-deps
+  // suppression comment that used to sit on that line is precisely what
+  // hid the warning which would otherwise have caught it.
+  //
+  // getRowModel() is already memoized inside TanStack and the filter is
+  // one O(n) pass over a few hundred rows, so computing this every
+  // render costs nothing and removes the whole stale-memo footgun.
+  const visibleRows = tableInstance.getRowModel().rows.filter((r) =>
     columns.every((c) => {
       const excluded = filters[c.column];
-      return excluded == null || !excluded.has(liveCellText(row, c));
-    });
-
-  // Which stripe (if any) each VISIBLE row gets, keyed by row id --
-  // walks sortedRows in order and skips anything the active filters
-  // hide, so striping always strictly alternates across whatever's
-  // actually on screen (not DOM position, which still includes
-  // filtered-out rows -- see this file's own doc comment).
-  const stripeByRowId = new Map<string, boolean>();
-  {
-    let visibleIndex = 0;
-    for (const row of sortedRows) {
-      if (!matchesFilters(row)) continue;
-      stripeByRowId.set(row.id, visibleIndex % 2 === 1);
-      visibleIndex++;
-    }
-  }
-  const visibleCount = stripeByRowId.size;
+      return excluded == null || !excluded.has(liveCellText(r.original, c));
+    })
+  );
 
   /** Real FK choices for a column, narrowed to this row's scope if the
    *  column declares scopedBy, plus any config-defined pseudo-choices. */
@@ -383,7 +527,7 @@ export function AdminTableEditor({
     if (dirtyIds.length === 0) return;
     setError(null);
     setJustSaved(false);
-    startTransition(async () => {
+    run(async () => {
       const outcomes = await Promise.all(
         dirtyIds.map(async (id) => ({ id, result: await onUpdate(table, id, drafts[id]) }))
       );
@@ -391,11 +535,39 @@ export function AdminTableEditor({
       const failures = outcomes.filter((o) => o.result.error).map((o) => o.result.error as string);
 
       if (succeededIds.length > 0) {
+        // Merge what just saved straight into the cache. Nothing waits
+        // on a server re-render: the rows on screen are already right.
+        queryClient.setQueryData<AdminGridData>(queryKey, (old) =>
+          old
+            ? {
+                ...old,
+                rows: old.rows.map((r) => (succeededIds.includes(r.id) ? { ...r, ...drafts[r.id] } : r)),
+              }
+            : old
+        );
+
+        // Refetch ONLY when the server may have stored something the
+        // merge above couldn't predict (2026-12-02, after measuring).
+        // An unconditional refetch here roughly doubled the cost of
+        // every save: the real server log showed updateRow at 504ms
+        // followed by fetchAdminGridData at 9.5s, for data the client
+        // already had.
+        //
+        // The one case that genuinely needs it: a `createIfMissing`
+        // calendar column submits a "create this meeting" token, and
+        // updateAdminRow's own resolvePendingMeetingCreations turns that
+        // into a real meeting id server-side -- so the stored value is
+        // NOT what we merged.
+        const serverMayHaveResolvedValues = succeededIds.some((id) =>
+          Object.values(drafts[id] ?? {}).some((v) => decodeCreateMeetingValue(v) !== null)
+        );
+
         setDrafts((prev) => {
           const next = { ...prev };
           for (const id of succeededIds) delete next[id];
           return next;
         });
+        if (serverMayHaveResolvedValues) void queryClient.invalidateQueries({ queryKey });
       }
 
       if (failures.length > 0) {
@@ -416,23 +588,94 @@ export function AdminTableEditor({
       deleteLabel === "Archive" ? "Archive this row? It moves off this list but isn't deleted." : "Delete this row? This cannot be undone.";
     if (!window.confirm(confirmMessage)) return;
     setError(null);
-    startTransition(async () => {
+    run(async () => {
       const result = await onDelete(table, row.id);
-      if (result.error) setError(result.error);
+      if (result.error) {
+        setError(result.error);
+        return;
+      }
+      // Drop it from the cache straight away, then confirm in the
+      // background -- a delete changes row membership, which a draft
+      // merge can't express.
+      queryClient.setQueryData<AdminGridData>(queryKey, (old) =>
+        old ? { ...old, rows: old.rows.filter((r) => r.id !== row.id) } : old
+      );
+      void queryClient.invalidateQueries({ queryKey });
     });
   };
 
   const addRow = () => {
     setError(null);
-    startTransition(async () => {
+    run(async () => {
       const result = await onInsert(table, newRow);
       if (result.error) {
         setError(result.error);
         return;
       }
       setNewRow({});
+      // An insert's real row (its generated id, any database default,
+      // its reverse-lookup text) only exists server-side, so unlike a
+      // save or a delete there's nothing meaningful to merge -- refetch
+      // this one query instead. Still far cheaper than re-rendering the
+      // whole page.
+      void queryClient.invalidateQueries({ queryKey });
     });
   };
+
+  // --- Virtualization -------------------------------------------------
+  // Window-scrolled: these pages have never had their own vertical
+  // scroll area, and adding one would change the layout and fight
+  // DualScrollbar's horizontal strip.
+  //
+  // Removed and then restored on 2026-12-02, which is worth recording so
+  // nobody re-runs the dead end. Virtualizing this grid was blamed for a
+  // bug where restoring a saved SORT made the component stop running
+  // effects entirely, on the theory that TanStack Virtual caches measured
+  // row heights by INDEX and sorting changes which row sits at each
+  // index. That theory was tested and is false: with Virtual removed,
+  // /admin/hymnal_songs (699 rows, every one mounted) failed in exactly
+  // the same way. The real cause was `autoResetAll` -- see the note on
+  // the useReactTable call above -- and once that was fixed, a
+  // still-virtualized grid (/calling-planning) restored a saved sort
+  // correctly with 13 of 123 rows mounted. So this is safe, and it is
+  // back.
+  const tbodyRef = useRef<HTMLTableSectionElement>(null);
+  // A REF, not state -- see CallingPlanningTable's own full note on this.
+  // Short version: the virtualizer is one mutable instance whose options
+  // are re-applied every render, so a React state value here lets two
+  // renders with different snapshots pull it two ways and notify each
+  // other in a loop, which also starves every useEffect in the
+  // component. A ref has no snapshots. The counter only schedules ONE
+  // re-render after the first measurement, guarded so an unchanged value
+  // can never fire it.
+  const scrollMarginRef = useRef(0);
+  const [, bumpAfterMeasure] = useReducer((n: number) => n + 1, 0);
+
+  useEffect(() => {
+    const el = tbodyRef.current;
+    if (!el) return;
+    const measure = () => {
+      const next = el.getBoundingClientRect().top + window.scrollY;
+      if (next === scrollMarginRef.current) return;
+      scrollMarginRef.current = next;
+      bumpAfterMeasure();
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, []);
+
+  const virtualizer = useWindowVirtualizer({
+    count: visibleRows.length,
+    estimateSize: () => ESTIMATED_ROW_HEIGHT,
+    overscan: 6,
+    scrollMargin: scrollMarginRef.current,
+  });
+
+  const virtualRows = virtualizer.getVirtualItems();
+  const paddingTop = virtualRows.length > 0 ? virtualRows[0].start - virtualizer.options.scrollMargin : 0;
+  const paddingBottom =
+    virtualRows.length > 0 ? virtualizer.getTotalSize() - virtualRows[virtualRows.length - 1].end : 0;
 
   return (
     <div className="rounded border border-rule bg-surface p-6">
@@ -475,14 +718,27 @@ export function AdminTableEditor({
             <th className="pb-2" />
           </tr>
         </thead>
-        <tbody>
-          {sortedRows.map((row) => (
+        <tbody ref={tbodyRef}>
+          {/* Spacer rows stand in for the height of the rows above and
+              below the rendered window. Keeping the real <table> and its
+              <colgroup> intact this way is what preserves the
+              drag-to-resize column widths -- absolutely positioning each
+              row would take them out of the table's fixed layout. */}
+          {paddingTop > 0 && (
+            <tr aria-hidden="true">
+              <td colSpan={columns.length + 1} style={{ height: paddingTop, padding: 0, border: 0 }} />
+            </tr>
+          )}
+          {virtualRows.map((virtualRow) => {
+            const row = visibleRows[virtualRow.index].original;
+            return (
             <tr
               key={row.id}
-              hidden={!stripeByRowId.has(row.id)}
+              data-index={virtualRow.index}
+              ref={virtualizer.measureElement}
               className={[
-                "border-b border-rule/40 align-top last:border-0 hover:bg-accent/15",
-                stripeByRowId.get(row.id) ? "bg-accent-soft" : "",
+                "border-b border-rule/40 align-top hover:bg-accent/15",
+                virtualRow.index % 2 === 1 ? "bg-accent-soft" : "",
               ].join(" ")}
             >
               {columns.map((c) => (
@@ -496,7 +752,7 @@ export function AdminTableEditor({
                   ) : (
                     <AdminCellInput
                       column={c}
-                      value={valueFor(row, c.column)}
+                      value={row[c.column]}
                       options={optionsFor(c, row)}
                       onChange={(v) => setValue(row, c, v)}
                     />
@@ -514,8 +770,16 @@ export function AdminTableEditor({
                 </button>
               </td>
             </tr>
-          ))}
+            );
+          })}
+          {paddingBottom > 0 && (
+            <tr aria-hidden="true">
+              <td colSpan={columns.length + 1} style={{ height: paddingBottom, padding: 0, border: 0 }} />
+            </tr>
+          )}
 
+          {/* The add-a-row line is deliberately outside the virtualized
+              window, so it is always rendered at the end of the list. */}
           <tr className="border-t-2 border-rule">
             {columns.map((c) => (
               <td key={c.column} className="py-2 pr-3">
@@ -545,7 +809,9 @@ export function AdminTableEditor({
         </tbody>
       </table>
       </DualScrollbar>
-      {rows.length > 0 && visibleCount === 0 && <p className="mt-3 text-sm text-ink-muted">No rows match the current filters.</p>}
+      {rows.length > 0 && visibleRows.length === 0 && (
+        <p className="mt-3 text-sm text-ink-muted">No rows match the current filters.</p>
+      )}
 
       <div className="mt-4 flex items-center gap-3">
         <button
@@ -558,6 +824,7 @@ export function AdminTableEditor({
         </button>
         {error && <p className="text-sm text-danger">{error}</p>}
         {!pending && !anyDirty && justSaved && !error && <p className="text-sm text-success">Saved.</p>}
+        {isFetching && !pending && <p className="text-xs text-ink-muted">Refreshing&hellip;</p>}
       </div>
     </div>
   );

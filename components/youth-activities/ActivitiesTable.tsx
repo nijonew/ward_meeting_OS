@@ -1,10 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState, useTransition } from "react";
 import { ColumnFilterDropdown } from "@/components/ColumnFilterDropdown";
 import { ColumnResizeHandle } from "@/components/ColumnResizeHandle";
 import { PushToClassesButton } from "@/components/youth-activities/PushToClassesButton";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  getCoreRowModel,
+  getSortedRowModel,
+  useReactTable,
+  type ColumnDef,
+  type SortingState,
+} from "@tanstack/react-table";
+import { useWindowVirtualizer } from "@tanstack/react-virtual";
+import type { ActivityView } from "@/lib/data/activity-views";
+import { fetchActivitiesForView } from "@/app/youth-activities/query-actions";
 import { usePersistedSortFilter } from "@/lib/hooks/use-persisted-sort-filter";
 import { useResizableColumns } from "@/lib/hooks/use-resizable-columns";
 import { DualScrollbar } from "@/components/DualScrollbar";
@@ -344,8 +355,34 @@ function compareText(a: string, b: string): number {
  * sticky Delete column stays a fixed width, not resizable -- see
  * DELETE_COLUMN_WIDTH's own comment.
  */
+/** The five editable fields, held as strings while unsaved so an input
+ *  can be controlled by them directly. `confirmed` is "true"/"false"
+ *  because that is exactly what saveActivityGrid reads off the wire. */
+interface ActivityDraft {
+  activity_time: string;
+  title: string;
+  planning_group: string;
+  notes: string;
+  confirmed: string;
+}
+
+function committedDraft(row: YouthActivityRow): ActivityDraft {
+  return {
+    activity_time: row.activity_time ?? "",
+    title: row.title,
+    planning_group: row.planning_group ?? "",
+    notes: row.notes ?? "",
+    confirmed: row.confirmed ? "true" : "false",
+  };
+}
+
+/** Only sizes rows the virtualizer hasn't rendered yet (so it governs
+ *  scrollbar length, not layout) -- real heights are measured. */
+const ESTIMATED_ROW_HEIGHT = 72;
+
 export function ActivitiesTable({
-  activities,
+  activities: initialActivities,
+  view,
   showGroupColumn = true,
   showPlanningGroupColumn = false,
   showOverwriteColumn = false,
@@ -355,6 +392,10 @@ export function ActivitiesTable({
   userId,
 }: {
   activities: YouthActivityRow[];
+  /** Which of the four read-only views this instance is showing -- the
+   *  TanStack Query cache key, and what the refetch action resolves
+   *  rows for. See lib/data/activity-views.ts. */
+  view: ActivityView;
   showGroupColumn?: boolean;
   showPlanningGroupColumn?: boolean;
   showOverwriteColumn?: boolean;
@@ -367,13 +408,28 @@ export function ActivitiesTable({
   userId?: string | null;
 }) {
   const { sort, setSort, filters, setFilters } = usePersistedSortFilter<ColumnKey>(storageKey, userId);
-  const [state, formAction, pending] = useActionState(saveActivityGrid, initialSaveState);
-  const [dirty, setDirty] = useState(false);
-  const [lastHandledState, setLastHandledState] = useState(state);
-  if (state !== lastHandledState) {
-    setLastHandledState(state);
-    if (state.success && dirty) setDirty(false);
-  }
+  const queryClient = useQueryClient();
+  const queryKey = useMemo(() => ["youth-activities", view] as const, [view]);
+
+  // The server render's own rows seed the cache, so first paint costs
+  // what it did before. Flipping between Upcoming and the three
+  // Combined views is then a cache hit rather than a fresh server
+  // render of the page (which also re-runs the generate/cancel/
+  // placeholder sweeps -- see fetchActivitiesForView on why the client
+  // refetch deliberately skips those).
+  const { data: activities = [], isFetching } = useQuery({
+    queryKey,
+    queryFn: () => fetchActivitiesForView(view),
+    initialData: initialActivities,
+  });
+
+  // Pending, unsaved edits, keyed by row id. Controlled state rather
+  // than uncontrolled defaultValue inputs, which is what makes
+  // virtualization safe: a row scrolling out of view (or filtered away
+  // mid-edit) unmounts, and an edit that lived only in the DOM would go
+  // with it.
+  const [drafts, setDrafts] = useState<Record<string, Partial<ActivityDraft>>>({});
+  const dirty = Object.keys(drafts).length > 0;
 
   const columns = ALL_COLUMNS.filter(
     (c) => (c.key !== "group" || showGroupColumn) && (c.key !== "planning_group" || showPlanningGroupColumn)
@@ -404,6 +460,20 @@ export function ActivitiesTable({
     resizableColumns.reduce((sum, c) => sum + (widths[c.key] ?? DEFAULT_COLUMN_WIDTHS[c.key]), 0) +
     (showDeleteColumn ? DELETE_COLUMN_WIDTH : 0);
 
+  /** A row's value for an editable field: its pending draft if there is
+   *  one, otherwise what's saved. */
+  const valueOf = <K extends keyof ActivityDraft>(row: YouthActivityRow, field: K): ActivityDraft[K] => {
+    const d = drafts[row.id];
+    if (d && d[field] !== undefined) return d[field] as ActivityDraft[K];
+    return committedDraft(row)[field];
+  };
+
+  const setDraft = <K extends keyof ActivityDraft>(rowId: string, field: K, value: ActivityDraft[K]) => {
+    setDrafts((prev) => ({ ...prev, [rowId]: { ...prev[rowId], [field]: value } }));
+  };
+
+  /** Committed (last-saved) display text -- what sorting compares, so a
+   *  cell edit never resorts the table mid-edit. */
   const cellText = (row: YouthActivityRow, key: ColumnKey): string => {
     switch (key) {
       case "date":
@@ -421,6 +491,25 @@ export function ActivitiesTable({
     }
   };
 
+  /** Draft-aware display text -- what the filter compares, so an edit
+   *  to a value the active filter excludes hides the row right away. */
+  const liveCellText = (row: YouthActivityRow, key: ColumnKey): string => {
+    switch (key) {
+      case "time":
+        return valueOf(row, "activity_time");
+      case "description":
+        return valueOf(row, "title");
+      case "planning_group":
+        return valueOf(row, "planning_group");
+      case "notes":
+        return valueOf(row, "notes");
+      // Date and Group are never editable in this grid, so there is no
+      // draft for them to differ from.
+      default:
+        return cellText(row, key);
+    }
+  };
+
   const toggleSort = (key: ColumnKey) => {
     setSort((prev) => {
       if (!prev || prev.key !== key) return { key, direction: "asc" };
@@ -429,12 +518,62 @@ export function ActivitiesTable({
     });
   };
 
-  const sortedRows = useMemo(() => {
-    if (!sort) return activities;
-    const result = [...activities].sort((a, b) => compareText(cellText(a, sort.key), cellText(b, sort.key)));
-    if (sort.direction === "desc") result.reverse();
-    return result;
-  }, [activities, sort]);
+  const tanstackColumns = useMemo<ColumnDef<YouthActivityRow>[]>(
+    () =>
+      ALL_COLUMNS.map((c) => ({
+        id: c.key,
+        accessorFn: (row: YouthActivityRow) => cellText(row, c.key),
+        // This app's own comparator, not TanStack's auto-detected one:
+        // compareText sorts blanks last in both directions and uses
+        // numeric/base-sensitivity collation. Leaving it to TanStack
+        // would quietly change how empty Time/Notes cells order.
+        sortingFn: (a, b) => compareText(cellText(a.original, c.key), cellText(b.original, c.key)),
+      })),
+    []
+  );
+
+  // Memoized, and that is load-bearing rather than tidiness (2026-12-02
+  // bugfix, found in a browser). Passing a freshly-built `state` object
+  // to useReactTable on every render puts the component into a render
+  // loop -- roughly 1600 renders/second here, with no error and no
+  // React warning. The loop starves React's passive effects, so every
+  // useEffect in the component effectively stops running, which is how
+  // this surfaced: sort/filter silently stopped persisting to
+  // localStorage, because usePersistedSortFilter's restore and save
+  // effects never ran. `data` and `columns` were already memoized (the
+  // two stability requirements TanStack documents); `state` needs the
+  // same treatment and is easy to miss.
+  //
+  // Sort state stays owned by usePersistedSortFilter (localStorage, per
+  // account) and driven by toggleSort -- this grid's saved format is
+  // deliberately unchanged.
+  const tableState = useMemo(
+    () => ({ sorting: (sort ? [{ id: sort.key, desc: sort.direction === "desc" }] : []) as SortingState }),
+    [sort]
+  );
+  const tableInstance = useReactTable({
+    data: activities,
+    columns: tanstackColumns,
+    state: tableState,
+    // No pagination, expansion or grouping in this grid, and these
+    // auto-resets MUST be off because `state` here is controlled with no
+    // `on*Change` writer (sort/filter are owned by usePersistedSortFilter).
+    // TanStack's auto-reset features write state back through
+    // `onStateChange`, which lands in the table's own internal useState;
+    // with the external state unchanged the next render resets again, so
+    // the component re-renders forever. That loop starves React's passive
+    // effects, so every useEffect in the component stops running.
+    //
+    // Measured 2026-12-02: with a saved sort restored, /admin/hymnal_songs
+    // (699 rows) never ran a single effect for 30s+ and the sort never
+    // applied; with `autoResetAll: false` it sorts and persists correctly.
+    // It only bites when sorting is actually ACTIVE, which is why the
+    // unsorted case looked fine and this took a second pass to find.
+    autoResetAll: false,
+    getRowId: (row) => row.id,
+    getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+  });
 
   const columnValues = useMemo(() => {
     const result = {} as Record<ColumnKey, string[]>;
@@ -444,24 +583,126 @@ export function ActivitiesTable({
     return result;
   }, [activities, columns]);
 
-  const matchesFilters = (row: YouthActivityRow) =>
+  // Filtering runs over TanStack's sorted row model and compares
+  // DRAFT-AWARE text, so editing a cell to a value the active filter
+  // excludes hides that row right away -- matching what the other
+  // rebuilt grids already do, and what the user asked for on Calling
+  // Planning ("if I have complete filtered out and then I move
+  // something to complete I would like for that row to disappear").
+  // Sorting still compares committed values, above.
+  //
+  // Rows are no longer kept mounted-but-hidden to protect an edit in a
+  // row a filter just hid: drafts live in React state now, not the DOM.
+  // Not memoized, matching AdminTableEditor and CallingPlanningTable --
+  // see AdminTableEditor's own comment on the stale-memo bug this shape
+  // avoids. (This one's dependency list was actually correct; it is
+  // unmemoized anyway so all three grids share one shape.)
+  const visibleRows = tableInstance.getRowModel().rows.filter((r) =>
     columns.every((c) => {
       const excluded = filters[c.key];
-      return excluded == null || !excluded.has(cellText(row, c.key));
-    });
-  const visibleCount = sortedRows.filter(matchesFilters).length;
+      return excluded == null || !excluded.has(liveCellText(r.original, c.key));
+    })
+  );
 
-  // Which stripe (if any) each VISIBLE row gets, keyed by row id --
-  // see this component's own doc comment. Recomputed every render.
-  const stripeByRowId = new Map<string, boolean>();
-  {
-    let visibleIndex = 0;
-    for (const row of sortedRows) {
-      if (!matchesFilters(row)) continue;
-      stripeByRowId.set(row.id, visibleIndex % 2 === 1);
-      visibleIndex++;
-    }
-  }
+  // saveActivityGrid needs the COMPLETE five-field set for every row it
+  // is given -- it defaults anything missing to "" and then rejects a
+  // blank title -- so a dirty row sends all five of its current values,
+  // not just the fields that changed. (Different contract from
+  // saveCallingPlanningGrid, which patches only what it is sent.)
+  const save = useMutation({
+    mutationFn: async (pending: Record<string, Partial<ActivityDraft>>) => {
+      const fd = new FormData();
+      for (const rowId of Object.keys(pending)) {
+        const row = activities.find((a) => a.id === rowId);
+        if (!row) continue;
+        const merged = { ...committedDraft(row), ...pending[rowId] };
+        fd.set(`${rowId}::activity_time`, merged.activity_time);
+        fd.set(`${rowId}::title`, merged.title);
+        fd.set(`${rowId}::planning_group`, merged.planning_group);
+        fd.set(`${rowId}::notes`, merged.notes);
+        fd.set(`${rowId}::confirmed`, merged.confirmed);
+      }
+      return saveActivityGrid(initialSaveState, fd);
+    },
+    onSuccess: (result, pending) => {
+      // A failure keeps the drafts on screen so nothing typed is lost.
+      if (!result?.success) return;
+      queryClient.setQueryData<YouthActivityRow[]>(queryKey, (old) =>
+        (old ?? []).map((row) => {
+          const d = pending[row.id];
+          if (!d) return row;
+          const merged = { ...committedDraft(row), ...d };
+          return {
+            ...row,
+            activity_time: merged.activity_time || null,
+            title: merged.title,
+            planning_group: merged.planning_group || null,
+            notes: merged.notes || null,
+            confirmed: merged.confirmed === "true",
+          };
+        })
+      );
+      setDrafts({});
+      // Refetch only when a Combined row was saved (2026-12-02, after
+      // measuring an unconditional refetch roughly doubling save cost
+      // in Table Admin's grid). Saving a Combined row also pushes its
+      // content out to every attending class via
+      // overwriteClassesFromCombined, which changes OTHER rows and so
+      // cannot be expressed by the merge above -- that case genuinely
+      // needs the refetch. Saving an ordinary single-class row changes
+      // only itself, so the merge is complete and a refetch would just
+      // re-fetch what the client already supplied.
+      const touchedCombinedRow = Object.keys(pending).some((id) => {
+        const row = activities.find((a) => a.id === id);
+        return row ? classesForCombinedGroup(row.group_name) !== null : false;
+      });
+      if (touchedCombinedRow) void queryClient.invalidateQueries({ queryKey });
+    },
+  });
+
+  // --- Virtualization -------------------------------------------------
+  // Window-scrolled, like every other rebuilt grid in this app: these
+  // pages have no vertical scroll area of their own, and adding one
+  // would fight DualScrollbar's horizontal strip. Upcoming Activities
+  // in particular re-attributes each Combined row to every attending
+  // class, so it can run to several hundred rows.
+  const tbodyRef = useRef<HTMLTableSectionElement>(null);
+  // A REF, not state -- see CallingPlanningTable's own full note on this
+  // (2026-12-02 bugfix). Short version: the virtualizer is one mutable
+  // instance whose options are re-applied every render, so a React state
+  // value here lets two renders with different snapshots pull it two
+  // ways and notify each other in a loop, which also starves every
+  // useEffect in the component. A ref has no snapshots. The counter only
+  // schedules ONE re-render after the first measurement, guarded so an
+  // unchanged value can never fire it.
+  const scrollMarginRef = useRef(0);
+  const [, bumpAfterMeasure] = useReducer((n: number) => n + 1, 0);
+
+  useEffect(() => {
+    const el = tbodyRef.current;
+    if (!el) return;
+    const measure = () => {
+      const next = el.getBoundingClientRect().top + window.scrollY;
+      if (next === scrollMarginRef.current) return;
+      scrollMarginRef.current = next;
+      bumpAfterMeasure();
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, []);
+
+  const virtualizer = useWindowVirtualizer({
+    count: visibleRows.length,
+    estimateSize: () => ESTIMATED_ROW_HEIGHT,
+    overscan: 6,
+    scrollMargin: scrollMarginRef.current,
+  });
+
+  const virtualRows = virtualizer.getVirtualItems();
+  const paddingTop = virtualRows.length > 0 ? virtualRows[0].start - virtualizer.options.scrollMargin : 0;
+  const paddingBottom =
+    virtualRows.length > 0 ? virtualizer.getTotalSize() - virtualRows[virtualRows.length - 1].end : 0;
 
   if (activities.length === 0) {
     return <p className="text-sm text-ink-muted">Nothing scheduled yet.</p>;
@@ -530,25 +771,44 @@ export function ActivitiesTable({
             )}
           </tr>
         </thead>
-        <tbody>
-          {sortedRows.map((row) => {
+        <tbody ref={tbodyRef}>
+          {/* Spacer rows stand in for the height of the rows above and
+              below the rendered window, keeping the real <table> and its
+              <colgroup> (and so the drag-to-resize widths) intact. */}
+          {paddingTop > 0 && (
+            <tr aria-hidden="true">
+              <td colSpan={resizableColumns.length + (showDeleteColumn ? 1 : 0)} style={{ height: paddingTop, padding: 0, border: 0 }} />
+            </tr>
+          )}
+          {virtualRows.map((virtualRow) => {
+            const row = visibleRows[virtualRow.index].original;
             // Shared between the row itself and the pinned Delete cell
             // below -- a sticky cell needs its OWN opaque background
             // (not just inherited from the <tr>), or whatever's
             // scrolled underneath it would show through as it's pinned
             // in place. Keeping both in sync off one value means the
             // pinned cell can never visually mismatch its own row.
-            const rowBgClass = row.cancelled ? "bg-danger/5" : stripeByRowId.get(row.id) ? "bg-accent-soft" : "bg-surface";
+            const rowBgClass = row.cancelled
+              ? "bg-danger/5"
+              : virtualRow.index % 2 === 1
+                ? "bg-accent-soft"
+                : "bg-surface";
             return (
               <tr
                 key={row.id}
-                hidden={!stripeByRowId.has(row.id)}
+                data-index={virtualRow.index}
+                ref={virtualizer.measureElement}
                 className={["border-t border-rule/60 align-top hover:bg-accent/15", rowBgClass].join(" ")}
               >
                 <td className="px-2 py-1.5 text-xs text-ink">{formatDate(row.activity_date)}</td>
                 <td className="px-2 py-1.5 text-xs text-ink">
                   {editable ? (
-                    <input type="time" name={`${row.id}::activity_time`} defaultValue={row.activity_time ?? ""} className={INPUT_CLASS} />
+                    <input
+                      type="time"
+                      value={valueOf(row, "activity_time")}
+                      onChange={(e) => setDraft(row.id, "activity_time", e.target.value)}
+                      className={INPUT_CLASS}
+                    />
                   ) : row.activity_time ? (
                     formatTime(row.activity_time)
                   ) : (
@@ -558,7 +818,12 @@ export function ActivitiesTable({
                 {showGroupColumn && <td className="px-2 py-1.5 text-xs text-ink">{row.group_name}</td>}
                 <td className="px-2 py-1.5 text-xs text-ink">
                   {editable ? (
-                    <input type="text" name={`${row.id}::title`} defaultValue={row.title} className={INPUT_CLASS} />
+                    <input
+                      type="text"
+                      value={valueOf(row, "title")}
+                      onChange={(e) => setDraft(row.id, "title", e.target.value)}
+                      className={INPUT_CLASS}
+                    />
                   ) : (
                     row.title
                   )}
@@ -578,8 +843,8 @@ export function ActivitiesTable({
                     {editable ? (
                       <input
                         type="text"
-                        name={`${row.id}::planning_group`}
-                        defaultValue={row.planning_group ?? ""}
+                        value={valueOf(row, "planning_group")}
+                        onChange={(e) => setDraft(row.id, "planning_group", e.target.value)}
                         placeholder="Which class is planning this"
                         className={INPUT_CLASS}
                       />
@@ -590,7 +855,12 @@ export function ActivitiesTable({
                 )}
                 <td className="px-2 py-1.5 text-xs text-ink-muted">
                   {editable ? (
-                    <textarea name={`${row.id}::notes`} defaultValue={row.notes ?? ""} rows={2} className={INPUT_CLASS} />
+                    <textarea
+                      value={valueOf(row, "notes")}
+                      onChange={(e) => setDraft(row.id, "notes", e.target.value)}
+                      rows={2}
+                      className={INPUT_CLASS}
+                    />
                   ) : (
                     row.notes
                   )}
@@ -600,8 +870,14 @@ export function ActivitiesTable({
                 </td>
                 {editable && (
                   <td className="px-2 py-1.5 text-center">
-                    <input type="hidden" name={`${row.id}::confirmed`} value="false" />
-                    <input type="checkbox" name={`${row.id}::confirmed`} value="true" defaultChecked={row.confirmed} />
+                    {/* No hidden "false" companion needed anymore: the
+                        value is real state now, not something read back
+                        off an unchecked checkbox that submits nothing. */}
+                    <input
+                      type="checkbox"
+                      checked={valueOf(row, "confirmed") === "true"}
+                      onChange={(e) => setDraft(row.id, "confirmed", e.target.checked ? "true" : "false")}
+                    />
                   </td>
                 )}
                 {showOverwriteColumn &&
@@ -625,30 +901,45 @@ export function ActivitiesTable({
               </tr>
             );
           })}
+          {paddingBottom > 0 && (
+            <tr aria-hidden="true">
+              <td colSpan={resizableColumns.length + (showDeleteColumn ? 1 : 0)} style={{ height: paddingBottom, padding: 0, border: 0 }} />
+            </tr>
+          )}
         </tbody>
       </table>
       </DualScrollbar>
 
-      {visibleCount === 0 && <p className="mt-3 text-sm text-ink-muted">No activities match the current filters.</p>}
+      {visibleRows.length === 0 && (
+        <p className="mt-3 text-sm text-ink-muted">No activities match the current filters.</p>
+      )}
     </div>
   );
 
   if (!editable) return table;
 
+  // No wrapping <form> anymore: every field is controlled state, so the
+  // save sends its own FormData rather than relying on the DOM. That
+  // also means a virtualized (unmounted) row still saves correctly.
+  const result = save.data;
   return (
-    <form action={formAction} onChange={() => setDirty(true)}>
+    <div>
       {table}
       <div className="mt-4 flex items-center gap-3">
         <button
-          type="submit"
-          disabled={!dirty || pending}
+          type="button"
+          disabled={!dirty || save.isPending}
+          onClick={() => save.mutate(drafts)}
           className="rounded bg-accent px-4 py-2 text-sm font-medium text-paper transition-colors hover:bg-accent-deep disabled:cursor-not-allowed disabled:opacity-40"
         >
-          {pending ? "Saving..." : "Save All Changes"}
+          {save.isPending ? "Saving..." : "Save All Changes"}
         </button>
-        {state.error && <p className="text-sm text-danger">{state.error}</p>}
-        {!pending && !dirty && state.success && !state.error && <p className="text-sm text-success">Saved.</p>}
+        {result?.error && <p className="text-sm text-danger">{result.error}</p>}
+        {!save.isPending && !dirty && result?.success && !result.error && (
+          <p className="text-sm text-success">Saved.</p>
+        )}
+        {isFetching && !save.isPending && <p className="text-xs text-ink-muted">Refreshing&hellip;</p>}
       </div>
-    </form>
+    </div>
   );
 }

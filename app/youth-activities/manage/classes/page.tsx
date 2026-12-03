@@ -124,7 +124,7 @@ export default async function ManageClassActivitiesPage({
         {rows.length === 0 ? (
           <p className="mt-4 text-sm text-ink-muted">No Wednesdays in this range.</p>
         ) : (
-          <ClassActivityGridForm rows={rows} activityClass={rawClass} userId={user.id} />
+          <ClassActivityGridForm rows={rows} activityClass={rawClass} throughDate={throughDate} userId={user.id} />
         )}
       </div>
     </main>

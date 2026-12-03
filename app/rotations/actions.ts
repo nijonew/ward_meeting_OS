@@ -228,7 +228,6 @@ export async function saveAssignmentGrid(
   const writeFailure = writeResults.find((r) => r.error);
   if (writeFailure?.error) return { error: writeFailure.error };
 
-  revalidatePath("/rotations");
   return { success: true, clearedVacant: clearedVacant > 0 ? clearedVacant : undefined };
 }
 

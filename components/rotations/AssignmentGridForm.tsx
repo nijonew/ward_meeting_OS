@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useActionState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { fetchAssignmentRows } from "@/app/rotations/query-actions";
 import { saveAssignmentGrid } from "@/app/rotations/actions";
 import { ColumnResizeHandle } from "@/components/ColumnResizeHandle";
 import { DualScrollbar } from "@/components/DualScrollbar";
@@ -126,35 +127,59 @@ function CallingCell({ name, callings, value }: { name: string; callings: { id: 
  * `meetingTypeSlug` so Sacrament Meeting's own 3 role columns don't
  * clobber Bishopric Meeting's 4.
  */
+/**
+ * Reads go through a TanStack Query cache (2026-12-02). Deliberately
+ * Query only -- no TanStack Table, no virtualization. This grid has no
+ * sorting and no filtering to hand to a row model, and renders a few
+ * dozen rows, so both would be pure overhead (Table also opts the
+ * component out of React Compiler memoization). What was actually
+ * costly here was the save: it revalidated this very page, forcing a
+ * full server re-render of what you were already looking at. The grid
+ * now refetches just its own rows instead.
+ */
 export function AssignmentGridForm({
   meetingTypeSlug,
   columns,
-  rows,
+  rows: initialRows,
+  throughDate,
   userId,
 }: {
   meetingTypeSlug: MeetingTypeSlug;
   columns: GridColumn[];
   rows: GridRow[];
+  /** The page's own "through" date -- part of the cache key, and what
+   *  the refetch action resolves rows for. */
+  throughDate: string;
   /** The signed-in account's own id, so this grid's remembered column
    *  widths are scoped per person rather than shared by whoever last
    *  touched it on the same browser -- see useResizableColumns. */
   userId?: string | null;
 }) {
-  const boundSave = saveAssignmentGrid.bind(null, meetingTypeSlug);
-  const [state, formAction, pending] = useActionState(boundSave, initialState);
-  const [dirty, setDirty] = useState(false);
+  const queryClient = useQueryClient();
+  const queryKey = useMemo(
+    () => ["assignment-grid", meetingTypeSlug, throughDate] as const,
+    [meetingTypeSlug, throughDate]
+  );
+  const { data: rows = [], isFetching } = useQuery({
+    queryKey,
+    queryFn: () => fetchAssignmentRows(meetingTypeSlug, throughDate),
+    initialData: initialRows,
+  });
 
-  // Reset "dirty" the moment a save completes, without an effect (React
-  // recommends adjusting state during render over useEffect for this
-  // exact "respond to a value that just changed" case -- see
-  // https://react.dev/learn/you-might-not-need-an-effect). The next edit
-  // sets dirty again, which also naturally hides the "Saved"
-  // confirmation below until there's something new to save.
-  const [lastHandledState, setLastHandledState] = useState(state);
-  if (state !== lastHandledState) {
-    setLastHandledState(state);
-    if (state.success && dirty) setDirty(false);
-  }
+  const [dirty, setDirty] = useState(false);
+  // Fields stay uncontrolled: without virtualization every row is
+  // always mounted, so reading the real <form> at submit time is both
+  // correct and the smallest possible change here.
+  const save = useMutation({
+    mutationFn: (formData: FormData) => saveAssignmentGrid(meetingTypeSlug, initialState, formData),
+    onSuccess: (result) => {
+      if (!result?.success) return;
+      setDirty(false);
+      void queryClient.invalidateQueries({ queryKey });
+    },
+  });
+  const state = save.data ?? initialState;
+  const pending = save.isPending;
 
   const defaultWidths = useMemo(() => {
     const result: Record<string, number> = { [MEETING_COLUMN_KEY]: MEETING_COLUMN_WIDTH };
@@ -170,7 +195,17 @@ export function AssignmentGridForm({
   const totalTableWidth = (widths[MEETING_COLUMN_KEY] ?? MEETING_COLUMN_WIDTH) + columns.reduce((sum, c) => sum + (widths[c.key] ?? ROLE_COLUMN_DEFAULT_WIDTH), 0);
 
   return (
-    <form action={formAction} onChange={() => setDirty(true)}>
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        // Fields here are uncontrolled, so the live <form> itself is the
+        // source of truth -- read it at submit time and hand it to the
+        // mutation, instead of letting Next run the action directly (which
+        // would revalidate this whole page).
+        save.mutate(new FormData(e.currentTarget));
+      }}
+      onChange={() => setDirty(true)}
+    >
       <div className="mt-4">
         <DualScrollbar>
         <table className="border-collapse text-sm" style={{ tableLayout: "fixed", width: totalTableWidth }}>
@@ -241,6 +276,7 @@ export function AssignmentGridForm({
               : ""}
           </p>
         )}
+        {isFetching && !pending && <p className="text-xs text-ink-muted">Refreshing&hellip;</p>}
       </div>
     </form>
   );

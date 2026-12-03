@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { getSessionUser, hasFeature, type Feature } from "@/lib/supabase/get-session-user";
 import { getAdminTableConfig } from "@/lib/admin/registry";
 import type { AdminTableConfig } from "@/lib/admin/types";
@@ -22,6 +21,19 @@ async function requireTableFeature(config: AdminTableConfig): Promise<ActionResu
   return null;
 }
 
+/**
+ * These three deliberately do NOT revalidate `/admin/<table>` anymore
+ * (2026-12-02). AdminTableEditor holds its rows in a TanStack Query
+ * cache and updates that cache itself on a successful mutation, so
+ * revalidating would buy nothing and cost exactly what moving to Query
+ * was meant to avoid: a full server re-render of the page -- rows,
+ * every column's live options, every foreign-key option list and every
+ * reverse lookup -- on every single save.
+ *
+ * /announcements and /music wrap these same helpers in their own
+ * actions and still revalidate, on purpose: those pages render real
+ * content outside the grid that depends on what changed.
+ */
 export async function updateRow(
   table: string,
   id: string,
@@ -34,7 +46,6 @@ export async function updateRow(
   if (denied) return denied;
 
   const result = await updateAdminRow(config, id, patch);
-  if ("success" in result) revalidatePath(`/admin/${table}`);
   return result;
 }
 
@@ -46,7 +57,6 @@ export async function insertRow(table: string, patch: Record<string, unknown>): 
   if (denied) return denied;
 
   const result = await insertAdminRow(config, patch);
-  if ("success" in result) revalidatePath(`/admin/${table}`);
   return result;
 }
 
@@ -58,6 +68,5 @@ export async function deleteRow(table: string, id: string): Promise<ActionResult
   if (denied) return denied;
 
   const result = await deleteAdminRow(config, id);
-  if ("success" in result) revalidatePath(`/admin/${table}`);
   return result;
 }

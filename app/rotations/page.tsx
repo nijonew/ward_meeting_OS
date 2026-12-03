@@ -273,7 +273,13 @@ export default async function RotationsPage({
             this range yet.
           </p>
         ) : (
-          <AssignmentGridForm meetingTypeSlug={selectedType} columns={grid.columns} rows={grid.rows} userId={user.id} />
+          <AssignmentGridForm
+            meetingTypeSlug={selectedType}
+            columns={grid.columns}
+            rows={grid.rows}
+            throughDate={throughDate}
+            userId={user.id}
+          />
         )}
       </div>
 
