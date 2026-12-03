@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Archivo, Public_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { FeedbackWidget } from "@/components/FeedbackWidget";
+import { QueryProvider } from "@/components/providers/QueryProvider";
 import { getSessionUser } from "@/lib/supabase/get-session-user";
 import { getSeasonTheme } from "@/lib/data/season-theme";
 
@@ -50,8 +51,15 @@ export default async function RootLayout({
   return (
     <html lang="en" data-season={season}>
       <body className={`${archivo.variable} ${publicSans.variable} ${jetbrainsMono.variable} antialiased`}>
-        {children}
-        {user && <FeedbackWidget />}
+        {/* QueryProvider wraps the whole tree so any page can hold its
+            data in a client-side cache instead of re-rendering on the
+            server for every navigation -- see that component's own
+            comment for why this app needed it. It renders no markup of
+            its own, so it changes nothing visually. */}
+        <QueryProvider>
+          {children}
+          {user && <FeedbackWidget />}
+        </QueryProvider>
       </body>
     </html>
   );

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition, useActionState } from "react";
-import { saveCallingPlanningGrid, deleteCallingPlanningEntry, createCallingPlanningEntry } from "@/app/calling-planning/actions";
+import { saveCallingPlanningGrid, deleteCallingPlanningEntry } from "@/app/calling-planning/actions";
 import { ColumnResizeHandle } from "@/components/ColumnResizeHandle";
 import { MultiPersonSelect } from "@/components/calling-planning/MultiPersonSelect";
 import { ColumnFilterDropdown } from "@/components/ColumnFilterDropdown";
@@ -190,22 +190,6 @@ function compareText(a: string, b: string): number {
  * (`components/ColumnResizeHandle.tsx`) is the actual drag strip on
  * each header cell's right edge -- both built as shared infrastructure
  * so a later grid doesn't need its own copy of either.
- *
- * **Candidates can "+" their own calling in as a new backfill row,
- * 2026-12-03** (the user's own request: "When someone is added as a
- * candidate to be called into a new calling I want a '+' symbol...
- * which, when clicked, adds the calling that the person already has
- * as a new calling to be filled"). `callingsByPersonId` (below) groups
- * `callingOptions` by `current_holder_id` -- every active calling a
- * given person currently holds -- and `addBackfillCalling` is just
- * `createCallingPlanningEntry` called directly with that calling's own
- * id, the exact same server action "+ Start New Calling Change" above
- * already uses, so the new row gets the identical auto-populated
- * release side (that calling's current holder -- this same candidate
- * -- marked "To be Released") with no special-casing needed. Both are
- * handed down to every row's `MultiPersonSelect`, which renders the
- * actual "+" next to a candidate's chip -- see that component's own
- * comment for the UI side of this.
  */
 export function CallingPlanningGridForm({
   rows,
@@ -275,31 +259,6 @@ export function CallingPlanningGridForm({
     () => callingOptions.map((c) => ({ id: c.id, name: formatCallingOptionLabel(c), displayName: c.name })),
     [callingOptions]
   );
-  // Every active calling a given person currently holds, keyed by
-  // their own id -- what drives the Candidates field's "+ add this
-  // calling as a new one to be filled" button. See this component's
-  // own 2026-12-03 doc comment above.
-  const callingsByPersonId = useMemo(() => {
-    const map = new Map<string, { id: string; name: string }[]>();
-    for (const c of callingOptions) {
-      if (!c.current_holder_id || !c.active) continue;
-      const list = map.get(c.current_holder_id) ?? [];
-      list.push({ id: c.id, name: c.name });
-      map.set(c.current_holder_id, list);
-    }
-    return map;
-  }, [callingOptions]);
-  // Starts a brand-new Calling Planning row for the given calling id --
-  // literally `createCallingPlanningEntry`, the same action "+ Start
-  // New Calling Change" above already calls, with today's date as the
-  // same default that button's own form uses.
-  const addBackfillCalling = async (callingId: string): Promise<{ error?: string } | void> => {
-    const fd = new FormData();
-    fd.set("calling_id", callingId);
-    fd.set("date_initiated", new Date().toISOString().slice(0, 10));
-    const result = await createCallingPlanningEntry(fd);
-    if ("error" in result) return { error: result.error };
-  };
   const callingStatusLabels = useMemo(() => new Map(callingStatusOptions.map((s) => [s.value, s.label])), [callingStatusOptions]);
   const releaseStatusLabels = useMemo(() => new Map(releaseStatusOptions.map((s) => [s.value, s.label])), [releaseStatusOptions]);
 
@@ -554,9 +513,6 @@ export function CallingPlanningGridForm({
                     people={people}
                     value={row.candidate_person_ids}
                     onDirty={() => setDirty(true)}
-                    callingsByPersonId={callingsByPersonId}
-                    excludeCallingId={row.calling_id}
-                    onAddBackfillCalling={addBackfillCalling}
                   />
                 </td>
                 <td className="px-2 py-1.5">

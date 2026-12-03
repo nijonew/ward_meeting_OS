@@ -127,6 +127,7 @@ export function SearchableSelect({
   placeholder = "Unassigned",
   required = false,
   onDirty,
+  onValueChange,
   className = "rounded border border-rule bg-paper px-2 py-1.5 text-sm text-ink",
 }: {
   name: string;
@@ -135,6 +136,14 @@ export function SearchableSelect({
   placeholder?: string;
   required?: boolean;
   onDirty?: () => void;
+  /** Called with the newly selected id ("" when cleared) whenever the
+   *  selection actually changes -- for a caller that keeps this
+   *  field's value in its own React state rather than reading the
+   *  hidden input at submit time. Needed by any virtualized grid,
+   *  where a row scrolled out of view unmounts and takes its hidden
+   *  input with it (added 2026-12-02 for CallingPlanningTable). Purely
+   *  additive: every existing caller omits it and is unaffected. */
+  onValueChange?: (id: string) => void;
   className?: string;
 }) {
   // `displayName` (falling back to `name`) is what the field's own
@@ -184,7 +193,10 @@ export function SearchableSelect({
   function commit(option: SearchableSelectOption | null) {
     if (required && !option) return;
     const newId = option?.id ?? "";
-    if (newId !== selectedId) onDirty?.();
+    if (newId !== selectedId) {
+      onDirty?.();
+      onValueChange?.(newId);
+    }
     setSelectedId(newId);
     setQuery(option ? (option.displayName ?? option.name) : "");
     setOpen(false);
@@ -207,7 +219,10 @@ export function SearchableSelect({
           revertToSelection();
           return;
         }
-        if (selectedId !== "") onDirty?.();
+        if (selectedId !== "") {
+          onDirty?.();
+          onValueChange?.("");
+        }
         setSelectedId("");
         setOpen(false);
         return;

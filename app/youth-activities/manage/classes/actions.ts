@@ -186,7 +186,6 @@ export async function saveClassActivityGrid(_prevState: ActionResult, formData: 
   const overwriteFailed = overwriteResults.find((r) => "error" in r);
   if (overwriteFailed && "error" in overwriteFailed) return { error: overwriteFailed.error };
 
-  revalidatePath("/youth-activities/manage/classes");
   revalidatePath("/youth-activities/upcoming");
   revalidatePath("/youth-activities/combined-ym");
   revalidatePath("/youth-activities/combined-ym-yw");
@@ -229,7 +228,6 @@ export async function deleteClassActivity(activityId: string): Promise<ActionRes
   const { error } = await supabase.from("youth_activities").delete().eq("id", activityId);
   if (error) return { error: error.message };
 
-  revalidatePath("/youth-activities/manage/classes");
   revalidatePath("/youth-activities/upcoming");
   revalidatePath("/events");
   return { success: true };

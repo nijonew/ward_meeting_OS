@@ -6,6 +6,7 @@ import { getAdminTableConfig } from "@/lib/admin/registry";
 import { getAdminRows, resolveColumnsWithLiveOptions, resolveForeignKeyOptions } from "@/lib/admin/table-data";
 import { AdminTableEditor } from "@/components/admin/AdminTableEditor";
 import { setSubmissionStatus, updateAnnouncementRow, insertAnnouncementRow, deleteAnnouncementRow } from "@/app/announcements/actions";
+import { fetchAnnouncementGridData } from "@/app/announcements/query-actions";
 import { FormSubmitButton } from "@/components/FormSubmitButton";
 
 /**
@@ -163,6 +164,7 @@ export default async function AnnouncementsInboxPage() {
         columns={resolvedColumns}
         rows={rows}
         fkOptions={fkOptions}
+        fetchRows={fetchAnnouncementGridData}
         onUpdate={updateAnnouncementRow}
         onInsert={insertAnnouncementRow}
         onDelete={deleteAnnouncementRow}

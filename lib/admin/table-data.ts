@@ -239,15 +239,35 @@ export async function getReverseLookupValues(
     }
 
     const { table, foreignKeyColumn, labelColumn } = col.reverseLookup;
-    const { data } = await supabase
-      .from(table)
-      .select(`${foreignKeyColumn}, ${labelColumn}`)
-      .in(foreignKeyColumn, rowIds);
 
+    // Measured 2026-12-02: this one query was 9374ms of /admin/people's
+    // 10328ms total render -- 91% of the page, and the entire reason that
+    // page felt broken. The cause was `.in(foreignKeyColumn, rowIds)` with
+    // all 430 People ids: 430 UUIDs is a ~16KB query string, and matching
+    // against that list is far more work than the lookup itself.
+    //
+    // So the filter is only worth sending when the id list is genuinely
+    // short (a small page of a large table). Past that it is cheaper to
+    // ask for every row that has ANY holder -- the lookup table here
+    // (`callings`) is a couple of hundred rows at most, orders of
+    // magnitude smaller than the URL we were building -- and narrow it
+    // in memory, which costs nothing.
+    const MAX_IDS_WORTH_FILTERING = 100;
+    const query = supabase.from(table).select(`${foreignKeyColumn}, ${labelColumn}`);
+    const { data } =
+      rowIds.length <= MAX_IDS_WORTH_FILTERING
+        ? await query.in(foreignKeyColumn, rowIds)
+        : await query.not(foreignKeyColumn, "is", null);
+
+    // When the filter was skipped above, drop anything not actually on
+    // this page. (Harmless to run either way -- with `.in` applied it
+    // matches everything already.)
+    const wanted = new Set(rowIds);
     const byRowId: Record<string, string[]> = {};
     for (const r of (data ?? []) as unknown as Record<string, unknown>[]) {
       const targetId = r[foreignKeyColumn];
       if (typeof targetId !== "string") continue;
+      if (!wanted.has(targetId)) continue;
       (byRowId[targetId] ??= []).push(String(r[labelColumn] ?? ""));
     }
 
@@ -387,4 +407,32 @@ export async function deleteAdminRow(config: AdminTableConfig, id: string): Prom
   const { error } = await supabase.from(config.table).delete().eq("id", id);
   if (error) return { error: error.message };
   return { success: true };
+}
+
+/**
+ * The three things an admin grid needs that all depend on `rows` --
+ * fetched together so a client-side refetch can replace all of them at
+ * once (2026-12-02, for AdminTableEditor's TanStack Query cache).
+ *
+ * Without bundling these, a refetch that returned only `rows` would
+ * leave `reverseLookupValues` stale: a reverse_lookup column (People's
+ * "Calling") has no real column on the row itself, so a newly inserted
+ * or newly reassigned row would render blank until the next full page
+ * render. Keeping them in one payload keeps them in step.
+ */
+export interface AdminGridData {
+  rows: AdminRow[];
+  scopedFkOptions: Record<string, Record<string, AdminOption[]>>;
+  reverseLookupValues: Record<string, Record<string, string>>;
+}
+
+/** Mirrors app/admin/[table]/page.tsx's own two-wave fetch exactly:
+ *  rows first, then the two things that need them, concurrently. */
+export async function getAdminGridData(config: AdminTableConfig): Promise<AdminGridData> {
+  const rows = await getAdminRows(config);
+  const [scopedFkOptions, reverseLookupValues] = await Promise.all([
+    getScopedFkOptions(config, rows),
+    getReverseLookupValues(config, rows),
+  ]);
+  return { rows, scopedFkOptions, reverseLookupValues };
 }

@@ -116,6 +116,7 @@ export function MultiPersonSelect({
   callingsByPersonId,
   excludeCallingId,
   onAddBackfillCalling,
+  onChange,
 }: {
   name: string;
   people: PersonOption[];
@@ -128,6 +129,14 @@ export function MultiPersonSelect({
   /** Starts a new Calling Planning row for the given calling id.
    *  Returns `{ error }` on failure, or nothing on success. */
   onAddBackfillCalling?: (callingId: string) => Promise<{ error?: string } | void>;
+  /** Called with the full new id list on every add/remove -- for a
+   *  caller that keeps this field's value in its own React state
+   *  rather than reading the hidden inputs at submit time. Needed by
+   *  any virtualized grid, where a row scrolled out of view unmounts
+   *  and takes those hidden inputs with it (added 2026-12-02 for
+   *  CallingPlanningTable). Purely additive: the existing caller omits
+   *  it and is unaffected. */
+  onChange?: (ids: string[]) => void;
 }) {
   const [selected, setSelected] = useState<string[]>(value);
 
@@ -148,13 +157,17 @@ export function MultiPersonSelect({
 
   const addPerson = (id: string) => {
     if (!id || selectedSet.has(id)) return;
-    setSelected((prev) => [...prev, id]);
+    const next = [...selected, id];
+    setSelected(next);
     onDirty();
+    onChange?.(next);
   };
 
   const removePerson = (id: string) => {
-    setSelected((prev) => prev.filter((pid) => pid !== id));
+    const next = selected.filter((pid) => pid !== id);
+    setSelected(next);
     onDirty();
+    onChange?.(next);
   };
 
   return (

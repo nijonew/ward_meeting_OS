@@ -51,12 +51,22 @@ function blankRow(activityDate: string, className: string): ClassActivityRow {
  * to every other class that attends it too, since it really is one
  * event, not a per-class copy of it.
  */
-export async function getClassActivityGrid(className: string, throughDateISO: string): Promise<ClassActivityRow[]> {
+export async function getClassActivityGrid(
+  className: string,
+  throughDateISO: string,
+  options?: {
+    /** Skip runYouthActivitySweeps. Set by the client refetch path:
+     *  the page's own server render already ran the sweeps on entry,
+     *  and they WRITE (creating rows, flipping cancellation flags), so
+     *  a background revalidate must not re-run them. */
+    skipSweeps?: boolean;
+  }
+): Promise<ClassActivityRow[]> {
   // This page queries youth_activities directly rather than through
   // getYouthActivities(), so it has to trigger the same lazy sweeps
   // itself (2026-11-04) -- see runYouthActivitySweeps' own comment for
   // why, most directly the "TBD" placeholder fill.
-  await runYouthActivitySweeps();
+  if (!options?.skipSweeps) await runYouthActivitySweeps();
 
   // Mountain Time, not the server's own UTC clock (2026-10-20 bugfix) --
   // see lib/data/meetings.ts's autoArchivePastMeetings for why.

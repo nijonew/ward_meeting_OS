@@ -13,6 +13,7 @@ import {
 } from "@/lib/admin/table-data";
 import { AdminTableEditor } from "@/components/admin/AdminTableEditor";
 import { updateMusicRow, insertMusicRow, deleteMusicRow } from "@/app/music/actions";
+import { fetchMusicGridData } from "@/app/music/query-actions";
 
 /**
  * Rebuilt 2026-10-24 (the user's own request: "I want someone entering
@@ -120,6 +121,7 @@ export default async function MusicPage() {
         fkOptions={fkOptions}
         scopedFkOptions={scopedFkOptions}
         reverseLookupValues={reverseLookupValues}
+        fetchRows={fetchMusicGridData}
         onUpdate={updateMusicRow}
         onInsert={insertMusicRow}
         onDelete={deleteMusicRow}
