@@ -2068,6 +2068,61 @@ avoid confusing the two.
 
 ## Known open items
 
+**Site/browser-tab title made ward-specific, and the landing page's
+own title fixed to not say "Dashboard" -- no migration needed,
+2026-12-04.** The user's own report: "is there a way to change the
+name of the site to something specific about my ward? ... It would be
+good if it were named 'Heritage Ward' because the bookmarks and other
+things refer to the landing page as dashboard. It can confuse some
+people."
+
+**The on-page branding was already right** -- `AppHeader`'s own
+wordmark and the landing page's hero both already read "`<ward name>`
+Ward" from `ward_settings` (admin-editable via Table Admin, default
+seed value `'Heritage'`, migration 052) -- so "Heritage Ward" already
+shows on screen everywhere. The actual bug was the browser *tab*
+title (and so, by extension, bookmarks and link previews), which is a
+separate piece of metadata nothing had ever tied to that same ward
+name:
+- The root layout's `metadata.title` was a hardcoded, static
+  `"Ward Meeting OS"` with no `title.template` -- every page without
+  its own override showed that same generic product name, completely
+  unrelated to the ward.
+- The landing page (`app/page.tsx`) had its own override,
+  `metadata.title = "Dashboard"` (2026-09-09, back when the user
+  wanted it visibly distinct from `/dashboard`'s "Meeting Dashboard"
+  since they kept confusing the two routes) -- this is the literal,
+  confirmed cause of "bookmarks... refer to the landing page as
+  dashboard."
+
+**Fixed in two parts.** `app/layout.tsx`'s static `metadata` export
+became an async `generateMetadata()` function, reading the same
+`getWardName()` every other piece of branding already uses (wrapped
+in React's own `cache()`, so calling it again here alongside
+`AppHeader`'s identical call costs nothing extra within the request)
+-- the site's own title is now `{ default: "<ward> Ward", template:
+"%s | <ward> Ward" }`: a page with no title of its own now shows
+"Heritage Ward" outright (not "Ward Meeting OS"), and a page that sets
+a plain string title (e.g. `/dashboard`'s "Meeting Dashboard") gets it
+appended rather than fully replacing the brand ("Meeting Dashboard |
+Heritage Ward"). `app/page.tsx`'s own `"Dashboard"` override is
+removed entirely -- it now inherits the root layout's default, so the
+landing page's own tab/bookmark title reads "Heritage Ward" directly,
+not "Dashboard." `/dashboard` itself is untouched and still reads
+"Meeting Dashboard" (now "Meeting Dashboard | Heritage Ward") --
+distinct from the landing page, just no longer the thing being
+bookmarked by mistake.
+
+Confirmed via `tsc`/`eslint`/`next build --webpack` only, same no-live-
+browser gap as everything else in this project -- ask the user to
+check: the browser tab on the landing page (and a fresh bookmark of
+it) now reads "Heritage Ward," not "Dashboard"; `/dashboard`'s own tab
+reads "Meeting Dashboard | Heritage Ward"; and if the ward's own
+display name is ever changed via Table Admin's "Ward Settings" grid,
+every page's tab title picks up the new name within about 5 minutes
+(the same `unstable_cache` window `getWardName()` already uses for
+every other piece of branding).
+
 **"Duplicate" deliberately NOT built for Assignment Rotations,
 2026-12-03 -- a real architectural mismatch, confirmed with the user
 rather than guessed at.** Asked for in the same breath as Youth

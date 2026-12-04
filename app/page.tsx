@@ -1,17 +1,18 @@
-import type { Metadata } from "next";
 import { AppHeader } from "@/components/AppHeader";
 import { Tile, TileGrid } from "@/components/Tile";
 import { getTodaysPublishedSacramentMeeting, getEarlyAccessSacramentMeeting } from "@/lib/data/meetings";
 import { getSessionUser, hasFeature } from "@/lib/supabase/get-session-user";
 import { getNavSections } from "@/lib/data/nav-sections";
 
-// Per the user's request (2026-09-09): the landing page's browser tab
-// now reads "Dashboard" and /dashboard's reads "Meeting Dashboard" (see
-// that page's own metadata) -- distinct on purpose, since the user was
-// confused about which page was actually "the dashboard page."
-export const metadata: Metadata = {
-  title: "Dashboard",
-};
+// Previously had its own `metadata.title = "Dashboard"` here
+// (2026-09-09, back when the user wanted this page's own browser tab
+// distinct from /dashboard's "Meeting Dashboard"). Reversed 2026-12-04,
+// per the user's own report: "bookmarks and other things refer to the
+// landing page as dashboard. It can confuse some people." This page is
+// the real front door -- it should carry the ward's own name, not a
+// generic admin-sounding label. No title override here at all now, so
+// it inherits the root layout's own default title ("<ward name> Ward",
+// see app/layout.tsx's generateMetadata) instead of replacing it.
 
 /**
  * The single landing page for everyone -- ward members, meeting

@@ -181,15 +181,16 @@ function MeetingRow({
 
 const MEETING_TYPE_SLUGS = new Set<string>(["sacrament-meeting", "bishopric-meeting", "ward-council", "youth-council"]);
 
-// The root layout's metadata.title ("Ward Meeting OS") has no
-// title.template, so every page's browser tab has always shown that
-// same generic string regardless of which page is open -- the on-page
-// h1 fix (2026-09-09) didn't touch this at all, it's a separate piece
-// of chrome. Renamed from "Dashboard" to "Meeting Dashboard" the same
-// day, once the landing page itself also became "Dashboard" (see
+// Renamed from "Dashboard" to "Meeting Dashboard" (2026-09-09), back
+// when the landing page itself also briefly read "Dashboard" (see
 // app/page.tsx) -- the user was confused about which page was actually
 // "the dashboard page", so the two needed to read distinctly, not just
-// exist as separate routes.
+// exist as separate routes. Still kept distinct now that the landing
+// page's own title was reverted (2026-12-04, see that file's own
+// comment) -- the root layout's title.template now appends this page's
+// title onto the ward's own name ("Meeting Dashboard | <ward> Ward"),
+// so this stays its own clearly-labeled page rather than colliding
+// with the ward-named front door.
 //
 // A static `metadata` export can't read searchParams, so this became a
 // `generateMetadata` function once the title needed to vary by

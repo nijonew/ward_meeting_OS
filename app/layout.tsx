@@ -5,6 +5,7 @@ import { FeedbackWidget } from "@/components/FeedbackWidget";
 import { QueryProvider } from "@/components/providers/QueryProvider";
 import { getSessionUser } from "@/lib/supabase/get-session-user";
 import { getSeasonTheme } from "@/lib/data/season-theme";
+import { getWardName } from "@/lib/data/ward-settings";
 
 // Type pairing from design.md ("The Ledger"): Archivo (display), Public
 // Sans (body), JetBrains Mono (utility -- dates, stage text, ledger
@@ -30,10 +31,38 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  title: "Ward Meeting OS",
-  description: "Ward meeting agendas, assignments, and sacrament program planning.",
-};
+// The browser tab title (and anything else reading page metadata --
+// bookmarks, link previews) used to read the app's own generic product
+// name, "Ward Meeting OS", on every page that didn't set its own
+// override. The user's own report (2026-12-04): "is there a way to
+// change the name of the site to something specific about my ward?...
+// bookmarks and other things refer to the landing page as dashboard.
+// It can confuse some people."
+//
+// Fixed in two parts. This root layout now reads the same ward name
+// everything else already shows (`ward_settings`, admin-editable via
+// Table Admin -- see ward-settings.ts) and uses Next's title template:
+// a page with no title of its own (most of the app) shows "<ward>
+// Ward" outright; a page that sets a plain string title (e.g.
+// /dashboard's own "Meeting Dashboard") gets it appended as "Meeting
+// Dashboard | <ward> Ward" instead of fully replacing the brand.
+// `generateMetadata` (async) replaces the old static `metadata` export
+// so this can actually read the ward name -- `getWardName()` is
+// wrapped in React's own `cache()`, so calling it again here alongside
+// AppHeader's identical call costs nothing extra within the request.
+//
+// The second part is the landing page itself (app/page.tsx), whose own
+// `metadata.title = "Dashboard"` was the literal cause of the bookmark
+// confusion -- removed there so it just inherits this layout's default
+// instead of overriding it.
+export async function generateMetadata(): Promise<Metadata> {
+  const wardName = await getWardName();
+  const siteName = `${wardName} Ward`;
+  return {
+    title: { default: siteName, template: `%s | ${siteName}` },
+    description: "Ward meeting agendas, assignments, and sacrament program planning.",
+  };
+}
 
 export default async function RootLayout({
   children,
