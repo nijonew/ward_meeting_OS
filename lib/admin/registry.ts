@@ -286,7 +286,7 @@ export const ADMIN_TABLES: Record<string, AdminTableConfig> = {
     table: "building_assignment_rotation",
     label: "Building Assignment Rotation",
     description:
-      "Singleton settings row -- which calendar month the group with the lowest Sort Order below (Building Assignment Rotation Members) is assigned to. Every other month, past or future, cycles through that same ordered list from there, repeating indefinitely. Keep exactly one row.",
+      "Singleton settings row -- which calendar month the assignment with the lowest Sort Order below (Building Assignment Rotation Members) is in effect for. Every other month, past or future, cycles through that same ordered list from there, repeating indefinitely. Keep exactly one row.",
     requiredFeature: "table_admin_building_assignment_rotation",
     columns: [{ column: "anchor_month", label: "Anchor Month", type: "date", required: true }],
   },
@@ -295,11 +295,11 @@ export const ADMIN_TABLES: Record<string, AdminTableConfig> = {
     table: "building_assignment_rotation_members",
     label: "Building Assignment Rotation Members",
     description:
-      "The ordered list of organizations/groups that rotate monthly through the building assignment -- add, remove, or reorder (via Sort Order) freely. See the Building Assignment Rotation table above for which real month the lowest Sort Order lines up with. Read into the \"Building Assignment Reminder\" agenda element on Bishopric Meeting, Ward Council, and Youth Council.",
+      "A whole-ward building-care duty (Building Security, Building Cleaning, Snow Removal), rotating monthly in a cycle shared with the other wards that also use this building -- not a ward organization's turn. Add, remove, or reorder (via Sort Order) freely. See the Building Assignment Rotation table above for which real month the lowest Sort Order lines up with. Read into the \"Building Assignment Reminder\" agenda element on Bishopric Meeting, Ward Council, and Youth Council.",
     requiredFeature: "table_admin_building_assignment_rotation",
     orderBy: { column: "sort_order", ascending: true },
     columns: [
-      { column: "group_name", label: "Group", type: "text", required: true },
+      { column: "assignment_name", label: "Assignment", type: "text", required: true },
       { column: "sort_order", label: "Sort Order", type: "number" },
     ],
   },

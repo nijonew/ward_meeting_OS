@@ -7,7 +7,7 @@ publishing, announcements, youth activities.
 **Production domain (always test/verify here, never a Vercel preview URL):**
 https://ward-meeting-os.vercel.app
 
-## Current migration number: 118
+## Current migration number: 119
 
 This file was reconciled 2026-09-06 after two parallel sessions
 (`main` directly, and this repo's `claude/project-workflow-review-226b91`
@@ -2067,6 +2067,56 @@ avoid confusing the two.
   Table Admin grid.
 
 ## Known open items
+
+**Bug found and fixed: Building Assignment Rotation was modeled as
+the wrong kind of rotation entirely -- migration `119`, not yet run,
+2026-12-06.** The user's own correction, right after migration 117
+first shipped: "The building rotation is not by group. It is an
+assignment for ward members for care of the building that is shared
+with other wards who also use the building. There are three
+assignments that rotate in this order: Building Security, Building
+Cleaning, Snow Removal. December 2026 is snow removal for the
+heritage Ward so January will be Building Security."
+
+Migration 117 had guessed this was a rotation of ward organizations
+("Group," an open-ended list) -- wrong on both counts: it isn't a
+ward organization at all (no one group is "in charge"; it's a single
+whole-ward duty), and it isn't open-ended (there are exactly three,
+in a fixed, given order, cycling in a schedule shared with the other
+wards that also use the building). The underlying mechanism itself
+(an ordered list + one anchor month, cycling by plain modulo
+arithmetic) turned out to be exactly right for this, unlike Combined
+Activities just above -- a strict, evenly-repeating N-item cycle
+really is what a 3-way shared-building rotation is, so nothing in
+`lib/data/building-assignment.ts`'s own resolution logic needed to
+change, only its labeling and its data.
+
+`building_assignment_rotation_members.group_name` is renamed to
+`assignment_name` (idempotent `DO` block, same reasoning as migration
+100's `teacher_name` rename -- Postgres has no `rename column if
+exists`). The real three rows are seeded directly, in the user's own
+given order (Building Security, Building Cleaning, Snow Removal,
+sort_order 0/10/20) -- whatever placeholder rows may already exist are
+replaced outright, since there's no scenario where this table already
+held these exact three names by coincidence. Anchor Month is set to
+October 1, 2026 -- verified directly (a one-off script, not committed)
+that this correctly resolves December 2026 to Snow Removal and
+January 2027 to Building Security, exactly matching the two facts the
+user gave, with the 3-month cycle repeating indefinitely from there.
+Table Admin's two registry entries (`lib/admin/registry.ts`) and
+`building-assignment.ts`'s own doc comments were corrected to match --
+the agenda element's own rendered wording ("This month: `<X>` &middot;
+Next month: `<Y>`") needed no change, since it already read correctly
+regardless of what kind of thing `<X>`/`<Y>` actually was.
+
+Confirmed via `tsc`/`eslint`/`next build --webpack` only, same no-live-
+database-access gap as everything else in this project -- **confirm
+migration number `119` is actually free before running it**, then ask
+the user to check a Bishopric Meeting/Ward Council/Youth Council's own
+Building Assignment Reminder line reads "This month: Snow Removal
+&middot; Next month: Building Security" for a meeting dated in
+December 2026, and "This month: Building Security &middot; Next
+month: Building Cleaning" for one dated in January 2027.
 
 **Combined Activity Rotations rebuilt as a literal 12-month table,
 migration `118`, not yet run, 2026-12-06 -- amended in place twice

@@ -1,10 +1,23 @@
 import { createClient } from "@/lib/supabase/server";
 
 /**
- * Building Assignment rotation (migration 117) -- a plain Table Admin
- * grid (see lib/admin/registry.ts's own entries), read here to resolve
- * "this month"/"next month" for the new building_assignment_reminder
- * agenda element.
+ * Building Assignment rotation (migration 117, corrected 119) -- a
+ * plain Table Admin grid (see lib/admin/registry.ts's own entries),
+ * read here to resolve "this month"/"next month" for the
+ * building_assignment_reminder agenda element.
+ *
+ * **Not a rotation of ward organizations/groups** -- corrected per the
+ * user's own words, 2026-12-06, right after the feature first shipped:
+ * "The building rotation is not by group. It is an assignment for
+ * ward members for care of the building that is shared with other
+ * wards who also use the building. There are three assignments that
+ * rotate in this order: Building Security, Building Cleaning, Snow
+ * Removal. December 2026 is snow removal for the heritage Ward so
+ * January will be Building Security." It's a single, whole-ward duty
+ * that cycles through three fixed types, in a rotation shared with
+ * the other wards using the same building -- migration 119 renamed
+ * `building_assignment_rotation_members.group_name` to
+ * `assignment_name` and seeded the real three.
  *
  * Deliberately a pure function of the calendar, not a stored/advanced
  * pointer like `rotations`' own `next_index` -- there's no monthly
@@ -21,7 +34,7 @@ import { createClient } from "@/lib/supabase/server";
  */
 export interface BuildingAssignmentMember {
   id: string;
-  group_name: string;
+  assignment_name: string;
   sort_order: number;
 }
 
@@ -39,11 +52,11 @@ function monthIndex(dateIso: string): number {
   return year * 12 + (month - 1);
 }
 
-function resolveMember(groupNames: string[], anchorMonthIso: string, targetMonthIso: string, offsetMonths: number): string | null {
-  if (groupNames.length === 0) return null;
+function resolveAssignment(assignmentNames: string[], anchorMonthIso: string, targetMonthIso: string, offsetMonths: number): string | null {
+  if (assignmentNames.length === 0) return null;
   const diff = monthIndex(targetMonthIso) + offsetMonths - monthIndex(anchorMonthIso);
-  const idx = ((diff % groupNames.length) + groupNames.length) % groupNames.length;
-  return groupNames[idx];
+  const idx = ((diff % assignmentNames.length) + assignmentNames.length) % assignmentNames.length;
+  return assignmentNames[idx];
 }
 
 /** This month's and next month's assignment, relative to a given
@@ -53,16 +66,16 @@ export async function getBuildingAssignmentReminder(meetingDateIso: string): Pro
   const supabase = await createClient();
   const [{ data: rotationRow }, { data: memberRows }] = await Promise.all([
     supabase.from("building_assignment_rotation").select("anchor_month").limit(1).maybeSingle(),
-    supabase.from("building_assignment_rotation_members").select("id, group_name, sort_order").order("sort_order", { ascending: true }),
+    supabase.from("building_assignment_rotation_members").select("id, assignment_name, sort_order").order("sort_order", { ascending: true }),
   ]);
 
   const anchorMonth = rotationRow?.anchor_month as string | undefined;
   const members = (memberRows ?? []) as BuildingAssignmentMember[];
-  const groupNames = members.map((m) => m.group_name);
-  if (!anchorMonth || groupNames.length === 0) return { thisMonth: null, nextMonth: null };
+  const assignmentNames = members.map((m) => m.assignment_name);
+  if (!anchorMonth || assignmentNames.length === 0) return { thisMonth: null, nextMonth: null };
 
   return {
-    thisMonth: resolveMember(groupNames, anchorMonth, meetingDateIso, 0),
-    nextMonth: resolveMember(groupNames, anchorMonth, meetingDateIso, 1),
+    thisMonth: resolveAssignment(assignmentNames, anchorMonth, meetingDateIso, 0),
+    nextMonth: resolveAssignment(assignmentNames, anchorMonth, meetingDateIso, 1),
   };
 }
