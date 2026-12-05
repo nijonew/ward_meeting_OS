@@ -43,9 +43,11 @@ import { getSessionUser, hasFeature } from "@/lib/supabase/get-session-user";
  * it ("Manage Youth Activities"), and its own Manage tile is still the
  * real home for the cadence-rule engine and bulk Generate, neither of
  * which the user named in their six-tile list. Per their own "any other
- * tiles can be hidden" -- not "delete" -- those stay reachable (from
- * `/events`, or the de-emphasized text link at the bottom of this page),
- * just no longer a tile on this hub.
+ * tiles can be hidden" -- not "delete" -- it stays reachable from
+ * `/events`. This page itself also carried a de-emphasized text link
+ * straight there ("Need cadence rules or to bulk-generate
+ * activities?"), removed outright 2026-12-06 per the user's own
+ * request -- `/events` remains the one real path to it.
  *
  * **"Combined Activity Rotations" added as its own tile, 2026-12-05**
  * (the user's own request, right after that editing page was first
@@ -112,12 +114,6 @@ export default async function YouthActivityPlanningPage() {
           )}
         </TileGrid>
       </div>
-
-      {canManageActivities && (
-        <Link href="/youth-activities" className="mt-8 text-xs text-ink-muted hover:text-ink">
-          Need cadence rules or to bulk-generate activities? Youth Activities &rarr;
-        </Link>
-      )}
     </main>
   );
 }

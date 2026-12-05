@@ -2068,6 +2068,24 @@ avoid confusing the two.
 
 ## Known open items
 
+**The "Need cadence rules or to bulk-generate activities?" text link
+removed from Youth Activity Planning, no migration needed, 2026-12-06.**
+The user's own request: "we can remove this text from youth activity
+planning." This was the one de-emphasized link `/youth-activity-planning`
+still carried straight to `/youth-activities`' own cadence-rule
+engine/bulk-Generate tools, left in place when that page was
+flattened down to six real tiles (2026-10-17) specifically so those
+two tools stayed reachable from here too. `/youth-activities` itself
+is untouched and still fully reachable via `/events`' own "Manage
+Youth Activities" link -- removing this was purely "stop surfacing it
+from this one page," not a feature removal.
+
+Confirmed via `tsc`/`eslint`/`next build --webpack` only (one build
+attempt hit the known, unrelated transient Google Fonts fetch failure
+on `app/layout.tsx`'s own `next/font/google` import -- a retry built
+clean) -- ask the user to check `/youth-activity-planning` and
+confirm the link is gone, with the six tiles above it unaffected.
+
 **Bug found and fixed: checkboxes rendered inconsistently sized on
 Calling Features/Feature Callings/Assign Callings, no migration
 needed, 2026-12-06.** The user's own report: "The checkboxes on
