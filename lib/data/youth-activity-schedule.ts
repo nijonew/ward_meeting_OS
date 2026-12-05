@@ -2,7 +2,6 @@ import { createClient } from "@/lib/supabase/server";
 import { getMountainTimeNow } from "@/lib/data/timezone";
 import { weeklyDates } from "@/lib/data/cadence";
 import { ACTIVITY_CLASSES, combinedTypeForClass } from "@/lib/data/class-activities-shared";
-import { resolveByMonth } from "@/lib/data/month-rotation";
 
 /**
  * Generates the three combined-week youth activities (Combined YM,
@@ -21,22 +20,33 @@ import { resolveByMonth } from "@/lib/data/month-rotation";
  * & 4th = Combined YW, 3rd = Combined YM/YW, 5th (when a month has one)
  * = nothing generated -- individual-group weeks aren't built yet.
  *
- * **Each rotation's own "who's up" is resolved by calendar month, not
- * by an advancing pointer** (migration 118, 2026-12-06 -- the user's
- * own request: "can we make the rotations for combined activities a
- * by-month type of thing? so the drag order is good, but we should
- * assign them by month"). Every candidate date in a given calendar
- * month resolves to the SAME member via `resolveByMonth` (lib/data/
- * month-rotation.ts) -- a real behavior change for Combined YW
- * specifically, which occurs twice a month (2nd & 4th Wednesday): both
- * now get the same assigned class for that month, where the old
- * next_index-per-occurrence model would have advanced between them.
- * This only ever runs once, at the moment a brand-new activity row is
- * created -- an already-existing row's own `planning_group` is never
- * re-touched, so a manual override made directly on the activity's own
- * Combined-group page (`ActivitiesTable`'s editable Planning Group
- * column, 2026-10-11) always wins and is never overwritten later; the
- * rotation only ever writes the FIRST value a new activity gets.
+ * **Each rotation's own "who's up" is a literal, independently-editable
+ * 12-month table, not a cyclic list** (migration 118, reworked
+ * 2026-12-06 -- the user's own words, after an earlier same-day pass
+ * built a cyclic "ordered list + one anchor month" design instead:
+ * "I want to plan rotations month by month for a full year and then
+ * have it continue each year on that rotation unless changed").
+ * `youth_activity_rotation_months` holds exactly 12 real rows per
+ * rotation (`month_of_year` 1-12, each its own `group_name` or null)
+ * -- keyed purely by month-of-year, with no year component at all, so
+ * the same plan automatically repeats every year with no extra code,
+ * and any month can be set to any class independently (including an
+ * irregular pattern -- the same class twice, or skipping one some
+ * months but not others, which a cyclic list could never express).
+ * "Unless changed" is just editing a row directly on
+ * `/youth-activities/manage/rotations`.
+ *
+ * Resolution is a plain lookup by the candidate date's own month
+ * number -- this only ever runs once, at the moment a brand-new
+ * activity row is created. An already-existing row's own
+ * `planning_group` is never re-touched, so a manual override made
+ * directly on the activity's own Combined-group page
+ * (`ActivitiesTable`'s editable Planning Group column, 2026-10-11)
+ * always wins and is never overwritten later -- the rotation only
+ * ever writes the FIRST value a new activity gets. A month with
+ * nothing chosen yet (`group_name` still null) leaves the new
+ * activity's own `planning_group` null too, rather than blocking
+ * generation for every other month.
  */
 
 export const ROTATION_KEYS = ["combined_ym", "combined_ym_yw", "combined_yw"] as const;
@@ -61,8 +71,8 @@ export const ROTATION_LABELS: Record<RotationKey, string> = {
 
 interface RotationState {
   id: string;
-  anchorMonth: string;
-  members: string[]; // group names, in sort_order
+  /** month-of-year (1-12) -> assigned group, or null if not yet chosen. */
+  byMonth: Map<number, string | null>;
 }
 
 function toISODate(d: Date): string {
@@ -106,7 +116,7 @@ export async function generateCombinedYouthActivities(
 
   const { data: rotationRows, error: rotationError } = await supabase
     .from("youth_activity_rotations")
-    .select("id, key, anchor_month, youth_activity_rotation_members(group_name, sort_order)")
+    .select("id, key, youth_activity_rotation_months(month_of_year, group_name)")
     .in("key", ROTATION_KEYS as unknown as string[]);
 
   if (rotationError) return { error: rotationError.message };
@@ -116,19 +126,17 @@ export async function generateCombinedYouthActivities(
     const r = row as {
       id: string;
       key: RotationKey;
-      anchor_month: string;
-      youth_activity_rotation_members: { group_name: string; sort_order: number }[] | null;
+      youth_activity_rotation_months: { month_of_year: number; group_name: string | null }[] | null;
     };
-    const members = (r.youth_activity_rotation_members ?? [])
-      .sort((a, b) => a.sort_order - b.sort_order)
-      .map((m) => m.group_name);
-    rotations.set(r.key, { id: r.id, anchorMonth: r.anchor_month, members });
+    const byMonth = new Map<number, string | null>();
+    for (const m of r.youth_activity_rotation_months ?? []) byMonth.set(m.month_of_year, m.group_name);
+    rotations.set(r.key, { id: r.id, byMonth });
   }
 
-  const missing = ROTATION_KEYS.filter((k) => !rotations.has(k) || rotations.get(k)!.members.length === 0);
-  if (missing.length > 0) {
-    return { error: `These rotations have no members configured yet: ${missing.join(", ")}.` };
-  }
+  // Not blocking -- a rotation with no months configured yet (or one
+  // specific month left blank) just leaves that activity's own
+  // planning_group null, same "leave blank rather than block"
+  // treatment every other optional field in this app already gets.
 
   const candidates = wednesdaysWithOccurrence(today, through);
   const candidateDates = candidates.map((c) => c.date);
@@ -152,8 +160,9 @@ export async function generateCombinedYouthActivities(
       continue;
     }
 
-    const rotation = rotations.get(rule.key)!;
-    const planningGroup = resolveByMonth(rotation.members, rotation.anchorMonth, date, 0);
+    const rotation = rotations.get(rule.key);
+    const monthOfYear = Number(date.slice(5, 7));
+    const planningGroup = rotation?.byMonth.get(monthOfYear) ?? null;
 
     toInsert.push({
       activity_date: date,
@@ -324,63 +333,62 @@ export async function fillYouthActivityPlaceholders(): Promise<void> {
   }
 }
 
-export interface YouthActivityRotationMember {
-  id: string;
-  group_name: string;
-  sort_order: number;
+export interface YouthActivityRotationMonth {
+  month_of_year: number;
+  group_name: string | null;
 }
 
 export interface YouthActivityRotation {
   id: string;
   key: RotationKey;
   label: string;
-  anchorMonth: string | null;
-  members: YouthActivityRotationMember[];
+  /** Always exactly 12 entries, month_of_year 1-12 in order -- see
+   *  this function's own doc comment for why a month with nothing
+   *  chosen yet still gets a real row rather than being missing. */
+  months: YouthActivityRotationMonth[];
 }
 
 /**
- * The three combined-week rotations' own membership lists, read for
- * `/youth-activities/manage/rotations` -- the user's own request,
+ * The three combined-week rotations' own month-by-month plan, read for
+ * `/youth-activities/manage/rotations`. Originally built as an
+ * ordered, drag-reorderable member list + one advancing pointer
+ * (migration 032's own next_index), the user's own request,
  * 2026-12-05: "please create rotation tables for the three youth
- * combined activity types. these can live in youth activity
- * planning. they will inform the planning group for youth activities
- * going forward." Before this, correcting a rotation's base cycle
- * meant editing `youth_activity_rotation_members` directly in
- * Supabase (see this file's own `generateCombinedYouthActivities`,
- * the one real reader/writer of this data) -- this closes that gap
- * with the same drag-reorder UI every other rotation in this app
- * already has (`/rotations`' own Rotation Order cards).
+ * combined activity types." Reworked the same week, migration 118,
+ * once the user clarified what "rotation" actually meant to them:
+ * "I want to plan rotations month by month for a full year and then
+ * have it continue each year on that rotation unless changed." A
+ * literal 12-row-per-rotation table, keyed by month_of_year (1-12)
+ * with no year component at all, is what makes "continue each year"
+ * automatic -- there's no month this doesn't already have an answer
+ * for, so nothing needs re-generating or re-copying forward each
+ * January.
  *
  * Always returns exactly the 3 known rotations, in `ROTATION_KEYS`
- * order, even if one is somehow missing from the database (it
- * shouldn't be -- migration 032 seeds all three) -- an empty member
- * list rather than a row silently missing from the page.
+ * order, each with exactly 12 month rows in order (1-12) -- migration
+ * 118 seeds all 36 (blank) on creation, so a month with nothing chosen
+ * yet is a real row with `group_name: null`, not a missing one.
  */
 export async function getYouthActivityRotations(): Promise<YouthActivityRotation[]> {
   const supabase = await createClient();
 
   const { data } = await supabase
     .from("youth_activity_rotations")
-    .select("id, key, anchor_month, youth_activity_rotation_members(id, group_name, sort_order)")
+    .select("id, key, youth_activity_rotation_months(month_of_year, group_name)")
     .in("key", ROTATION_KEYS as unknown as string[]);
 
   const rows = (data ?? []) as {
     id: string;
     key: RotationKey;
-    anchor_month: string | null;
-    youth_activity_rotation_members: YouthActivityRotationMember[] | null;
+    youth_activity_rotation_months: YouthActivityRotationMonth[] | null;
   }[];
   const byKey = new Map(rows.map((r) => [r.key, r]));
 
   return ROTATION_KEYS.map((key) => {
     const row = byKey.get(key);
-    const members = (row?.youth_activity_rotation_members ?? []).slice().sort((a, b) => a.sort_order - b.sort_order);
-    return {
-      id: row?.id ?? "",
-      key,
-      label: ROTATION_LABELS[key],
-      anchorMonth: row?.anchor_month ?? null,
-      members,
-    };
+    const byMonth = new Map((row?.youth_activity_rotation_months ?? []).map((m) => [m.month_of_year, m.group_name]));
+    const months: YouthActivityRotationMonth[] = [];
+    for (let m = 1; m <= 12; m++) months.push({ month_of_year: m, group_name: byMonth.get(m) ?? null });
+    return { id: row?.id ?? "", key, label: ROTATION_LABELS[key], months };
   });
 }

@@ -2068,94 +2068,106 @@ avoid confusing the two.
 
 ## Known open items
 
-**Combined Activity Rotations converted to by-month assignment,
-migration `118`, not yet run, 2026-12-06.** The user's own request,
-right after trying the Combined Activity Rotations page built the day
-before (migration 116): "can we make the rotations for combined
-activities a by-month type of thing? so the drag order is good, but
-we should assign them by month. Then the combined activities pages
-can read that in when a new one is created. but those pages will also
-have write ability to overwrite which group will be in charge of a
-specific activity. The activity page will have priority, but the
-rotation page will write the new activities first."
+**Combined Activity Rotations rebuilt as a literal 12-month table,
+migration `118`, not yet run, 2026-12-06 -- amended in place twice
+the same day, since this file was never confirmed run under either
+earlier design.** First draft (same day as migration 116, which WAS
+confirmed run): the user asked "can we make the rotations for
+combined activities a by-month type of thing? so the drag order is
+good, but we should assign them by month" -- built at the time as a
+cyclic "ordered list + one anchor month" (mirroring Building
+Assignment, migration 117). The user then caught this before testing
+it: "I haven't had a chance to look at the changes yet but don't
+think I explained well. I want to plan rotations month by month for a
+full year and then have it continue each year on that rotation unless
+changed." A cyclic list can only draw evenly through whatever's in
+it -- it has no way to express an irregular plan (the same class
+assigned twice in a year, or skipped some months but not others), and
+isn't really "planned month by month" so much as computed FROM a
+month. Confirmed directly via `AskUserQuestion` before building
+again: "Yes, a literal 12-month table... each independently set to a
+group via a dropdown."
 
-**The drag-reorder membership list is completely untouched** --
-`youth_activity_rotation_members` and its UI (`RotationGroupList.tsx`)
-are unchanged, same cards, same drag handles. What changes is purely
-HOW "who's assigned" gets resolved: each rotation's own `next_index`
-(an advancing pointer, moved forward once per activity actually
-generated) is replaced with the same by-month anchor the Building
-Assignment rotation got the day before (migration 117) -- new shared
-`lib/data/month-rotation.ts` (`monthIndex`/`resolveByMonth`), now used
-by both. `building-assignment.ts` was refactored to call this shared
-helper instead of its own now-duplicate copy.
+**Final design: `youth_activity_rotation_months`, one real row per
+(rotation, month_of_year 1-12) -- no year column at all.** "Continue
+each year on that rotation unless changed" falls out for free from
+this alone: January always means January, whichever real year it is,
+so nothing needs copying forward each new year. "Unless changed" is
+just editing a month's own dropdown on
+`/youth-activities/manage/rotations` and saving again -- no separate
+override mechanism needed at the template level, since the activity-
+level override described below already covers a genuine one-off
+exception.
 
-**A real, deliberate behavior change for Combined YW specifically**:
-it occurs TWICE a month (2nd & 4th Wednesday) -- under the old
-`next_index`-per-occurrence model, those two Wednesdays could (and
-did) advance to two different classes within the same month, the
-opposite of "assign by month." Resolving by calendar month instead
-means every candidate date in a given month now resolves to the SAME
-member -- Combined YM and Combined YM/YW (each occurring once a
-month) are unaffected in practice, since by-month and by-occurrence
-already agreed for those two.
+**Every earlier design's own scaffolding is dropped outright, not
+left inert** -- `youth_activity_rotation_members` (the drag-reorder
+list from the very first design), and `anchor_month`/`next_index`
+(from either of the two abandoned designs), all confirmed via grep to
+have no reader/writer anywhere in the app outside this one feature's
+own code, which ships in the same commit no longer referencing any of
+them (no staggered-deploy risk, unlike the migration-058 incident this
+file's own history warns about). **Real consequence, called out
+directly in the migration file's own comment**: if real membership
+data was already entered into `youth_activity_rotation_members`
+(possible, since migration 116 giving it a UI was confirmed run
+separately) -- there's no way to carry an ordered candidate list
+forward into 12 independent month slots that wouldn't just be a
+guess, so it's lost by this drop. Re-enter the real plan directly on
+the rebuilt page once this runs.
+
+**`/youth-activities/manage/rotations` rebuilt to match**: each
+rotation card is now 12 plain rows, January through December, each
+its own `<select>` of that rotation's real eligible classes (the same
+`classesForCombinedGroup` already used -- Combined YM only ever
+offers Deacons/Teachers/Priests, etc.) plus a "Not yet decided" blank
+option, one "Save" button per card (`saveRotationMonths`, writes all
+12 at once). The current real month (Mountain Time) is visually
+highlighted so it's obvious what's in effect right now. No drag-
+reorder, no anchor, no cyclic math at all -- `RotationGroupList.tsx`
+and the short-lived shared `lib/data/month-rotation.ts` (folded back
+into `building-assignment.ts`, its only remaining caller, once
+Combined Activities stopped needing cyclic math) are both deleted.
+
+**`generateCombinedYouthActivities`'s own resolution simplified to a
+plain lookup** -- a candidate date's own month-of-year looks up that
+rotation's row directly, no modulo arithmetic needed at all. A month
+with nothing chosen yet (`group_name` still null) leaves that one new
+activity's own `planning_group` null rather than blocking generation
+for every other month -- a real improvement over the old "These
+rotations have no members configured yet" error, which used to block
+ALL three rotations' generation at once if even one had nothing
+configured.
 
 **"The activity page will have priority, but the rotation page will
 write the new activities first" already describes this engine's
 existing, unchanged behavior, confirmed by rereading
-`generateCombinedYouthActivities` before touching anything** -- the
-resolved value is only ever written onto a `youth_activities` row at
-the moment it's first CREATED; an already-existing activity's own
-`planning_group` is never re-touched by the rotation again. The three
-Combined-group pages' own editable Planning Group column
-(`ActivitiesTable`, built 2026-10-11) was already the one and only way
-to override it afterward, and nothing here changes that -- a manual
-override always wins and is never silently overwritten later. Nothing
-needed to change in `ActivitiesTable.tsx` or its save action at all.
-
-**`youth_activity_rotations.next_index` is dropped outright, not left
-inert** -- confirmed via grep that `generateCombinedYouthActivities`
-and `getYouthActivityRotations` were its only two readers/writers
-anywhere in the app, and both ship in this same commit no longer
-referencing it, unlike the migration-058 deploy-ordering incident this
-file's own history warns about (there's no staggered rollout here).
-New `anchor_month` column (one per rotation, since there are three
-independent rotations, unlike Building Assignment's single global
-anchor) -- **resets each rotation's own starting point**, since
-there's no way to reconstruct which real month `next_index`'s old
-position corresponded to (it never tracked months, and Combined YW's
-own twice-a-month cadence means the two concepts were never
-equivalent to begin with). All three default to the current month on
-migration.
-
-**`/youth-activities/manage/rotations` reworked to match**: each
-card's old "Next up: `<class>`" line is now "This month: `<class>`
-&middot; Next month: `<class>`" (resolved against today, Mountain
-Time, via the same `resolveByMonth`), plus a new editable "Anchor
-month" field (an `<input type="month">`, saved via new
-`setRotationAnchorMonth`) -- an admin corrects this to whichever real
-month a given class is actually due this month in practice, once per
-rotation, and everything else cycles from there going forward. The
-drag-reorder list's own highlighting switched from an index comparison
-(`idx === nextIndex % length`) to a group-name comparison against
-"this month's" resolved value, since there's no single advancing
-position left to point at.
+`generateCombinedYouthActivities` before touching anything, in both
+drafts** -- the resolved value is only ever written onto a
+`youth_activities` row at the moment it's first CREATED; an already-
+existing activity's own `planning_group` is never re-touched by the
+rotation again. The three Combined-group pages' own editable Planning
+Group column (`ActivitiesTable`, built 2026-10-11) remains the one and
+only way to override it afterward -- nothing needed to change in
+`ActivitiesTable.tsx` or its save action at all, in either draft of
+this rework.
 
 Confirmed via `tsc`/`eslint`/`next build --webpack` only (one build
 attempt hit the known, unrelated transient Google Fonts fetch failure
-on `app/layout.tsx`'s own `next/font/google` import -- a second retry
-built clean, confirming it wasn't caused by anything touched here),
-same no-live-database-access gap as everything else in this project --
-**confirm migration number `118` is actually free before running it**,
-then ask the user to: correct each of the three rotations' own Anchor
-Month on `/youth-activities/manage/rotations` to match whichever class
-is actually due that real month; confirm the "This month"/"Next
-month" line and drag-reorder highlighting update correctly after
-doing so; confirm a newly-generated Combined YW activity for the 2nd
-and 4th Wednesday of the SAME month now both get the same Planning
-Group (the deliberate behavior change above); and confirm editing a
-specific activity's own Planning Group on its Combined-group page
-still overrides whatever the rotation would have set, same as before.
+on `app/layout.tsx`'s own `next/font/google` import -- a retry built
+clean, confirming it wasn't caused by anything touched here), same
+no-live-database-access gap as everything else in this project --
+**confirm migration number `118` is actually free before running
+it**, then ask the user to: check whether real data was already
+entered into the old drag-reorder list (if so, it's gone once this
+runs -- re-enter it as a 12-month plan instead); set each of the
+three rotations' own 12 months on `/youth-activities/manage/rotations`;
+confirm the current real month is visibly highlighted and updates
+correctly as a new month begins; confirm a newly-generated activity
+for a given month picks up whatever that month says, including a
+month left "Not yet decided" generating with a blank Planning Group
+rather than erroring; and confirm editing a specific activity's own
+Planning Group on its Combined-group page still overrides whatever
+the plan would have set, same as before.
 
 **New: a Building Assignment rotation, and a "Building Assignment
 Reminder" agenda element on every non-Sacrament meeting type,
