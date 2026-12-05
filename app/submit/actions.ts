@@ -9,6 +9,7 @@ import { getSessionUser, hasFeature } from "@/lib/supabase/get-session-user";
 import { getVisibleMeetingTypesForUser } from "@/lib/data/meeting-type-access";
 import type { MeetingTypeSlug } from "@/lib/types";
 import { parseAnnouncementFormData } from "@/lib/data/announcements";
+import { parseReminderFormData } from "@/lib/data/reminders";
 
 const TIME_NEEDED_OPTIONS = ["1-2 Minutes", "3-5 Minutes", "6+ Minutes"];
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -266,4 +267,50 @@ export async function submitAgendaItem(formData: FormData) {
     );
   }
   redirect(`/submit/agenda-item?${params.toString()}`);
+}
+
+/**
+ * Reminder submission (2026-12-06, migration 120) -- mirrors
+ * `submitAnnouncement`'s own shape exactly, per the user's own
+ * request ("a form similar to the announcement form"). No feature
+ * gate at all -- any signed-in, verified (people-linked) account can
+ * create a Personal reminder for themselves or a Calling reminder for
+ * any active calling, matching "I want people to be able to schedule
+ * reminders" as an open, self-serve capability (same bar as every
+ * other "just needs to be verified" page in this app). Re-checked
+ * here, not just via the page's own gate, same defense-in-depth
+ * reasoning as every other submit action in this file.
+ *
+ * `person_id` is only ever set for a Personal reminder (the viewer's
+ * own); `created_by_person_id` is always set regardless of scope, so
+ * a Calling reminder someone else later holds that calling for still
+ * records who originally set it up.
+ */
+export async function submitReminder(formData: FormData) {
+  const supabase = await createClient();
+  const { user, profile } = await getSessionUser();
+  if (!user) redirect("/login");
+
+  if (!profile?.isLinked || !profile.personId) {
+    redirect(`/submit/reminder?error=${encodeURIComponent("An admin still needs to verify your account first.")}`);
+  }
+
+  const parsed = parseReminderFormData(formData);
+  if ("error" in parsed) {
+    redirect(`/submit/reminder?error=${encodeURIComponent(parsed.error)}`);
+  }
+
+  const { error } = await supabase.from("reminders").insert({
+    ...parsed,
+    person_id: parsed.scope === "personal" ? profile.personId : null,
+    created_by_person_id: profile.personId,
+    status: "active",
+  });
+
+  if (error) {
+    redirect(`/submit/reminder?error=${encodeURIComponent(error.message)}`);
+  }
+
+  revalidatePath("/reminders");
+  redirect("/submit/reminder?success=1");
 }

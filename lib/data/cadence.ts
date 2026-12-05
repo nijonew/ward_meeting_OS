@@ -13,8 +13,35 @@
 
 export type CadenceShape = "weekly" | "nth_weekday" | "relative";
 
+/** Promoted out of lib/data/announcement-constants.ts (2026-12-06, for
+ *  Reminders' own weekday/nth-occurrence pickers) -- pure, generic
+ *  weekday vocabulary with no reason to live in a file named for one
+ *  specific feature. That file re-exports all three so its own
+ *  existing imports (RecurrenceFields.tsx, etc.) need no change. */
+export const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
+export const WEEKDAY_PLURAL_NAMES = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"] as const;
+export const NTH_OCCURRENCE_NAMES = ["1st", "2nd", "3rd", "4th", "5th"] as const;
+
 export function toISODate(d: Date): string {
   return d.toISOString().slice(0, 10);
+}
+
+/** "1st"/"2nd"/"3rd"/"4th"/"11th"-"13th" -- promoted out of
+ *  lib/data/announcements.ts (2026-12-06, for Reminders' own
+ *  "the 15th"/"the 2nd Tuesday" phrasing) so the one implementation
+ *  can't drift between the two callers. */
+export function ordinal(day: number): string {
+  if (day % 100 >= 11 && day % 100 <= 13) return `${day}th`;
+  switch (day % 10) {
+    case 1:
+      return `${day}st`;
+    case 2:
+      return `${day}nd`;
+    case 3:
+      return `${day}rd`;
+    default:
+      return `${day}th`;
+  }
 }
 
 /** Every date between start and end, inclusive -- a 'daily' rule, added
@@ -85,6 +112,70 @@ export function monthlyDateDates(start: Date, end: Date, dayOfMonth: number): st
       dates.push(toISODate(candidate));
     }
     cursor.setMonth(cursor.getMonth() + 1);
+  }
+  return dates;
+}
+
+/** Every occurrence of one or more weekdays, every Nth week -- Reminders'
+ *  own `weekly` recurrence (2026-12-06), which needs strictly more than
+ *  `weeklyDates` above (one fixed weekday, every single week): "certain
+ *  days of the week" (a set, not one day) and "every xth week" (an
+ *  interval), both on the same shape. Week 0 anchors at the Sunday
+ *  on/before `anchor` (defaulting to `start`, which is what every other
+ *  cadence helper in this file already assumes) -- a candidate day only
+ *  counts if its own weekday is in `daysOfWeek` AND the number of full
+ *  weeks since that anchor is a multiple of `intervalWeeks`, so every
+ *  selected weekday within the same calendar week moves together, not
+ *  independently.
+ *
+ *  **`anchor` matters whenever `start` isn't the reminder's own real
+ *  pattern start** -- e.g. resolving "the next occurrence from today
+ *  forward" for a reminder whose own interval began months ago: scanning
+ *  only `[today, horizon]` but anchoring week 0 at `today` would make the
+ *  cycle silently drift to a different phase every time "today" moves
+ *  forward. Always pass the reminder's own real `start_date` as `anchor`
+ *  in that case (see lib/data/reminders.ts's `nextReminderOccurrence`).
+ *
+ *  A plain day-by-day walk, not week-stepping -- this only ever runs
+ *  over a bounded ~2-year window (see `nextReminderOccurrence`), so the
+ *  simpler loop costs nothing real. */
+export function weeklyIntervalDates(start: Date, end: Date, daysOfWeek: number[], intervalWeeks: number, anchor: Date = start): string[] {
+  const dates: string[] = [];
+  const daySet = new Set(daysOfWeek);
+  const interval = Math.max(1, intervalWeeks);
+  if (daySet.size === 0) return dates;
+
+  const anchorSunday = new Date(anchor);
+  anchorSunday.setDate(anchorSunday.getDate() - anchorSunday.getDay());
+
+  const d = new Date(start);
+  while (d <= end) {
+    if (daySet.has(d.getDay())) {
+      const daysSinceAnchor = Math.round((d.getTime() - anchorSunday.getTime()) / (1000 * 60 * 60 * 24));
+      const weekIndex = Math.floor(daysSinceAnchor / 7);
+      // Normalized (not a plain `%`) so a day scanned before the anchor
+      // -- which can't happen for Reminders today, but isn't ruled out
+      // by this function's own general signature -- still resolves a
+      // non-negative phase instead of JS's sign-preserving remainder.
+      if (((weekIndex % interval) + interval) % interval === 0) dates.push(toISODate(d));
+    }
+    d.setDate(d.getDate() + 1);
+  }
+  return dates;
+}
+
+/** One occurrence per year on a fixed month + day-of-month, between start
+ *  and end inclusive -- Reminders' own `annual` recurrence (2026-12-06,
+ *  "nth month of the year"). Same rollover-safety check as
+ *  `monthlyDateDates` above (e.g. Feb 29 in a non-leap year simply
+ *  doesn't occur that year, rather than silently landing on March 1st). */
+export function annualDates(start: Date, end: Date, month: number, dayOfMonth: number): string[] {
+  const dates: string[] = [];
+  for (let year = start.getFullYear(); year <= end.getFullYear(); year++) {
+    const candidate = new Date(year, month - 1, dayOfMonth);
+    if (candidate.getMonth() === month - 1 && candidate >= start && candidate <= end) {
+      dates.push(toISODate(candidate));
+    }
   }
   return dates;
 }

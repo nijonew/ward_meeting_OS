@@ -115,9 +115,11 @@ export const ANNOUNCEMENT_RECURRENCE_TYPES = [
   { value: "monthly_date", label: "Monthly (same date, e.g. \"the 15th\")" },
 ] as const;
 
-export const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
-export const WEEKDAY_PLURAL_NAMES = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"] as const;
-export const NTH_OCCURRENCE_NAMES = ["1st", "2nd", "3rd", "4th", "5th"] as const;
+// Moved to lib/data/cadence.ts (2026-12-06, for Reminders' own weekday/
+// nth-occurrence pickers) -- pure, generic vocabulary with no reason to
+// live in a file named for one specific feature. Re-exported here so
+// every existing import of these three from this file keeps working.
+export { WEEKDAY_NAMES, WEEKDAY_PLURAL_NAMES, NTH_OCCURRENCE_NAMES } from "@/lib/data/cadence";
 
 /**
  * **"Ongoing Event" removed, "Single Event" renamed "Event(s)",

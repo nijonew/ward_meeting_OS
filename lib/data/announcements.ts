@@ -2,7 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getMountainTimeNow } from "@/lib/data/timezone";
 import { deleteStorageImageAtUrl } from "@/lib/storage/image-cleanup";
 import { WEEKDAY_NAMES, WEEKDAY_PLURAL_NAMES, NTH_OCCURRENCE_NAMES, OTHER_VALUE } from "@/lib/data/announcement-constants";
-import { dailyDates, weeklyDates, nthWeekdayDates, monthlyDateDates } from "@/lib/data/cadence";
+import { dailyDates, weeklyDates, nthWeekdayDates, monthlyDateDates, ordinal } from "@/lib/data/cadence";
 
 /**
  * Archives any "published" announcement whose own date range has
@@ -130,20 +130,6 @@ export async function sweepPastAnnouncements(client?: Awaited<ReturnType<typeof 
   // wrong. Surfaced here rather than swallowed, matching every other
   // lazy sweep's own error-logging convention in this app.
   if (error) console.error("sweepPastAnnouncements: archive update failed:", error.message);
-}
-
-function ordinal(day: number): string {
-  if (day % 100 >= 11 && day % 100 <= 13) return `${day}th`;
-  switch (day % 10) {
-    case 1:
-      return `${day}st`;
-    case 2:
-      return `${day}nd`;
-    case 3:
-      return `${day}rd`;
-    default:
-      return `${day}th`;
-  }
 }
 
 /**

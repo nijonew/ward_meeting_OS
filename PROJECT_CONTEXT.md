@@ -7,7 +7,7 @@ publishing, announcements, youth activities.
 **Production domain (always test/verify here, never a Vercel preview URL):**
 https://ward-meeting-os.vercel.app
 
-## Current migration number: 119
+## Current migration number: 120
 
 This file was reconciled 2026-09-06 after two parallel sessions
 (`main` directly, and this repo's `claude/project-workflow-review-226b91`
@@ -2067,6 +2067,138 @@ avoid confusing the two.
   Table Admin grid.
 
 ## Known open items
+
+**New: Personal + Calling Reminders, migration `120`, not yet run,
+2026-12-06.** The user's own request: "Let's also add reminder
+element(s) to be available on the landing page. Personal reminders
+and calling reminders. I want people to be able to schedule reminders
+and to also have reminders by calling. They can have an expiration
+date and a start date. They can be recurring with the ability to
+select daily, certain days of the week, nth '[day of week]' in the
+month, nth month of the year, every xth week, etc. I also want to be
+able to schedule reminders to happen x days or x weeks or x months
+before the due date. Inputting reminders can be a form similar to the
+announcement form and the user can say if it is personal or a calling
+reminder." Planned via `/plan` before building, given the size (a new
+table, a genuinely new recurrence engine, lead-time math, a new form,
+new landing-page placement).
+
+Nothing like this existed before -- `meeting_reminder_email` is an
+unrelated, pre-existing one-off manual email tool, not a general
+reminders system; kept distinct on purpose (see the nav-naming note
+below).
+
+**New `reminders` table** (migration 120) -- same house conventions
+as every table added this project: broad `to authenticated` RLS (app
+code does the real ownership/calling-holder filtering, not RLS), no
+CHECK constraint on any vocabulary column (`scope`/`recurrence_type`/
+`lead_time_unit`/`status`, all app-validated only). `scope` is
+`'personal'` or `'calling'`; `person_id` is the owner for a personal
+one, `calling_id` the target for a calling one, `created_by_person_id`
+is always set regardless (so a calling reminder keeps its real author
+even once someone else later holds that calling). `is_recurring` plus
+either a one-time `due_date` or the recurrence-shape columns
+(`recurrence_type` + whichever of interval/days-of-week/nth-occurrence/
+day-of-week/day-of-month/month apply to that shape), `start_date`
+(anchors the pattern, or just "becomes active" for a one-time one --
+defaults to today if left blank) and `expiration_date` (null = never).
+Optional `lead_time_value`/`lead_time_unit` (days/weeks/months).
+
+**Recurrence is a genuinely richer vocabulary than Announcements'
+own** (migration 083+, `ANNOUNCEMENT_RECURRENCE_TYPES`: daily/weekly-
+one-weekday/monthly-nth-weekday/monthly-date) -- matching this app's
+own established precedent of NOT reusing a bigger/smaller engine
+across features with different real needs (Announcements deliberately
+never reused Meeting Schedule's own cadence engine either), Reminders
+gets its own picker (`components/reminders/RecurrenceFields.tsx`) and
+its own, strictly bigger vocabulary (`lib/data/reminder-constants.ts`):
+daily, weekly (now supporting SEVERAL weekdays at once, plus an
+every-Nth-week interval, both the user's own explicit ask), monthly
+(same weekday / same date, reusing Announcements' own two shapes
+directly), and a new annual shape ("nth month of the year").
+
+Two new pure functions added to the shared `lib/data/cadence.ts`
+(reused by every cadence-rule feature in the app) alongside the
+existing `dailyDates`/`weeklyDates`/`nthWeekdayDates`/`monthlyDateDates`:
+`weeklyIntervalDates` (multi-weekday + interval) and `annualDates`
+(one occurrence/year, same Feb-29-style rollover safety check as
+`monthlyDateDates`). **A real correctness bug caught before shipping**:
+`weeklyIntervalDates`'s every-Nth-week interval needs a FIXED anchor
+point to stay stable -- anchoring it to whatever narrow window is
+being scanned (e.g. `[today, today+2 years]` when resolving "next
+occurrence") would silently drift the cycle's phase every time "today"
+moves forward. Fixed by giving the function an explicit, separate
+`anchor` parameter (defaulting to `start` for every other caller's
+existing behavior) and always passing the reminder's own real
+`start_date` as that anchor from `nextReminderOccurrence`
+(`lib/data/reminders.ts`). Also promoted the previously-private
+`ordinal()` helper (`lib/data/announcements.ts`) into `cadence.ts` as
+a real export, and moved `WEEKDAY_NAMES`/`WEEKDAY_PLURAL_NAMES`/
+`NTH_OCCURRENCE_NAMES` there too (pure, generic vocabulary with no
+reason to live in a file named for one specific feature) --
+`announcement-constants.ts` now just re-exports all three so nothing
+else needed to change.
+
+**Occurrence/lead-time resolution is a pure function of the calendar**
+(`lib/data/reminders.ts`'s `nextReminderOccurrence`/`reminderDisplayStatus`)
+-- same philosophy as the Building Assignment/Combined Activity
+rotations built the day before: nothing is ever stored or advanced.
+Display status is one of Overdue (one-time, due date passed) / Due
+soon (today is within the lead-time window) / Upcoming / Expired
+(recurring, nothing left before its own expiration) / Archived. No
+push notifications or emails anywhere -- this is a plain computed
+read for display, same as every other "due"/"recent" list already in
+this app (e.g. Speaker & Prayer History's own Due lists).
+
+**Permissions are deliberately open, no new feature gate** -- any
+signed-in, verified (people-linked) account can create a Personal
+reminder for themselves or a Calling reminder for any active calling,
+matching "I want people to be able to schedule reminders" as a
+self-serve capability. A personal reminder is only ever visible to/
+editable by its own owner; a calling reminder is visible to whoever
+currently holds that calling, and editable/archivable by either its
+own creator or anyone currently holding it (`canManageReminder`, same
+file). A new `table_admin_reminders` feature gates only the raw Table
+Admin fallback grid (`lib/admin/registry.ts`'s new `reminders` entry).
+
+**UI**: `/reminders` (the hub -- Personal and By Calling sections,
+each sorted overdue-then-due-soon-then-upcoming-then-expired/archived,
+with Edit and Archive/Unarchive per row), `/submit/reminder` (the
+add form, mirroring `/submit/announcement`'s exact page-gate +
+redirect-with-query-param pattern, per the user's own "a form similar
+to the announcement form"), `/reminders/[id]/edit` (mirrors
+`/announcements/[id]/edit` exactly). `submitReminder` lives in the
+existing `app/submit/actions.ts` (co-located with `submitAnnouncement`/
+`submitAgendaItem`, same file every `/submit/*` creation action
+already lives in); `updateReminder`/`archiveReminder`/`unarchiveReminder`
+are a new `app/reminders/actions.ts`, mirroring the exact split
+`app/announcements/actions.ts` already has relative to `app/submit/actions.ts`.
+
+**Landing page**: a new standalone nav section, "My Reminders"
+(`lib/data/nav-sections.ts`), pushed unconditionally whenever
+`profile?.isLinked` -- not folded into "My meetings" (that section is
+specifically meeting-attendance links) or "My calling" (calling-
+granted tools), since Reminders is personal to any verified account
+regardless of either. Named "My Reminders," not bare "Reminders," to
+avoid colliding with the existing "Meeting Reminder Email" tool
+already reachable under "My calling" -> Meeting Planning.
+
+Confirmed via `tsc`/`eslint`/`next build --webpack` only (two build
+attempts hit the known, unrelated transient Google Fonts fetch
+failure on `app/layout.tsx`'s own `next/font/google` import -- a
+third retry built clean, confirming it wasn't caused by anything
+touched here), same no-live-database-access gap as everything else in
+this project -- **confirm migration number `120` is actually free
+before running it**, then ask the user to check: submitting a
+Personal reminder with each of the five recurrence shapes shows the
+right phrase and next-occurrence date; a Calling reminder for a
+calling they hold shows up under "By Calling" for anyone who holds
+that calling; a reminder with a lead time set reads "Upcoming" before
+the lead window opens and "Due soon" once it does; editing and
+archiving both work and respect the ownership/calling-holder rule;
+and the new "My Reminders" nav entry shows up for any verified
+account, clearly distinct from the pre-existing "Meeting Reminder
+Email" tool.
 
 **Bug found and fixed: Building Assignment Rotation was modeled as
 the wrong kind of rotation entirely -- migration `119`, not yet run,

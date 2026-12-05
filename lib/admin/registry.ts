@@ -22,6 +22,7 @@ import {
   WEEKDAY_NAMES,
   NTH_OCCURRENCE_NAMES,
 } from "@/lib/data/announcement-constants";
+import { REMINDER_RECURRENCE_TYPES, LEAD_TIME_UNITS } from "@/lib/data/reminder-constants";
 
 /** ANNOUNCEMENT_AUDIENCES/ANNOUNCEMENT_WHERE are plain string lists (the
  *  submit form's checkbox groups use the same string as both the
@@ -336,6 +337,60 @@ export const ADMIN_TABLES: Record<string, AdminTableConfig> = {
     columns: [
       { column: "calling_id", label: "Calling", type: "foreign_key", required: true, foreignKey: { table: "callings", valueColumn: "id", labelColumn: "name" } },
       { column: "feature_key", label: "Feature", type: "foreign_key", required: true, foreignKey: { table: "features", valueColumn: "key", labelColumn: "label" } },
+    ],
+  },
+
+  reminders: {
+    table: "reminders",
+    label: "Reminders",
+    description:
+      "Personal and calling reminders (one-time or recurring) -- the bespoke /reminders page, gated on ownership or the calling's current holder, is the real everyday way to add/edit/archive one. This raw grid is a fallback for troubleshooting or a bulk fix.",
+    requiredFeature: "table_admin_reminders",
+    orderBy: { column: "created_at", ascending: false },
+    columns: [
+      { column: "title", label: "Title", type: "text", required: true },
+      { column: "body", label: "Body", type: "long_text" },
+      {
+        column: "scope",
+        label: "Scope",
+        type: "select",
+        required: true,
+        options: [
+          { value: "personal", label: "Personal" },
+          { value: "calling", label: "Calling" },
+        ],
+      },
+      { column: "person_id", label: "Person (Personal)", type: "foreign_key", foreignKey: PERSON_FK },
+      {
+        column: "calling_id",
+        label: "Calling",
+        type: "foreign_key",
+        foreignKey: { table: "callings", valueColumn: "id", labelColumn: "name" },
+      },
+      { column: "created_by_person_id", label: "Created By", type: "foreign_key", foreignKey: PERSON_FK },
+      { column: "is_recurring", label: "Recurring", type: "boolean" },
+      { column: "due_date", label: "Due Date (one-time)", type: "date" },
+      { column: "start_date", label: "Start Date", type: "date", required: true },
+      { column: "expiration_date", label: "Expiration Date", type: "date" },
+      { column: "recurrence_type", label: "Recurrence Type", type: "select", options: [...REMINDER_RECURRENCE_TYPES] },
+      { column: "recurrence_interval_weeks", label: "Every N Weeks", type: "number" },
+      { column: "recurrence_days_of_week", label: "Days of Week (0-6, comma-joined)", type: "text" },
+      { column: "recurrence_nth_occurrence", label: "Nth Occurrence", type: "number" },
+      { column: "recurrence_day_of_week", label: "Day of Week (0-6)", type: "number" },
+      { column: "recurrence_day_of_month", label: "Day of Month", type: "number" },
+      { column: "recurrence_month", label: "Month (1-12)", type: "number" },
+      { column: "lead_time_value", label: "Lead Time Value", type: "number" },
+      { column: "lead_time_unit", label: "Lead Time Unit", type: "select", options: [...LEAD_TIME_UNITS] },
+      {
+        column: "status",
+        label: "Status",
+        type: "select",
+        required: true,
+        options: [
+          { value: "active", label: "Active" },
+          { value: "archived", label: "Archived" },
+        ],
+      },
     ],
   },
 

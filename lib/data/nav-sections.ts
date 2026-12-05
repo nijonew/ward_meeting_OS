@@ -227,6 +227,20 @@ export const getNavSections = cache(async (): Promise<NavSection[]> => {
     sections.push({ title: "My calling", links });
   }
 
+  // "My Reminders," 2026-12-06 -- a standalone section, not folded into
+  // "My meetings" (that section is specifically meeting-attendance
+  // links) or "My calling" (calling-granted tools) -- Reminders is
+  // neither, it's personal to any verified account regardless of
+  // whether they attend a meeting or hold a feature-granting calling.
+  // Named "My Reminders," not bare "Reminders," to avoid colliding with
+  // the existing, unrelated "Meeting Reminder Email" tool already
+  // reachable under "My calling" -> Meeting Planning. Shown
+  // unconditionally once `profile?.isLinked` -- unlike every other
+  // section here, this one needs no feature/calling check at all.
+  if (profile?.isLinked) {
+    sections.push({ title: "My Reminders", links: [{ title: "My Reminders", href: "/reminders" }] });
+  }
+
   const canTableAdmin =
     hasFeature(profile, "meeting_templates_admin") ||
     hasFeature(profile, "verify_logins") ||
