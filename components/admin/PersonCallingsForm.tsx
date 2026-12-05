@@ -61,7 +61,7 @@ export function PersonCallingsForm({
               hidden={normalizedQuery !== "" && !c.name.toLowerCase().includes(normalizedQuery)}
               className="flex flex-wrap items-center gap-2 text-sm text-ink"
             >
-              <input type="checkbox" name="calling" value={c.id} defaultChecked={heldCallingIds.has(c.id)} className="h-4 w-4 rounded border-rule" />
+              <input type="checkbox" name="calling" value={c.id} defaultChecked={heldCallingIds.has(c.id)} className="h-4 w-4 flex-shrink-0 rounded border-rule" />
               {c.name}
               {c.currentHolderName && <span className="text-xs text-ink-muted">(currently: {c.currentHolderName})</span>}
             </label>

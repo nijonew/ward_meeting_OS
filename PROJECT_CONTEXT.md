@@ -2068,6 +2068,35 @@ avoid confusing the two.
 
 ## Known open items
 
+**Bug found and fixed: checkboxes rendered inconsistently sized on
+Calling Features/Feature Callings/Assign Callings, no migration
+needed, 2026-12-06.** The user's own report: "The checkboxes on
+feature-callings are not consistent in size. please update and review
+if the same issue exists on calling-features."
+
+Confirmed the exact same markup in all three checklist-style forms --
+`components/admin/FeatureCallingsForm.tsx`,
+`components/admin/CallingFeaturesForm.tsx`, and (found while reviewing
+for the same issue, not named in the report)
+`components/admin/PersonCallingsForm.tsx` -- each checkbox was
+`className="h-4 w-4 rounded border-rule"` inside a `flex items-center
+gap-2` label, with no `flex-shrink-0`. A plain flex item defaults to
+`flex-shrink: 1` regardless of its own explicit `h-4 w-4` -- when a
+long calling/feature label (e.g. "Stake High Councilor (`<area>`)")
+wraps or crowds its grid cell while a short one ("Bishop") doesn't,
+the browser can shrink the checkbox itself to make room, rendering
+smaller next to long labels than short ones on the very same page.
+Fixed by adding `flex-shrink-0` to all three -- the checkbox now
+always renders at its real 1rem size regardless of the label next to
+it.
+
+Confirmed via `tsc`/`eslint`/`next build --webpack` only, same no-live-
+browser gap as everything else in this project -- ask the user to
+check `/admin/feature-callings`, `/admin/calling-features`, and
+`/admin/person-callings` and confirm every checkbox now renders the
+same size regardless of how long its own label is or how many lines
+it wraps to.
+
 **New: Personal + Calling Reminders, migration `120`, not yet run,
 2026-12-06.** The user's own request: "Let's also add reminder
 element(s) to be available on the landing page. Personal reminders

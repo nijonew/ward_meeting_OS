@@ -147,7 +147,7 @@ export function FeatureCallingsForm({
                   if (el) checkboxRefs.current.set(c.id, el);
                   else checkboxRefs.current.delete(c.id);
                 }}
-                className="h-4 w-4 rounded border-rule"
+                className="h-4 w-4 flex-shrink-0 rounded border-rule"
               />
               {formatCallingOptionLabel(c)}
             </label>

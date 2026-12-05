@@ -144,7 +144,7 @@ export function CallingFeaturesForm({
                     if (el) checkboxRefs.current.set(f.key, el);
                     else checkboxRefs.current.delete(f.key);
                   }}
-                  className="h-4 w-4 rounded border-rule"
+                  className="h-4 w-4 flex-shrink-0 rounded border-rule"
                 />
                 {f.label}
               </label>
