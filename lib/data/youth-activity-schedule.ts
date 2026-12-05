@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getMountainTimeNow } from "@/lib/data/timezone";
 import { weeklyDates } from "@/lib/data/cadence";
 import { ACTIVITY_CLASSES, combinedTypeForClass } from "@/lib/data/class-activities-shared";
+import { resolveByMonth } from "@/lib/data/month-rotation";
 
 /**
  * Generates the three combined-week youth activities (Combined YM,
@@ -19,6 +20,23 @@ import { ACTIVITY_CLASSES, combinedTypeForClass } from "@/lib/data/class-activit
  * here, not many configurable ones): 1st Wednesday = Combined YM, 2nd
  * & 4th = Combined YW, 3rd = Combined YM/YW, 5th (when a month has one)
  * = nothing generated -- individual-group weeks aren't built yet.
+ *
+ * **Each rotation's own "who's up" is resolved by calendar month, not
+ * by an advancing pointer** (migration 118, 2026-12-06 -- the user's
+ * own request: "can we make the rotations for combined activities a
+ * by-month type of thing? so the drag order is good, but we should
+ * assign them by month"). Every candidate date in a given calendar
+ * month resolves to the SAME member via `resolveByMonth` (lib/data/
+ * month-rotation.ts) -- a real behavior change for Combined YW
+ * specifically, which occurs twice a month (2nd & 4th Wednesday): both
+ * now get the same assigned class for that month, where the old
+ * next_index-per-occurrence model would have advanced between them.
+ * This only ever runs once, at the moment a brand-new activity row is
+ * created -- an already-existing row's own `planning_group` is never
+ * re-touched, so a manual override made directly on the activity's own
+ * Combined-group page (`ActivitiesTable`'s editable Planning Group
+ * column, 2026-10-11) always wins and is never overwritten later; the
+ * rotation only ever writes the FIRST value a new activity gets.
  */
 
 export const ROTATION_KEYS = ["combined_ym", "combined_ym_yw", "combined_yw"] as const;
@@ -43,7 +61,7 @@ export const ROTATION_LABELS: Record<RotationKey, string> = {
 
 interface RotationState {
   id: string;
-  nextIndex: number;
+  anchorMonth: string;
   members: string[]; // group names, in sort_order
 }
 
@@ -88,7 +106,7 @@ export async function generateCombinedYouthActivities(
 
   const { data: rotationRows, error: rotationError } = await supabase
     .from("youth_activity_rotations")
-    .select("id, key, next_index, youth_activity_rotation_members(group_name, sort_order)")
+    .select("id, key, anchor_month, youth_activity_rotation_members(group_name, sort_order)")
     .in("key", ROTATION_KEYS as unknown as string[]);
 
   if (rotationError) return { error: rotationError.message };
@@ -98,13 +116,13 @@ export async function generateCombinedYouthActivities(
     const r = row as {
       id: string;
       key: RotationKey;
-      next_index: number;
+      anchor_month: string;
       youth_activity_rotation_members: { group_name: string; sort_order: number }[] | null;
     };
     const members = (r.youth_activity_rotation_members ?? [])
       .sort((a, b) => a.sort_order - b.sort_order)
       .map((m) => m.group_name);
-    rotations.set(r.key, { id: r.id, nextIndex: r.next_index, members });
+    rotations.set(r.key, { id: r.id, anchorMonth: r.anchor_month, members });
   }
 
   const missing = ROTATION_KEYS.filter((k) => !rotations.has(k) || rotations.get(k)!.members.length === 0);
@@ -135,8 +153,7 @@ export async function generateCombinedYouthActivities(
     }
 
     const rotation = rotations.get(rule.key)!;
-    const index = rotation.nextIndex % rotation.members.length;
-    const planningGroup = rotation.members[index];
+    const planningGroup = resolveByMonth(rotation.members, rotation.anchorMonth, date, 0);
 
     toInsert.push({
       activity_date: date,
@@ -148,18 +165,12 @@ export async function generateCombinedYouthActivities(
       confirmed: false,
     });
 
-    rotation.nextIndex = (index + 1) % rotation.members.length;
     created += 1;
   }
 
   if (toInsert.length > 0) {
     const { error: insertError } = await supabase.from("youth_activities").insert(toInsert);
     if (insertError) return { error: insertError.message };
-
-    for (const key of ROTATION_KEYS) {
-      const rotation = rotations.get(key)!;
-      await supabase.from("youth_activity_rotations").update({ next_index: rotation.nextIndex }).eq("id", rotation.id);
-    }
   }
 
   return { created, skippedExisting };
@@ -323,7 +334,7 @@ export interface YouthActivityRotation {
   id: string;
   key: RotationKey;
   label: string;
-  next_index: number;
+  anchorMonth: string | null;
   members: YouthActivityRotationMember[];
 }
 
@@ -350,13 +361,13 @@ export async function getYouthActivityRotations(): Promise<YouthActivityRotation
 
   const { data } = await supabase
     .from("youth_activity_rotations")
-    .select("id, key, next_index, youth_activity_rotation_members(id, group_name, sort_order)")
+    .select("id, key, anchor_month, youth_activity_rotation_members(id, group_name, sort_order)")
     .in("key", ROTATION_KEYS as unknown as string[]);
 
   const rows = (data ?? []) as {
     id: string;
     key: RotationKey;
-    next_index: number;
+    anchor_month: string | null;
     youth_activity_rotation_members: YouthActivityRotationMember[] | null;
   }[];
   const byKey = new Map(rows.map((r) => [r.key, r]));
@@ -368,7 +379,7 @@ export async function getYouthActivityRotations(): Promise<YouthActivityRotation
       id: row?.id ?? "",
       key,
       label: ROTATION_LABELS[key],
-      next_index: row?.next_index ?? 0,
+      anchorMonth: row?.anchor_month ?? null,
       members,
     };
   });

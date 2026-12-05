@@ -17,15 +17,21 @@ import type { YouthActivityRotationMember } from "@/lib/data/youth-activity-sche
  * against `RotationMember`'s `display_label`, this against a plain
  * `group_name` string, and the two rotation engines are deliberately
  * independent (see youth-activity-schedule.ts's own top comment).
+ *
+ * Highlights the member assigned THIS month (`thisMonthGroup`, from
+ * the page's own `resolveByMonth` call) rather than an index-based
+ * "next up" -- migration 118 dropped the advancing `next_index`
+ * pointer this used to read in favor of by-month resolution, which has
+ * no single "next" position of its own to point at.
  */
 export function RotationGroupList({
   rotationId,
   members,
-  nextIndex,
+  thisMonthGroup,
 }: {
   rotationId: string;
   members: YouthActivityRotationMember[];
-  nextIndex: number;
+  thisMonthGroup: string | null;
 }) {
   const byId = new Map(members.map((m) => [m.id, m]));
   const { onReorder, error } = useReorderAction((orderedIds) => setRotationGroupOrder(rotationId, orderedIds));
@@ -35,10 +41,12 @@ export function RotationGroupList({
       <DragReorderGroup ids={members.map((m) => m.id)} onReorder={onReorder}>
         {(orderedIds) => (
           <ul className="mt-2 flex flex-col gap-1.5">
-            {orderedIds.map((id, idx) => {
+            {orderedIds.map((id) => {
               const member = byId.get(id);
               if (!member) return null;
-              return <MemberRow key={id} member={member} isNext={idx === nextIndex % Math.max(members.length, 1)} />;
+              return (
+                <MemberRow key={id} member={member} isThisMonth={member.group_name === thisMonthGroup} />
+              );
             })}
           </ul>
         )}
@@ -48,7 +56,7 @@ export function RotationGroupList({
   );
 }
 
-function MemberRow({ member, isNext }: { member: YouthActivityRotationMember; isNext: boolean }) {
+function MemberRow({ member, isThisMonth }: { member: YouthActivityRotationMember; isThisMonth: boolean }) {
   const { rowProps, handleProps } = useSortableRow(member.id);
   const [pending, startTransition] = useTransition();
 
@@ -62,7 +70,7 @@ function MemberRow({ member, isNext }: { member: YouthActivityRotationMember; is
     <li {...rowProps} className="flex items-center justify-between gap-2 rounded border border-rule/60 px-3 py-1.5 text-sm">
       <span className="flex items-center gap-2">
         <DragHandle {...handleProps} />
-        <span className={isNext ? "text-ink" : "text-ink-muted"}>{member.group_name}</span>
+        <span className={isThisMonth ? "text-ink" : "text-ink-muted"}>{member.group_name}</span>
       </span>
       <button
         type="button"

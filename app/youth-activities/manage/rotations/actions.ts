@@ -69,3 +69,23 @@ export async function setRotationGroupOrder(rotationId: string, orderedIds: stri
   revalidate();
   return {};
 }
+
+/** Each of the three rotations' own by-month anchor (migration 118) --
+ *  the real calendar month its lowest-sort_order member is assigned
+ *  to. Everything else cycles forward/backward from here; see
+ *  lib/data/month-rotation.ts's own doc comment. */
+export async function setRotationAnchorMonth(rotationId: string, anchorMonth: string): Promise<{ error?: string }> {
+  const denied = await requireYouthActivityPlanningFeature();
+  if (denied) return denied;
+  if (!anchorMonth) return { error: "Choose a month." };
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("youth_activity_rotations")
+    .update({ anchor_month: anchorMonth })
+    .eq("id", rotationId);
+  if (error) return { error: error.message };
+
+  revalidate();
+  return {};
+}
