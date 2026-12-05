@@ -21,8 +21,8 @@ import { ACTIVITY_CLASSES, combinedTypeForClass } from "@/lib/data/class-activit
  * = nothing generated -- individual-group weeks aren't built yet.
  */
 
-const ROTATION_KEYS = ["combined_ym", "combined_ym_yw", "combined_yw"] as const;
-type RotationKey = (typeof ROTATION_KEYS)[number];
+export const ROTATION_KEYS = ["combined_ym", "combined_ym_yw", "combined_yw"] as const;
+export type RotationKey = (typeof ROTATION_KEYS)[number];
 
 /** nth Wednesday of the month (1-5) -> which rotation applies, and the
  *  attendee-scope `group_name` to store (see migration 032's comment on
@@ -35,7 +35,7 @@ const NTH_WEDNESDAY_TO_ROTATION: Record<number, { key: RotationKey; groupName: s
   5: null,
 };
 
-const ROTATION_LABELS: Record<RotationKey, string> = {
+export const ROTATION_LABELS: Record<RotationKey, string> = {
   combined_ym: "Combined YM",
   combined_ym_yw: "Combined YM/YW",
   combined_yw: "Combined YW",
@@ -311,4 +311,65 @@ export async function fillYouthActivityPlaceholders(): Promise<void> {
   } catch {
     // Swallow -- see this function's own doc comment.
   }
+}
+
+export interface YouthActivityRotationMember {
+  id: string;
+  group_name: string;
+  sort_order: number;
+}
+
+export interface YouthActivityRotation {
+  id: string;
+  key: RotationKey;
+  label: string;
+  next_index: number;
+  members: YouthActivityRotationMember[];
+}
+
+/**
+ * The three combined-week rotations' own membership lists, read for
+ * `/youth-activities/manage/rotations` -- the user's own request,
+ * 2026-12-05: "please create rotation tables for the three youth
+ * combined activity types. these can live in youth activity
+ * planning. they will inform the planning group for youth activities
+ * going forward." Before this, correcting a rotation's base cycle
+ * meant editing `youth_activity_rotation_members` directly in
+ * Supabase (see this file's own `generateCombinedYouthActivities`,
+ * the one real reader/writer of this data) -- this closes that gap
+ * with the same drag-reorder UI every other rotation in this app
+ * already has (`/rotations`' own Rotation Order cards).
+ *
+ * Always returns exactly the 3 known rotations, in `ROTATION_KEYS`
+ * order, even if one is somehow missing from the database (it
+ * shouldn't be -- migration 032 seeds all three) -- an empty member
+ * list rather than a row silently missing from the page.
+ */
+export async function getYouthActivityRotations(): Promise<YouthActivityRotation[]> {
+  const supabase = await createClient();
+
+  const { data } = await supabase
+    .from("youth_activity_rotations")
+    .select("id, key, next_index, youth_activity_rotation_members(id, group_name, sort_order)")
+    .in("key", ROTATION_KEYS as unknown as string[]);
+
+  const rows = (data ?? []) as {
+    id: string;
+    key: RotationKey;
+    next_index: number;
+    youth_activity_rotation_members: YouthActivityRotationMember[] | null;
+  }[];
+  const byKey = new Map(rows.map((r) => [r.key, r]));
+
+  return ROTATION_KEYS.map((key) => {
+    const row = byKey.get(key);
+    const members = (row?.youth_activity_rotation_members ?? []).slice().sort((a, b) => a.sort_order - b.sort_order);
+    return {
+      id: row?.id ?? "",
+      key,
+      label: ROTATION_LABELS[key],
+      next_index: row?.next_index ?? 0,
+      members,
+    };
+  });
 }

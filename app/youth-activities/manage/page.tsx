@@ -65,6 +65,10 @@ export default async function YouthActivitiesManagePage() {
           title="Class Activities"
           href="/youth-activities/manage/classes"
         />
+        <Tile
+          title="Combined Activity Rotations"
+          href="/youth-activities/manage/rotations"
+        />
       </TileGrid>
 
       <GenerateYouthActivitiesForm />

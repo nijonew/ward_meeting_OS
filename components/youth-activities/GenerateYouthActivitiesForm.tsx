@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import Link from "next/link";
 import { generateYouthActivities } from "@/app/youth-activities/actions";
 
 const initialState: { error?: string; created?: number; skippedExisting?: number } = {};
@@ -20,8 +21,11 @@ export function GenerateYouthActivitiesForm() {
       </p>
       <p className="mt-2 text-xs text-ink-muted">
         This already happens on its own, about 8 weeks out, every time anyone views an activities
-        page &mdash; use this only to generate further ahead than that, or right after changing a
-        rotation&rsquo;s membership.
+        page &mdash; use this only to generate further ahead than that, or right after{" "}
+        <Link href="/youth-activities/manage/rotations" className="underline hover:text-ink">
+          changing a rotation&rsquo;s membership
+        </Link>
+        .
       </p>
 
       <form action={formAction} className="mt-4 flex flex-wrap items-center gap-3">

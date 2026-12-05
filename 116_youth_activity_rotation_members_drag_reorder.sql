@@ -1,0 +1,36 @@
+-- 116_youth_activity_rotation_members_drag_reorder.sql
+--
+-- Drops youth_activity_rotation_members' own `unique (rotation_id,
+-- sort_order)` constraint (migration 032), so its membership list can
+-- be reordered with the same shared `writeSortOrder` helper
+-- (lib/data/reorder.ts) every other drag-reorderable list in this app
+-- already uses -- the user's own request, 2026-12-05: "please create
+-- rotation tables for the three youth combined activity types."
+--
+-- `writeSortOrder` writes every row's new sort_order concurrently
+-- (`Promise.all`, one UPDATE per row, no shared transaction) on the
+-- theory that "a plain sort_order write has no shared pointer or
+-- ordering dependency between rows, so there's nothing to lose by not
+-- awaiting them one at a time" -- true for every other reorderable
+-- table in this app (meeting_planned_elements, sacrament_rabnm,
+-- sacrament_program_items, sacrament_announcement_pulls,
+-- meeting_templates, etc.), confirmed by grep: none of them has a
+-- unique constraint on sort_order at all. This table is the one
+-- exception, and under concurrent writes that genuinely risks a
+-- transient unique-constraint violation (row A moving away from
+-- sort_order 0 and row B moving into sort_order 0 can race, since each
+-- row's UPDATE is its own request). Dropping the constraint matches
+-- the convention every other list already follows, rather than adding
+-- a bespoke two-phase write just for this one table.
+--
+-- No data loss, no behavior change for the existing rotation engine
+-- (generateCombinedYouthActivities, lib/data/youth-activity-schedule.ts)
+-- -- it has always read members ordered by sort_order and indexed into
+-- that array by position, never by the literal sort_order value, so
+-- loosening this constraint changes nothing about how a rotation picks
+-- its next planning group.
+--
+-- Idempotent: safe to re-run (`drop constraint if exists`).
+
+alter table youth_activity_rotation_members
+  drop constraint if exists youth_activity_rotation_members_rotation_id_sort_order_key;

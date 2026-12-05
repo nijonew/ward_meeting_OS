@@ -7,7 +7,7 @@ publishing, announcements, youth activities.
 **Production domain (always test/verify here, never a Vercel preview URL):**
 https://ward-meeting-os.vercel.app
 
-## Current migration number: 115
+## Current migration number: 116
 
 This file was reconciled 2026-09-06 after two parallel sessions
 (`main` directly, and this repo's `claude/project-workflow-review-226b91`
@@ -2067,6 +2067,87 @@ avoid confusing the two.
   Table Admin grid.
 
 ## Known open items
+
+**Combined Activity Rotations gained a real editing page, migration
+`116`, not yet run, 2026-12-05.** The user's own request: "please
+create rotation tables for the three youth combined activity types.
+these can live in youth activity planning. they will inform the
+planning group for youth activities going forward. I will fill them
+in once created. then youth combined activities can be treated like
+the other events that are created on a rolling basis." Closes a gap
+this file has flagged since the rotation engine itself was first built
+(migration `032`, 2026-09-05): "No dedicated UI to reorder/edit the
+three rotations' membership lists... correcting the base cycle means
+updating `youth_activity_rotation_members` directly in Supabase."
+
+**The "rolling basis" half needs nothing further -- it's already
+built and already live.** `autoGenerateCombinedYouthActivities()`
+(`lib/data/youth-activity-schedule.ts`, wired in 2026-10-16) already
+generates Combined YM/Combined YM-YW/Combined YW activities on the
+same ~8-week rolling horizon as meetings, reading whatever each
+rotation's own member list and `next_index` currently say. This
+feature only had to make that list actually editable -- it changes no
+generation logic at all.
+
+**New `getYouthActivityRotations()`** (`lib/data/youth-activity-schedule.ts`,
+alongside newly-exported `ROTATION_KEYS`/`RotationKey`/`ROTATION_LABELS`,
+all three already private constants from the original 2026-09-05 build)
+-- one query joining `youth_activity_rotations` to its own
+`youth_activity_rotation_members`, always returning exactly the 3 real
+rotations in a fixed order (defaulting to an empty member list if a
+row is somehow missing, never erroring).
+
+**New `/youth-activities/manage/rotations`**, gated on
+`youth_activity_planning` -- same access this whole domain's other
+management pages already require, no new feature needed. Reached from
+a new tile on `/youth-activities/manage`, right next to "Class
+Activities." One card per rotation: its own "Next up" line, a drag-
+reorderable member list, and an "Add a class..." dropdown scoped via
+`classesForCombinedGroup(rotation.label)` (`lib/data/class-activities-shared.ts`,
+already existed for a different caller) minus whichever classes are
+already in that rotation -- Combined YM only ever offers
+Deacons/Teachers/Priests, Combined YW only the 3 YW classes, Combined
+YM/YW offers all 6, so a class can't accidentally end up in a
+rotation it doesn't actually attend.
+
+**New `app/youth-activities/manage/rotations/actions.ts`**
+(`addRotationGroup`/`removeRotationGroup`/`setRotationGroupOrder`) and
+**`components/youth-activities/RotationGroupList.tsx`** -- the
+identical drag-handle pattern Assignment Rotations' own
+`RotationMemberList.tsx` already uses (2026-10-31, "apply broadly
+everywhere!"), just reordering plain `group_name` strings instead of
+resolved people/callings; a separate component rather than reusing
+that one directly, since the two rotation engines are deliberately
+independent (see `youth-activity-schedule.ts`'s own top comment) and
+this one has no resolved display label to render. Dynamically
+imported on the page (`next/dynamic`), same `@dnd-kit`-out-of-the-
+shared-chunk convention as every other drag-reorderable list in this
+app.
+
+**Migration `116`** drops `youth_activity_rotation_members`'s own
+`unique (rotation_id, sort_order)` constraint (migration `032`'s
+original shape) -- found necessary, not assumed, by checking the
+shared `writeSortOrder()` helper (`lib/data/reorder.ts`) every other
+reorderable list in this app already calls: it writes every row's new
+`sort_order` concurrently (`Promise.all`, no shared transaction),
+which is only safe when nothing enforces uniqueness on that column --
+confirmed via grep that this table was the only one in the app that
+did. Dropping it matches the convention every other reorderable table
+already follows rather than giving this one table alone a bespoke
+two-phase write. Purely a constraint drop -- no data loss, and no
+behavior change for the existing rotation engine, which has always
+read members ordered by `sort_order` and indexed into that array by
+position, never compared against the literal value.
+
+Confirmed via `tsc`/`eslint`/`next build --webpack` only, same no-live-
+database-access gap as everything else in this project -- **confirm
+migration number `116` is actually free before running it**, then ask
+the user to fill in each of the three rotations on
+`/youth-activities/manage/rotations` (the user's own words: "I will
+fill them in once created") and confirm: adding/removing a class
+works, dragging to reorder sticks after a reload, and that the next
+upcoming Combined activity generated for each rotation picks up
+whichever class is actually first in its own saved order.
 
 **Site/browser-tab title made ward-specific, and the landing page's
 own title fixed to not say "Dashboard" -- no migration needed,
