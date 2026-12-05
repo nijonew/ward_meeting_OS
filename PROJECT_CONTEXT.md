@@ -2101,8 +2101,13 @@ row is somehow missing, never erroring).
 `youth_activity_planning` -- same access this whole domain's other
 management pages already require, no new feature needed. Reached from
 a new tile on `/youth-activities/manage`, right next to "Class
-Activities." One card per rotation: its own "Next up" line, a drag-
-reorderable member list, and an "Add a class..." dropdown scoped via
+Activities" -- **and, per the user's own immediate follow-up ("I am
+not sure where the manage hub is. I would prefer to have a tile on
+.../youth-activity-planning"), also from a second tile directly on
+`/youth-activity-planning` itself**, gated the same as "All-Youth
+Activity Cancellations" right next to it. One card per rotation: its
+own "Next up" line, a drag-reorderable member list, and an "Add a
+class..." dropdown scoped via
 `classesForCombinedGroup(rotation.label)` (`lib/data/class-activities-shared.ts`,
 already existed for a different caller) minus whichever classes are
 already in that rotation -- Combined YM only ever offers

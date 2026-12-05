@@ -47,6 +47,14 @@ import { getSessionUser, hasFeature } from "@/lib/supabase/get-session-user";
  * `/events`, or the de-emphasized text link at the bottom of this page),
  * just no longer a tile on this hub.
  *
+ * **"Combined Activity Rotations" added as its own tile, 2026-12-05**
+ * (the user's own request, right after that editing page was first
+ * built under `/youth-activities/manage/rotations`: "I am not sure
+ * where the manage hub is. I would prefer to have a tile on
+ * .../youth-activity-planning"). Gated the same as Activity
+ * Cancellations right next to it -- both are management actions, not
+ * something an ordinary youth leader browsing activities needs.
+ *
  * **"Youth Teaching Management" removed outright, 2026-11-08** (the
  * user's own request, moving teaching planning into "My meetings"/"My
  * calling" instead -- see `lib/data/nav-sections.ts`'s own comment for
@@ -90,6 +98,12 @@ export default async function YouthActivityPlanningPage() {
             title="Combined Young Men Activities"
             href="/youth-activities/combined-ym"
           />
+          {canManageActivities && (
+            <Tile
+              title="Combined Activity Rotations"
+              href="/youth-activities/manage/rotations"
+            />
+          )}
           {canManageActivities && (
             <Tile
               title="All-Youth Activity Cancellations"
