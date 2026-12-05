@@ -8,6 +8,7 @@ import type { CallableCallingItem } from "@/lib/data/calling-planning";
 import type { CallableRabnmItem } from "@/lib/data/sacrament-rabnm-planning";
 import type { PulledAnnouncement } from "@/lib/data/sacrament-announcements";
 import type { ReviewAnnouncement, PreviousMeetingMinutes } from "@/lib/data/meeting-review";
+import type { BuildingAssignmentReminder } from "@/lib/data/building-assignment";
 import { slotLabel } from "@/lib/data/sacrament-constants";
 import type { WardBusinessSectionKey } from "@/lib/data/ward-settings";
 
@@ -281,6 +282,11 @@ export interface AgendaRowInputs {
    *  which has neither element in its own catalog. */
   reviewAnnouncements: ReviewAnnouncement[];
   previousMinutes: PreviousMeetingMinutes | null;
+  /** Building Assignment Reminder (migration 117) -- "this month"/
+   *  "next month," resolved relative to this meeting's own scheduled
+   *  date. `{ thisMonth: null, nextMonth: null }` for Sacrament
+   *  Meeting, which has no such element in its own catalog. */
+  buildingAssignment: BuildingAssignmentReminder;
 }
 
 /** How many rows a repeatable element gets: what the meeting's own
@@ -314,6 +320,7 @@ export function buildAgendaRows({
   defaultPresidingId,
   reviewAnnouncements,
   previousMinutes,
+  buildingAssignment,
 }: AgendaRowInputs): AgendaRow[] {
   const rows: AgendaRow[] = [];
 
@@ -381,6 +388,25 @@ export function buildAgendaRows({
     }
     if (!isSacrament && key === "previous_meeting_minutes") {
       rows.push({ kind: "previous_meeting_minutes", id: el.id, label: el.label, minutes: previousMinutes });
+      continue;
+    }
+
+    // Building Assignment Reminder (migration 117, 2026-12-05) -- the
+    // user's own request: "a new reminders meeting element available
+    // in all non-sacrament meetings of what assignment is for this
+    // month and what assignment is for next month." Reuses the plain
+    // `banner` row kind (no fields of its own to save -- every bit of
+    // its content is computed from the Building Assignment Rotation
+    // Table Admin table, not stored per-meeting) rather than a new
+    // AgendaRow variant.
+    if (!isSacrament && key === "building_assignment_reminder") {
+      const { thisMonth, nextMonth } = buildingAssignment;
+      rows.push({
+        kind: "banner",
+        id: el.id,
+        label: el.label,
+        note: thisMonth || nextMonth ? `This month: ${thisMonth ?? "—"} · Next month: ${nextMonth ?? "—"}` : undefined,
+      });
       continue;
     }
 

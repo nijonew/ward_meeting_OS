@@ -7,7 +7,7 @@ publishing, announcements, youth activities.
 **Production domain (always test/verify here, never a Vercel preview URL):**
 https://ward-meeting-os.vercel.app
 
-## Current migration number: 116
+## Current migration number: 117
 
 This file was reconciled 2026-09-06 after two parallel sessions
 (`main` directly, and this repo's `claude/project-workflow-review-226b91`
@@ -2067,6 +2067,91 @@ avoid confusing the two.
   Table Admin grid.
 
 ## Known open items
+
+**New: a Building Assignment rotation, and a "Building Assignment
+Reminder" agenda element on every non-Sacrament meeting type,
+migration `117`, not yet run, 2026-12-05.** The user's own request:
+"please also add a building assignment rotation to the admin page.
+The data in this rotation table will end up being called into
+meetings in a new reminders meeting element available in all
+non-sacrament meetings of what assignment is for this month and what
+assignment is for next month." This is the "BLDG Assignment" column
+this file's own migration-073 history already flagged as having "no
+existing table in this schema holds anything like this at all --
+would need a genuinely new table."
+
+**"On the admin page" taken literally** -- two plain Table Admin
+tables (`/admin/building_assignment_rotation`,
+`/admin/building_assignment_rotation_members`), not a bespoke page
+the way the Combined Activity Rotations page was minutes earlier
+(migration 116) -- that's a genuinely different, drag-reorder-based
+engine for a different rotation; this one only needed a flat grid.
+Both share one feature, `table_admin_building_assignment_rotation`
+-- the same "two related tables, one feature" precedent `callings`/
+`calling_features` already established.
+
+- **`building_assignment_rotation`** -- a singleton settings row
+  (same shape as `ward_settings`), holding `anchor_month`: the
+  calendar month the member with the lowest Sort Order (below) is
+  assigned to. Seeded once, on migration, to whichever month the
+  migration happens to run in -- freely correctable afterward, same
+  as `ward_settings.ward_name`.
+- **`building_assignment_rotation_members`** -- the ordered list of
+  organizations/groups, plain text (no fixed vocabulary exists for
+  this anywhere in the app, same reasoning as every other admin-
+  facing vocabulary column in this project's own history). `sort_order`
+  is a plain editable number -- same precedent as `admin_select_options`/
+  `callings`, no drag-reorder UI needed for a flat Table Admin grid.
+
+**Deliberately a pure function of the calendar, not a stored/advanced
+pointer** like `rotations`/`youth_activity_rotations`' own
+`next_index` (both of which only ever advance when a real meeting or
+activity is actually generated) -- there's no monthly "occurrence" of
+any kind here to hang an advance-trigger on, so new
+`getBuildingAssignmentReminder(meetingDateIso)`
+(`lib/data/building-assignment.ts`) instead counts whole months away
+from the anchor and cycles through the member list via plain modulo
+arithmetic, entirely in TypeScript (string-sliced year/month, no
+`Date` object, no timezone involved at all) -- correct for any month,
+past or future, with zero cron/sweep infrastructure needed to keep it
+that way.
+
+**New `building_assignment_reminder` catalog element** (resolution_kind
+`'none'`, same shape as "Sacrament Administered"/"Recognize Music" --
+a computed cue with nothing stored per-meeting, since every bit of
+its content comes from the rotation above) seeded into Bishopric
+Meeting/Ward Council/Youth Council's default templates and already-
+seeded non-archived meetings of those three types, anchored right
+after Closing Prayer -- the last real element in each of their
+templates since migration 078, so nothing else needed shifting to
+make room. Lands inside the Closing section (`splitIntoSections`
+groups by adjacency to the nearest preceding divider), reading as a
+last, before-we-adjourn reminder. Reuses the plain `banner` `AgendaRow`
+kind (`lib/data/agenda-rows.ts`) rather than a new variant -- there's
+nothing to save through the grid, just a label plus a computed note
+("This month: `<group>` &middot; Next month: `<group>`"), resolved
+relative to the specific meeting's own scheduled date (not "today"),
+so planning one ahead of time shows the right two months for when it
+actually happens. Both `app/meetings/[id]/planning/page.tsx` (the
+editable agenda grid) and `app/meetings/[id]/archived/page.tsx` (the
+read-only calling-based viewer) special-case this key before their
+generic per-`resolution_kind` switch, same convention already used for
+Recognize Music/Ward Business/Announcements/Review's own two elements
+-- without it, the generic "none" fallback would just show the bare
+label with nothing underneath.
+
+Confirmed via `tsc`/`eslint`/`next build --webpack` only, same no-live-
+database-access gap as everything else in this project -- **confirm
+migration number `117` is actually free before running it**, then ask
+the user to: grant `table_admin_building_assignment_rotation` to
+whoever should manage this; add the real groups/organizations to
+Building Assignment Rotation Members (with the right Sort Order) and
+correct Building Assignment Rotation's own Anchor Month to match
+whichever real month the first one is actually assigned to; and then
+check a Bishopric Meeting/Ward Council/Youth Council's own Planning
+page and archived/read-only view both show "Building Assignment
+Reminder" near the end of the agenda with the correct this-month/
+next-month groups, updating correctly across a real month boundary.
 
 **Combined Activity Rotations gained a real editing page, migration
 `116`, not yet run, 2026-12-05.** The user's own request: "please

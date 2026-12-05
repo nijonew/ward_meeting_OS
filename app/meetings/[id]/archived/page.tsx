@@ -19,6 +19,7 @@ import { getVisibleMeetingTypesForUser } from "@/lib/data/meeting-type-access";
 import { getAnnouncementsByPlannedElement, type PulledAnnouncement } from "@/lib/data/sacrament-announcements";
 import { splitIntoSections } from "@/lib/data/agenda-rows";
 import { getAnnouncementsForMeetingReview, getPreviousMeetingMinutes } from "@/lib/data/meeting-review";
+import { getBuildingAssignmentReminder } from "@/lib/data/building-assignment";
 import { getTitlePrefixesForAssignments, formatTitleLastName } from "@/lib/data/person-display";
 import { NotesEditToggle } from "@/components/meetings/NotesEditToggle";
 import { BishopricMinutesForm } from "@/components/bishopric/BishopricMinutesForm";
@@ -303,12 +304,13 @@ export default async function ArchivedMeetingPage({
   // Same sectioned layout as Planning (2026-10-19) -- see that page's
   // own comment and splitIntoSections's doc comment in agenda-rows.ts.
   const collaborativeSections = !isSacrament ? splitIntoSections(templateElements) : [];
-  const [reviewAnnouncements, previousMinutes] = !isSacrament
+  const [reviewAnnouncements, previousMinutes, buildingAssignmentReminder] = !isSacrament
     ? await Promise.all([
         getAnnouncementsForMeetingReview(meetingId, meeting.meetingType),
         getPreviousMeetingMinutes(meeting.meetingType, meeting.date),
+        getBuildingAssignmentReminder(meeting.date),
       ])
-    : [[], null];
+    : [[], null, { thisMonth: null, nextMonth: null }];
 
   const renderedMusicKinds = new Set<string>();
   const renderedSlotKinds = new Set<string>();
@@ -380,6 +382,25 @@ export default async function ArchivedMeetingPage({
       return (
         <Row key={el.id} label={el.label}>
           {previousMinutes ? <Note>{previousMinutes.text}</Note> : <Empty />}
+        </Row>
+      );
+    }
+
+    // Building Assignment Reminder (migration 117, 2026-12-05) -- same
+    // reasoning as the two cases just above: catalogued as
+    // resolution_kind 'none', so without this the generic switch below
+    // would just show the bare label with nothing underneath.
+    if (!isSacrament && el.key === "building_assignment_reminder") {
+      const { thisMonth, nextMonth } = buildingAssignmentReminder;
+      return (
+        <Row key={el.id} label={el.label}>
+          {thisMonth || nextMonth ? (
+            <Plain>
+              This month: {thisMonth ?? "—"} &middot; Next month: {nextMonth ?? "—"}
+            </Plain>
+          ) : (
+            <Empty />
+          )}
         </Row>
       );
     }

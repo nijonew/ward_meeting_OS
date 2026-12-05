@@ -21,6 +21,7 @@ import { meetingFeature } from "@/lib/data/meeting-features";
 import { getEligiblePeopleByElementKey, getMeetingAttendeePeople } from "@/lib/data/rotations";
 import { buildAgendaRows, splitIntoSections, type AgendaRow } from "@/lib/data/agenda-rows";
 import { getAnnouncementsForMeetingReview, getPreviousMeetingMinutes } from "@/lib/data/meeting-review";
+import { getBuildingAssignmentReminder } from "@/lib/data/building-assignment";
 import { getSacramentProgramItems, resolveProgramItems } from "@/lib/data/sacrament-program";
 import { getHymnalIndex } from "@/lib/data/hymnal";
 import { getVisitingAuthorities } from "@/lib/data/visiting-authorities";
@@ -354,12 +355,13 @@ export default async function PlanningViewPage({
   // (Announcements by where_announced, previous meeting's Minutes) is
   // synthesized here, not stored as a catalog row.
   const collaborativeSections = !isSacrament ? splitIntoSections(templateElements) : [];
-  const [reviewAnnouncements, previousMinutes] = !isSacrament
+  const [reviewAnnouncements, previousMinutes, buildingAssignment] = !isSacrament
     ? await Promise.all([
         getAnnouncementsForMeetingReview(meetingId, meeting.meetingType),
         getPreviousMeetingMinutes(meeting.meetingType, meeting.date),
+        getBuildingAssignmentReminder(meeting.date),
       ])
-    : [[], null];
+    : [[], null, { thisMonth: null, nextMonth: null }];
 
   // Agenda Items and Ward Business are the two elements with a real
   // add/review section of their own (this page and /meetings/[id]/ward-
@@ -462,6 +464,7 @@ export default async function PlanningViewPage({
     defaultPresidingId,
     reviewAnnouncements,
     previousMinutes,
+    buildingAssignment,
   };
 
   const openingRows: AgendaRow[] = isSacrament

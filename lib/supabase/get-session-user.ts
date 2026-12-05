@@ -141,7 +141,8 @@ export type Feature =
   | "table_admin_youth_class_teachers"
   | "table_admin_feedback"
   | "table_admin_speaker_prayer_history_import"
-  | "table_admin_teaching_assignments";
+  | "table_admin_teaching_assignments"
+  | "table_admin_building_assignment_rotation";
 
 export interface SessionProfile {
   features: Set<Feature>;
