@@ -391,3 +391,63 @@ oracleProperty({
   },
   check: (_input, trace, expected) => differs("weekly date", "first eligible weekday", trace[0]?.value, expected) ?? pass,
 });
+
+oracleProperty({
+  id: "reminder-daily-and-monthly-occurrences",
+  owns: ["lib/data/reminder-rules.ts#nextReminderOccurrence"],
+  law: {
+    statement: "Daily reminders recur on every date. Monthly reminders recur only on the selected day of the month or occurrence of a weekday. The next occurrence is on or after the start and today, and on or before expiration.",
+    authority: "The daily, monthly day, and monthly weekday choices in ReminderForm and the recurrence date contract in cadence.ts.",
+    limits: "Uses valid saved recurrence fields. A selected day or weekday occurrence can be absent in some months.",
+  },
+  histories: {
+    arbitrary: fc.record({
+      start: dayIndex,
+      delay: fc.integer({ min: -45, max: 400 }),
+      until: fc.option(fc.integer({ min: 0, max: 600 })),
+      pattern: fc.oneof(
+        fc.record({ type: fc.constant("daily" as const) }),
+        fc.record({ type: fc.constant("monthly_day_of_month" as const), day: fc.integer({ min: 1, max: 31 }) }),
+        fc.record({ type: fc.constant("monthly_nth_weekday" as const), weekday: fc.integer({ min: 0, max: 6 }), nth: fc.integer({ min: 1, max: 5 }) }),
+      ),
+    }),
+    fixed: [
+      { name: "short months omit the 31st", history: { start: 0, delay: 31, until: null, pattern: { type: "monthly_day_of_month", day: 31 } } },
+      { name: "months without a fifth Monday", history: { start: 0, delay: 30, until: null, pattern: { type: "monthly_nth_weekday", weekday: 1, nth: 5 } } },
+      { name: "daily starts on the expiration date", history: { start: 10, delay: -5, until: 0, pattern: { type: "daily" } } },
+      { name: "no days remain after expiration", history: { start: 10, delay: 6, until: 5, pattern: { type: "daily" } } },
+    ],
+    runs: 150,
+    fixedSeeds: [47],
+  },
+  model: ({ start, delay, until, pattern }) => {
+    const first = Math.max(start, start + delay);
+    const last = until === null ? first + 366 : start + until;
+    for (let index = first; index <= last; index++) {
+      const day = utcDay(index);
+      if (pattern.type === "daily" ||
+          (pattern.type === "monthly_day_of_month" && day.getUTCDate() === pattern.day) ||
+          (pattern.type === "monthly_nth_weekday" && day.getUTCDay() === pattern.weekday && Math.ceil(day.getUTCDate() / 7) === pattern.nth)) {
+        return iso(index);
+      }
+    }
+    return null;
+  },
+  driver: ({ start, delay, until, pattern }, observe) => {
+    let occurrence: string | null;
+    try {
+      occurrence = nextReminderOccurrence({
+        ...reminder, is_recurring: true, start_date: iso(start), expiration_date: until === null ? null : iso(start + until),
+        recurrence_type: pattern.type,
+        recurrence_day_of_month: pattern.type === "monthly_day_of_month" ? pattern.day : null,
+        recurrence_day_of_week: pattern.type === "monthly_nth_weekday" ? pattern.weekday : null,
+        recurrence_nth_occurrence: pattern.type === "monthly_nth_weekday" ? pattern.nth : null,
+      }, iso(start + delay));
+    } catch (error) {
+      observe("occurrence", { exception: error instanceof Error ? error.name : String(error) });
+      return;
+    }
+    observe("occurrence", occurrence);
+  },
+  check: (_input, trace, expected) => differs("occurrence", "daily and monthly date bounds", trace[0]?.value, expected) ?? pass,
+});
