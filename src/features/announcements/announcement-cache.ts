@@ -1,6 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 
 export const announcementsKey = ["announcements"] as const;
+export const announcementInboxKey = [...announcementsKey, "inbox"] as const;
 
 export async function invalidateAnnouncementViews(client: QueryClient) {
   await Promise.all([

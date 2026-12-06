@@ -8,6 +8,7 @@ import { toJSON } from "seroval";
 import nodemailer from "nodemailer";
 import { buildAgendaPatch } from "../lib/data/agenda-form-fields.ts";
 import { invalidateAnnouncementGrids, invalidateAnnouncementViews } from "../src/features/announcements/announcement-cache.ts";
+import { invalidateAgendaGrids, invalidateAgendaViews } from "../src/features/meetings/meeting-cache.ts";
 
 test("announcement writes invalidate public, planner, and grid caches", async () => {
   const client = new QueryClient();
@@ -28,6 +29,28 @@ test("announcement writes invalidate public, planner, and grid caches", async ()
 });
 
 const programId = "9ac06f74-5280-42a8-8fdb-aac325bbbc20";
+
+test("agenda assignments refresh the inbox, dashboard, grid, and destination meeting", async () => {
+  const client = new QueryClient();
+  const affected = [
+    ["announcements", "inbox"], ["meeting-dashboard", { past: false }],
+    ["admin-grid-page", "agenda_items", "admin"], ["admin-grid", "agenda_items", "admin"],
+    ["meetings", programId, "collaborative"],
+  ];
+  const otherMeeting = ["meetings", "other-meeting", "collaborative"];
+  const publicAnnouncements = ["announcements", "public"];
+  for (const key of [...affected, otherMeeting, publicAnnouncements]) client.setQueryData(key, "before the assignment");
+
+  await Promise.all([invalidateAgendaViews(client, [programId]), invalidateAgendaGrids(client)]);
+
+  for (const key of affected) assert.equal(client.getQueryState(key)?.isInvalidated, true, key.join("/"));
+  assert.equal(client.getQueryState(otherMeeting)?.isInvalidated, false);
+  assert.equal(client.getQueryState(publicAnnouncements)?.isInvalidated, false);
+
+  await invalidateAgendaViews(client, "all");
+  assert.equal(client.getQueryState(otherMeeting)?.isInvalidated, true);
+  client.clear();
+});
 const bishopricId = "9ac06f74-5280-42a8-8fdb-aac325bbbc24";
 const newCouncilId = "9ac06f74-5280-42a8-8fdb-aac325bbbc25";
 const historyPersonId = "9ac06f74-5280-42a8-8fdb-aac325bbbc34";

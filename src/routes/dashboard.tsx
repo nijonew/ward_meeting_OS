@@ -4,6 +4,7 @@ import { createFileRoute, Link, useLocation } from "@tanstack/react-router";
 import { useState } from "react";
 import { assignDashboardAgenda, dashboardSearch, getMeetingDashboard, updateDashboardMeeting, type MeetingDashboardUpdate } from "@/src/features/meetings/dashboard.functions";
 import { meetingDashboardKey, meetingKey } from "@/src/features/meetings/meeting.queries";
+import { invalidateAgendaGrids, invalidateAgendaViews } from "@/src/features/meetings/meeting-cache";
 import { MEETING_TYPE_LABELS } from "@/lib/types";
 
 const dateFormatter = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
@@ -72,8 +73,8 @@ function MeetingDashboard() {
     mutationFn: (input: { itemId: string; meetingId: string }) => assignDashboardAgenda({ data: input }),
     onSettled: async (_result, _error, { meetingId }) => {
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: meetingDashboardKey }),
-        queryClient.invalidateQueries({ queryKey: meetingKey(meetingId) }),
+        invalidateAgendaViews(queryClient, [meetingId]),
+        invalidateAgendaGrids(queryClient),
       ]);
     },
   });

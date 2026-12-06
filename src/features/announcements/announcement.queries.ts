@@ -1,14 +1,14 @@
 import { queryOptions } from "@tanstack/react-query";
 import { getAnnouncementEditor, getAnnouncementInbox } from "./announcement-manager.functions";
 import { listPublicAnnouncements } from "./public-announcements.functions";
-import { announcementsKey } from "./announcement-cache";
+import { announcementInboxKey, announcementsKey } from "./announcement-cache";
 
 export const publicAnnouncementsQuery = queryOptions({
   queryKey: [...announcementsKey, "public"],
   queryFn: () => listPublicAnnouncements(),
 });
 export const announcementInboxQuery = queryOptions({
-  queryKey: [...announcementsKey, "inbox"],
+  queryKey: announcementInboxKey,
   queryFn: () => getAnnouncementInbox(),
 });
 

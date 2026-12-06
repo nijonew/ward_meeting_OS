@@ -4,7 +4,7 @@ import { useState } from "react";
 import { updateAnnouncementInbox, type InboxUpdate } from "@/src/features/announcements/announcement-manager.functions";
 import { invalidateAnnouncementGrids, invalidateAnnouncementViews } from "@/src/features/announcements/announcement-cache";
 import { announcementInboxQuery } from "@/src/features/announcements/announcement.queries";
-import { meetingDashboardKey } from "@/src/features/meetings/meeting.queries";
+import { invalidateAgendaGrids, invalidateAgendaViews } from "@/src/features/meetings/meeting-cache";
 
 export const Route = createFileRoute("/announcements/")({
   loader: async ({ location, context }) => {
@@ -45,8 +45,8 @@ function AnnouncementsInbox() {
         await Promise.all([invalidateAnnouncementViews(client), invalidateAnnouncementGrids(client)]);
       } else {
         await Promise.all([
-          client.invalidateQueries(announcementInboxQuery),
-          client.invalidateQueries({ queryKey: meetingDashboardKey }),
+          invalidateAgendaViews(client, []),
+          invalidateAgendaGrids(client),
         ]);
       }
     },

@@ -3,7 +3,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useState } from "react";
 import { AGENDA_TIME_OPTIONS } from "@/lib/data/agenda-submission";
 import { getAgendaSubmissionOptions, submitAgenda } from "@/src/features/submissions/agenda.functions";
-import { meetingDashboardKey, meetingKey } from "@/src/features/meetings/meeting.queries";
+import { invalidateAgendaGrids, invalidateAgendaViews } from "@/src/features/meetings/meeting-cache";
 
 const optionsQuery = queryOptions({ queryKey: ["agenda-submission-options"], queryFn: () => getAgendaSubmissionOptions() });
 const fieldClass = "rounded border border-rule bg-surface px-3 py-2 text-base";
@@ -28,9 +28,9 @@ function AgendaSubmission() {
         ? rows.filter((row) => result.failed.some((target) => target.slug === row.slug && target.date === row.date))
         : [{ key: crypto.randomUUID(), slug: "", date: "" }]);
       await Promise.all([
-        ...result.meetingIds.map((id) => queryClient.invalidateQueries({ queryKey: meetingKey(id) })),
+        invalidateAgendaViews(queryClient, result.meetingIds),
+        invalidateAgendaGrids(queryClient),
         queryClient.invalidateQueries({ queryKey: ["calendar"] }),
-        queryClient.invalidateQueries({ queryKey: meetingDashboardKey }),
       ]);
     },
   });

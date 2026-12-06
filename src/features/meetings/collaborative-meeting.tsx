@@ -9,6 +9,7 @@ import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-q
 import { Link, Navigate } from "@tanstack/react-router";
 import { formatAnnouncementDate } from "@/lib/data/announcement-schedule";
 import { addCollaborativeActionItem, editCollaborativeAgendaStructure, saveCollaborativeNotes, saveCollaborativeReviewOrder, setCollaborativeActionItem, updateCollaborativeAgenda, type CollaborativeAgendaUpdate } from "./collaborative.functions";
+import { invalidateAgendaGrids, invalidateAgendaViews } from "./meeting-cache";
 import { collaborativeQuery, meetingKey } from "./meeting.queries";
 
 export function CollaborativeMeeting({ id, planning = false }: { id: string; planning?: boolean }) {
@@ -47,7 +48,7 @@ export function CollaborativeMeeting({ id, planning = false }: { id: string; pla
       if ((error || result?.error) && snapshot && queryClient.getQueryData(query.queryKey) === snapshot.updated) {
         queryClient.setQueryData(query.queryKey, snapshot.previous);
       }
-      await queryClient.invalidateQueries({ queryKey: meetingKey(id) });
+      await Promise.all([invalidateAgendaViews(queryClient, [id]), invalidateAgendaGrids(queryClient)]);
     },
   });
 
@@ -114,7 +115,7 @@ export function CollaborativeMeeting({ id, planning = false }: { id: string; pla
       if ((error || result?.error) && snapshot && queryClient.getQueryData(query.queryKey) === snapshot.updated) {
         queryClient.setQueryData(query.queryKey, snapshot.previous);
       }
-      await queryClient.invalidateQueries({ queryKey: meetingKey(id) });
+      await Promise.all([invalidateAgendaViews(queryClient, [id]), invalidateAgendaGrids(queryClient)]);
     },
   });
 
