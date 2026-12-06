@@ -6,7 +6,7 @@ oracleProperty({
   id: "agenda-planning-checkbox-write",
   owns: ["lib/data/agenda-grid-write.ts#writeAgendaGrid"],
   law: {
-    statement: "A submitted checkbox stores its final value, skips unchanged values, and leaves unrelated planning columns alone.",
+    statement: "A submitted stake business checkbox stores its final value, skips unchanged values, and leaves publication settings alone.",
     authority: "Save All Changes only writes submitted agenda fields and checkbox controls submit a hidden value followed by any checked value.",
     limits: "Checks the planning patch request only, using a Supabase response fixture.",
   },
@@ -16,10 +16,9 @@ oracleProperty({
         [true, false].map((publicStored) => ({ stored, checked, submitted, publicChoice, publicStored })))),
     ),
   ),
-  model: ({ stored, checked, submitted, publicChoice, publicStored }) => {
+  model: ({ stored, checked, submitted }) => {
     const edits = [
       ...(submitted && stored !== checked ? [["has_stake_business", checked]] : []),
-      ...(publicChoice !== null && publicChoice !== publicStored ? [["ready_for_public", publicChoice]] : []),
     ];
     return edits.length ? [{ meeting_id: "fixture-meeting", ...Object.fromEntries(edits) }] : [];
   },

@@ -23,7 +23,7 @@ export function agendaFieldGroups(row: AgendaRow): Record<string, string>[] {
         { [row.organistPersonField]: row.organistValue, [row.organistGuestField]: row.organistGuestValue },
       ];
     case "stake_business":
-      return [{ [row.toggleField]: row.hasStakeBusiness ? "on" : "", [row.announcerField]: row.announcerValue }];
+      return [{ [row.toggleField]: row.hasStakeBusiness ? "on" : "" }, { [row.announcerField]: row.announcerValue }];
     default:
       return [];
   }

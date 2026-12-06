@@ -32,7 +32,7 @@ test("agenda patches leave unchanged groups alone when a field is omitted", () =
   assert.deepEqual(JSON.parse(cleared.get("agenda_baseline")), { "note::devotional::text": "Original note" });
 });
 
-test("agenda note and speaker topic edits submit only the independently editable field", () => {
+test("agenda edits submit only the independently editable field", () => {
   const cases = [
     {
       row: { kind: "person_text", personField: "note::devotional::person", personValue: "assigned",
@@ -44,6 +44,11 @@ test("agenda note and speaker topic edits submit only the independently editable
         guestField: "speaker::adults::speaker_1::guest", guestValue: "",
         topicField: "speaker::adults::speaker_1::topic", topicValue: "Original" },
       field: "speaker::adults::speaker_1::topic",
+    },
+    {
+      row: { kind: "stake_business", toggleField: "planning::has_stake_business", hasStakeBusiness: true,
+        announcerField: "planning::stake_business", announcerValue: "Original" },
+      field: "planning::stake_business",
     },
   ];
   for (const { row, field } of cases) {

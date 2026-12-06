@@ -12,12 +12,7 @@ type SpeakerTable = "sacrament_speakers_adults" | "sacrament_speakers_youth";
  *  savePlanningInfo in app/meetings/[id]/planning/actions.ts), not
  *  this grid. */
 const PLANNING_TEXT_COLUMNS = new Set(["stake_business", "recognitions"]);
-/** Checkbox columns need boolean parsing, not the text allowlist's
- *  trim-or-null handling -- has_stake_business (2026-09-09) was the
- *  first of these; ready_for_public (2026-10-04, the "ready for
- *  public viewing" checkbox at the bottom of the closing grid half,
- *  reworded from "public consumption" 2026-10-11) is the second. */
-const PLANNING_BOOLEAN_COLUMNS = new Set(["has_stake_business", "ready_for_public"]);
+const PLANNING_BOOLEAN_COLUMNS = new Set(["has_stake_business"]);
 
 interface MusicPatch {
   type: string;
@@ -51,7 +46,7 @@ interface SpeakerPatch {
  *     person_role element still uses the bare one-part form above.)
  *   note::<elementKey>::person|text          -> meeting_element_notes
  *   planning::stake_business|recognitions    -> sacrament_planning (text)
- *   planning::has_stake_business|ready_for_public -> sacrament_planning (boolean)
+ *   planning::has_stake_business -> sacrament_planning (boolean)
  *   music::<type>::<slot|->::number|title|performer -> sacrament_music
  *   speaker::<adults|youth>::<slot>::person|guest|topic -> sacrament_speakers_*
  *
