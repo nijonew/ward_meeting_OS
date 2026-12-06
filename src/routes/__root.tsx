@@ -58,7 +58,7 @@ function SiteLayout() {
         {signedIn ? (
           <button type="button" onClick={() => logout.mutate()} disabled={logout.isPending}>Sign out</button>
         ) : (
-          <Link to="/login" preload={false}>Sign in</Link>
+          <Link to="/login" search={{ error: undefined }} preload={false}>Sign in</Link>
         )}
       </header>
       {logout.isError && <p role="alert">Could not sign out. Try again.</p>}

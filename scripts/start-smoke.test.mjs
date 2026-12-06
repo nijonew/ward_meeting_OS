@@ -14,7 +14,7 @@ const announcement = {
   recurrence: null,
 };
 
-test("Start renders public announcements through a read-only anonymous request", async () => {
+test("Start serves public announcements and account routes", async () => {
   const requests = [];
   const upstream = createServer((req, res) => {
     const url = new URL(req.url, "http://localhost");
@@ -30,6 +30,13 @@ test("Start renders public announcements through a read-only anonymous request",
         { ...announcement, id: "expired", title: "Expired notice", start_date: "2000-01-01" },
         { ...announcement, id: "ongoing", title: "Ongoing notice", start_date: "2000-01-01", recurrence: "weekly" },
       ]));
+      return;
+    }
+    if (url.pathname === "/auth/v1/verify" && req.method === "POST") {
+      const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
+      const user = { id: "9ac06f74-5280-42a8-8fdb-aac325bbbc19", aud: "authenticated" };
+      const token = `${encode({ alg: "HS256" })}.${encode({ sub: user.id, exp: Math.floor(Date.now() / 1000) + 3600 })}.Zml4dHVyZQ`;
+      res.end(JSON.stringify({ access_token: token, refresh_token: "fixture", expires_in: 3600, user }));
       return;
     }
     res.writeHead(404).end("{}");
@@ -64,6 +71,29 @@ test("Start renders public announcements through a read-only anonymous request",
     const login = await app.fetch(new Request("http://localhost/login"));
     assert.equal(login.status, 200);
     assert.match(await login.text(), /autocomplete="current-password"/i);
+
+    for (const [path, action] of [
+      ["/auth/request-access", "Confirm password"],
+      ["/auth/reset-password", "Send reset link"],
+    ]) {
+      const form = await app.fetch(new Request(`http://localhost${path}`));
+      assert.equal(form.status, 200);
+      assert.ok((await form.text()).includes(action));
+    }
+
+    for (const path of ["/auth/callback", "/auth/confirm?token_hash=fixture&type=invalid", "/auth/update-password"]) {
+      const invalid = await app.fetch(new Request(`http://localhost${path}`));
+      assert.ok(invalid.status >= 300 && invalid.status < 400);
+      assert.equal(new URL(invalid.headers.get("Location"), "http://localhost").pathname, "/login");
+      assert.equal(new URL(invalid.headers.get("Location"), "http://localhost").searchParams.get("error"), "invalid_link");
+    }
+
+    const confirmed = await app.fetch(new Request(
+      "http://localhost/auth/confirm?token_hash=fixture&type=recovery",
+    ));
+    assert.equal(confirmed.status, 303);
+    assert.equal(new URL(confirmed.headers.get("Location")).pathname, "/auth/update-password");
+    assert.ok(confirmed.headers.getSetCookie().some((cookie) => /HttpOnly/i.test(cookie)));
 
     const missing = await app.fetch(new Request("http://localhost/unknown-page"));
     assert.equal(missing.status, 404);

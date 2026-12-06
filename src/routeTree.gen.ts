@@ -12,6 +12,11 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AnnouncementsPublicRouteImport } from './routes/announcements.public'
+import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
+import { Route as AuthConfirmRouteImport } from './routes/auth.confirm'
+import { Route as AuthRequestAccessRouteImport } from './routes/auth.request-access'
+import { Route as AuthResetPasswordRouteImport } from './routes/auth.reset-password'
+import { Route as AuthUpdatePasswordRouteImport } from './routes/auth.update-password'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -28,35 +33,105 @@ const AnnouncementsPublicRoute = AnnouncementsPublicRouteImport.update({
   path: '/announcements/public',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthCallbackRoute = AuthCallbackRouteImport.update({
+  id: '/auth/callback',
+  path: '/auth/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthConfirmRoute = AuthConfirmRouteImport.update({
+  id: '/auth/confirm',
+  path: '/auth/confirm',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthRequestAccessRoute = AuthRequestAccessRouteImport.update({
+  id: '/auth/request-access',
+  path: '/auth/request-access',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthResetPasswordRoute = AuthResetPasswordRouteImport.update({
+  id: '/auth/reset-password',
+  path: '/auth/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthUpdatePasswordRoute = AuthUpdatePasswordRouteImport.update({
+  id: '/auth/update-password',
+  path: '/auth/update-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/announcements/public': typeof AnnouncementsPublicRoute
+  '/auth/callback': typeof AuthCallbackRoute
+  '/auth/confirm': typeof AuthConfirmRoute
+  '/auth/request-access': typeof AuthRequestAccessRoute
+  '/auth/reset-password': typeof AuthResetPasswordRoute
+  '/auth/update-password': typeof AuthUpdatePasswordRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/announcements/public': typeof AnnouncementsPublicRoute
+  '/auth/callback': typeof AuthCallbackRoute
+  '/auth/confirm': typeof AuthConfirmRoute
+  '/auth/request-access': typeof AuthRequestAccessRoute
+  '/auth/reset-password': typeof AuthResetPasswordRoute
+  '/auth/update-password': typeof AuthUpdatePasswordRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/announcements/public': typeof AnnouncementsPublicRoute
+  '/auth/callback': typeof AuthCallbackRoute
+  '/auth/confirm': typeof AuthConfirmRoute
+  '/auth/request-access': typeof AuthRequestAccessRoute
+  '/auth/reset-password': typeof AuthResetPasswordRoute
+  '/auth/update-password': typeof AuthUpdatePasswordRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login' | '/announcements/public'
+  fullPaths:
+    | '/'
+    | '/login'
+    | '/announcements/public'
+    | '/auth/callback'
+    | '/auth/confirm'
+    | '/auth/request-access'
+    | '/auth/reset-password'
+    | '/auth/update-password'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/login' | '/announcements/public'
-  id: '__root__' | '/' | '/login' | '/announcements/public'
+  to:
+    | '/'
+    | '/login'
+    | '/announcements/public'
+    | '/auth/callback'
+    | '/auth/confirm'
+    | '/auth/request-access'
+    | '/auth/reset-password'
+    | '/auth/update-password'
+  id:
+    | '__root__'
+    | '/'
+    | '/login'
+    | '/announcements/public'
+    | '/auth/callback'
+    | '/auth/confirm'
+    | '/auth/request-access'
+    | '/auth/reset-password'
+    | '/auth/update-password'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   LoginRoute: typeof LoginRoute
   AnnouncementsPublicRoute: typeof AnnouncementsPublicRoute
+  AuthCallbackRoute: typeof AuthCallbackRoute
+  AuthConfirmRoute: typeof AuthConfirmRoute
+  AuthRequestAccessRoute: typeof AuthRequestAccessRoute
+  AuthResetPasswordRoute: typeof AuthResetPasswordRoute
+  AuthUpdatePasswordRoute: typeof AuthUpdatePasswordRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -82,6 +157,41 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AnnouncementsPublicRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/auth/callback': {
+      id: '/auth/callback'
+      path: '/auth/callback'
+      fullPath: '/auth/callback'
+      preLoaderRoute: typeof AuthCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth/confirm': {
+      id: '/auth/confirm'
+      path: '/auth/confirm'
+      fullPath: '/auth/confirm'
+      preLoaderRoute: typeof AuthConfirmRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth/request-access': {
+      id: '/auth/request-access'
+      path: '/auth/request-access'
+      fullPath: '/auth/request-access'
+      preLoaderRoute: typeof AuthRequestAccessRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth/reset-password': {
+      id: '/auth/reset-password'
+      path: '/auth/reset-password'
+      fullPath: '/auth/reset-password'
+      preLoaderRoute: typeof AuthResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth/update-password': {
+      id: '/auth/update-password'
+      path: '/auth/update-password'
+      fullPath: '/auth/update-password'
+      preLoaderRoute: typeof AuthUpdatePasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -89,6 +199,11 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   LoginRoute: LoginRoute,
   AnnouncementsPublicRoute: AnnouncementsPublicRoute,
+  AuthCallbackRoute: AuthCallbackRoute,
+  AuthConfirmRoute: AuthConfirmRoute,
+  AuthRequestAccessRoute: AuthRequestAccessRoute,
+  AuthResetPasswordRoute: AuthResetPasswordRoute,
+  AuthUpdatePasswordRoute: AuthUpdatePasswordRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
