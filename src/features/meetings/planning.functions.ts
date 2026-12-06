@@ -1,0 +1,114 @@
+import { createServerFn } from "@tanstack/react-start";
+import { setResponseHeader } from "@tanstack/react-start/server";
+import { meetingFeature } from "@/lib/data/meeting-features";
+import { readActivePeople } from "@/lib/data/people-read";
+import { writeProgramSpeaker } from "@/lib/data/program-speaker-write";
+import { readSacramentPlanningData } from "@/lib/data/sacrament-planning-read";
+import { readSacramentProgramItems } from "@/lib/data/sacrament-program-read";
+import { resolveProgramItems } from "@/lib/data/sacrament-program-shared";
+import { hasFeature, readSessionUser } from "@/lib/supabase/session-user";
+import type { MeetingTypeSlug } from "@/lib/types";
+import { createSessionClient } from "@/src/supabase.server";
+
+const uuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
+
+function readMeetingId(input: unknown) {
+  if (typeof input !== "string" || !uuid.test(input)) throw new Error("Invalid meeting.");
+  return input;
+}
+
+async function planningContext(id: string) {
+  setResponseHeader("Cache-Control", "private, no-store");
+  const supabase = createSessionClient();
+  const { user, profile } = await readSessionUser(supabase);
+  if (!user) return { status: "signed-out" } as const;
+
+  const { data, error } = await supabase.from("meetings")
+    .select("id, date, stage, cancelled, cancellation_note, meeting_types!inner(slug, name)")
+    .eq("id", id).maybeSingle();
+  if (error) throw new Error("Could not load this meeting.");
+  if (!data) return { status: "missing" } as const;
+  const relation: { slug: string; name: string } | { slug: string; name: string }[] | null = data.meeting_types;
+  const type = Array.isArray(relation) ? relation[0] : relation;
+  if (!type) return { status: "missing" } as const;
+
+  const slug = type.slug as MeetingTypeSlug;
+  const isSacrament = slug === "sacrament-meeting";
+  if (!hasFeature(profile, meetingFeature(slug, "planning"))) {
+    if (!isSacrament) return { status: "unavailable" } as const;
+    return { status: hasFeature(profile, "sacrament_conducting") ? "conducting" : "public" } as const;
+  }
+  if (data.stage === "archived") return { status: "archived", isSacrament } as const;
+  if (!isSacrament) return { status: "unavailable" } as const;
+  return {
+    status: "ready",
+    supabase,
+    meeting: { title: type.name, date: data.date as string, cancelled: Boolean(data.cancelled) },
+    canConduct: hasFeature(profile, "sacrament_conducting"),
+  } as const;
+}
+
+export const getMeetingPlanning = createServerFn({ method: "GET" })
+  .validator((id: string) => typeof id === "string" && uuid.test(id) ? id : null)
+  .handler(async ({ data: id }) => {
+    if (!id) return { status: "missing" } as const;
+    const context = await planningContext(id);
+    if (context.status !== "ready") return context;
+    const { supabase, meeting, canConduct } = context;
+    const [planning, items, people] = await Promise.all([
+      readSacramentPlanningData(supabase, id),
+      readSacramentProgramItems(supabase, id),
+      readActivePeople(supabase),
+    ]);
+    const program = resolveProgramItems(items, planning.music, planning.speakersAdults, planning.speakersYouth);
+    return {
+      status: "ready",
+      meeting,
+      canConduct,
+      readyForPublic: planning.planning?.ready_for_public ?? false,
+      program,
+      people,
+    } as const;
+  });
+
+function readPlanningForm(form: FormData) {
+  if (!(form instanceof FormData)) throw new Error("Expected a planning form.");
+  return { form, id: readMeetingId(form.get("meeting_id")) };
+}
+
+export const saveMeetingPublication = createServerFn({ method: "POST" })
+  .validator((form: FormData) => {
+    const { id, form: fields } = readPlanningForm(form);
+    return { id, ready: fields.get("ready_for_public") === "on" };
+  })
+  .handler(async ({ data: { id, ready } }) => {
+    const context = await planningContext(id);
+    if (context.status !== "ready") return { error: "You can’t edit this meeting." };
+    const { error } = await context.supabase.from("sacrament_planning")
+      .upsert({ meeting_id: id, ready_for_public: ready, updated_at: new Date().toISOString() }, { onConflict: "meeting_id" });
+    return error ? { error: "Could not save publication settings." } : { success: true };
+  });
+
+export const saveMeetingSpeaker = createServerFn({ method: "POST" })
+  .validator((form: FormData) => {
+    const { id, form: fields } = readPlanningForm(form);
+    const slot = fields.get("slot");
+    const person = fields.get("person_id");
+    const guest = fields.get("guest_name");
+    if (typeof slot !== "string" || !/^(youth_)?speaker_[1-9]$/.test(slot)) throw new Error("Invalid speaker slot.");
+    if (person && (typeof person !== "string" || !uuid.test(person))) throw new Error("Invalid person.");
+    if (typeof guest !== "string" || guest.length > 200) throw new Error("Invalid guest name.");
+    return { id, slot, personId: typeof person === "string" && person ? person : null, guestName: guest.trim() || null };
+  })
+  .handler(async ({ data: { id, slot, personId, guestName } }) => {
+    const context = await planningContext(id);
+    if (context.status !== "ready") return { error: "You can’t edit this meeting." };
+    const { supabase } = context;
+    const { data: item, error } = await supabase.from("sacrament_program_items").select("id")
+      .eq("meeting_id", id).eq("item_key", slot).maybeSingle();
+    if (error || !item) return { error: "This speaker slot is no longer on the program." };
+
+    const table = slot.startsWith("youth_") ? "sacrament_speakers_youth" : "sacrament_speakers_adults";
+    const result = await writeProgramSpeaker(supabase, id, table, slot, personId, guestName);
+    return result.error ? { error: "Could not save the speaker." } : { success: true };
+  });

@@ -6,6 +6,7 @@ import { getSessionUser, hasFeature } from "@/lib/supabase/get-session-user";
 import { kindOfItemKey } from "@/lib/data/sacrament-program";
 import { lookupHymnTitle } from "@/lib/data/hymnal";
 import { writeSortOrder } from "@/lib/data/reorder";
+import { writeProgramSpeaker } from "@/lib/data/program-speaker-write";
 
 type ActionResult = { success: true } | { error: string };
 
@@ -187,21 +188,8 @@ export async function saveProgramSpeaker(
   const personId = String(formData.get("person_id") ?? "") || null;
   const guestName = String(formData.get("guest_name") ?? "").trim() || null;
 
-  const { data: existing } = await supabase.from(table).select("id").eq("meeting_id", meetingId).eq("slot", slot).limit(1);
-  const existingId = (existing as { id: string }[] | null)?.[0]?.id ?? null;
-
-  if (existingId) {
-    const { error } = await supabase
-      .from(table)
-      .update({ speaker_id: personId, guest_speaker_name: guestName, confirmed: true })
-      .eq("id", existingId);
-    if (error) return { error: error.message };
-  } else {
-    const { error } = await supabase
-      .from(table)
-      .insert({ meeting_id: meetingId, slot, speaker_id: personId, guest_speaker_name: guestName, confirmed: true });
-    if (error) return { error: error.message };
-  }
+  const result = await writeProgramSpeaker(supabase, meetingId, table, slot, personId, guestName);
+  if (result.error) return result;
 
   revalidateBoth(meetingId);
   return { success: true };

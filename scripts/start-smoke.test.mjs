@@ -4,6 +4,7 @@ import { once } from "node:events";
 import test from "node:test";
 
 const programId = "9ac06f74-5280-42a8-8fdb-aac325bbbc20";
+const editableId = "9ac06f74-5280-42a8-8fdb-aac325bbbc22";
 const cancelledId = "9ac06f74-5280-42a8-8fdb-aac325bbbc21";
 
 const announcement = {
@@ -20,6 +21,7 @@ const announcement = {
 test("Start serves public announcements and account routes", async () => {
   const requests = [];
   let canConduct = false;
+  let canPlan = true;
   const upstream = createServer((req, res) => {
     const url = new URL(req.url, "http://localhost");
     requests.push({ method: req.method, url });
@@ -44,9 +46,10 @@ test("Start serves public announcements and account routes", async () => {
       const id = url.searchParams.get("id");
       const cancelled = id === `eq.${cancelledId}`;
       const inactive = id === `eq.${programId}`;
-      res.end(JSON.stringify(cancelled || inactive ? [{
-        date: "2020-01-05", stage: "archived", cancelled, cancellation_note: "snow", meeting_type_id: "sacrament-type",
-        meeting_types: { name: "Fixture Sacrament Meeting" },
+      const editable = id === `eq.${editableId}`;
+      res.end(JSON.stringify(cancelled || inactive || editable ? [{
+        date: "2020-01-05", stage: editable ? "planning" : "archived", cancelled, cancellation_note: "snow", meeting_type_id: "sacrament-type",
+        meeting_types: { slug: "sacrament-meeting", name: "Fixture Sacrament Meeting" },
       }] : []));
       return;
     }
@@ -55,6 +58,10 @@ test("Start serves public announcements and account routes", async () => {
       "/rest/v1/meeting_element_notes", "/rest/v1/sacrament_visiting_authorities",
     ].includes(url.pathname)) {
       res.end("[]");
+      return;
+    }
+    if (url.pathname === "/rest/v1/sacrament_program_items" && url.searchParams.get("meeting_id") === `eq.${editableId}`) {
+      res.end(JSON.stringify([{ id: "fixture-slot", item_key: "speaker_1", sort_order: 0 }]));
       return;
     }
     if (url.pathname === "/rest/v1/sacrament_music") {
@@ -79,7 +86,7 @@ test("Start serves public announcements and account routes", async () => {
       return;
     }
     if (url.pathname === "/rest/v1/people") {
-      const featureKeys = canConduct ? ["sacrament_planning", "sacrament_conducting"] : ["sacrament_planning"];
+      const featureKeys = [canPlan ? "sacrament_planning" : null, canConduct ? "sacrament_conducting" : null].filter(Boolean);
       res.end(JSON.stringify([{ id: "fixture-person", name: "Fixture Member",
         callings: [{ active: true, calling_features: featureKeys.map((feature_key) => ({ feature_key })) }],
       }]));
@@ -213,6 +220,28 @@ test("Start serves public announcements and account routes", async () => {
     assert.match(conductingHtml, /Welcome to the Sacrament Meeting for the Fixture Ward/);
     assert.match(conductingHtml, /Teaching Program/);
     assert.ok(scriptReads(requests) > readsBefore);
+
+    const meetingUrl = `http://localhost/meetings/${editableId}`;
+    const meetingEntry = await app.fetch(new Request(meetingUrl));
+    assert.equal(new URL(meetingEntry.headers.get("Location"), meetingUrl).pathname, `/meetings/${editableId}/planning`);
+    const planningUrl = `${meetingUrl}/planning`;
+    const signedOutPlanning = await app.fetch(new Request(planningUrl));
+    assert.equal(new URL(signedOutPlanning.headers.get("Location"), planningUrl).pathname, "/login");
+    const planning = await app.fetch(new Request(planningUrl, { headers: { Cookie: cookie } }));
+    assert.equal(planning.status, 200);
+    assert.match(await planning.text(), /Speaker 1/);
+    canPlan = false;
+    const deniedPlanning = await app.fetch(new Request(planningUrl, { headers: { Cookie: cookie } }));
+    assert.equal(new URL(deniedPlanning.headers.get("Location"), planningUrl).pathname, `/meetings/${editableId}/conducting`);
+    canPlan = true;
+    const invalidPlanning = await app.fetch(new Request("http://localhost/meetings/not-an-id/planning", { headers: { Cookie: cookie } }));
+    assert.equal(invalidPlanning.status, 404);
+
+    const archivedPlanning = await app.fetch(new Request(`http://localhost/meetings/${programId}/planning`, { headers: { Cookie: cookie } }));
+    assert.equal(archivedPlanning.status, 200);
+    const archivedHtml = await archivedPlanning.text();
+    assert.match(archivedHtml, /Archived meeting/);
+    assert.doesNotMatch(archivedHtml, /name="ready_for_public"/);
 
     const invalidProgram = await app.fetch(new Request("http://localhost/meetings/not-an-id/public"));
     assert.equal(invalidProgram.status, 404);

@@ -39,7 +39,10 @@ function ConductingPage() {
         <h1 className="font-display text-3xl">{script.meetingTitle}</h1>
         <p className="text-sm text-ink-muted">{formatAnnouncementDate(script.meetingDate)}</p>
       </div>
-      <Link to="/meetings/$id/public" params={{ id }} className="text-sm underline">Public program</Link>
+      <nav className="flex gap-4 text-sm underline" aria-label="Meeting views">
+        {data.canPlan && <Link to="/meetings/$id/planning" params={{ id }}>Planning</Link>}
+        <Link to="/meetings/$id/public" params={{ id }}>Public program</Link>
+      </nav>
       {script.specialFormat !== "standard" && (
         <p className="rounded border border-accent/40 bg-surface px-4 py-3 text-sm">
           This meeting is flagged as <strong>{script.specialFormat.replace(/_/g, " ")}</strong>. Review the script before the meeting.

@@ -16,5 +16,5 @@ export const getConductingScript = createServerFn({ method: "GET" })
     if (!hasFeature(profile, "sacrament_conducting")) return { status: "denied" } as const;
 
     const script = await readConductingRows(supabase, id);
-    return script ? { status: "ready", script } as const : { status: "missing" } as const;
+    return script ? { status: "ready", script, canPlan: hasFeature(profile, "sacrament_planning") } as const : { status: "missing" } as const;
   });

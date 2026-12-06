@@ -18,7 +18,9 @@ import { Route as AuthConfirmRouteImport } from './routes/auth.confirm'
 import { Route as AuthRequestAccessRouteImport } from './routes/auth.request-access'
 import { Route as AuthResetPasswordRouteImport } from './routes/auth.reset-password'
 import { Route as AuthUpdatePasswordRouteImport } from './routes/auth.update-password'
+import { Route as MeetingsIdIndexRouteImport } from './routes/meetings.$id.index'
 import { Route as MeetingsIdConductingRouteImport } from './routes/meetings.$id.conducting'
+import { Route as MeetingsIdPlanningRouteImport } from './routes/meetings.$id.planning'
 import { Route as MeetingsIdPublicRouteImport } from './routes/meetings.$id.public'
 
 const IndexRoute = IndexRouteImport.update({
@@ -66,9 +68,19 @@ const AuthUpdatePasswordRoute = AuthUpdatePasswordRouteImport.update({
   path: '/auth/update-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MeetingsIdIndexRoute = MeetingsIdIndexRouteImport.update({
+  id: '/meetings/$id/',
+  path: '/meetings/$id/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MeetingsIdConductingRoute = MeetingsIdConductingRouteImport.update({
   id: '/meetings/$id/conducting',
   path: '/meetings/$id/conducting',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MeetingsIdPlanningRoute = MeetingsIdPlanningRouteImport.update({
+  id: '/meetings/$id/planning',
+  path: '/meetings/$id/planning',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MeetingsIdPublicRoute = MeetingsIdPublicRouteImport.update({
@@ -88,7 +100,9 @@ export interface FileRoutesByFullPath {
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/update-password': typeof AuthUpdatePasswordRoute
   '/meetings/$id/conducting': typeof MeetingsIdConductingRoute
+  '/meetings/$id/planning': typeof MeetingsIdPlanningRoute
   '/meetings/$id/public': typeof MeetingsIdPublicRoute
+  '/meetings/$id/': typeof MeetingsIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -101,7 +115,9 @@ export interface FileRoutesByTo {
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/update-password': typeof AuthUpdatePasswordRoute
   '/meetings/$id/conducting': typeof MeetingsIdConductingRoute
+  '/meetings/$id/planning': typeof MeetingsIdPlanningRoute
   '/meetings/$id/public': typeof MeetingsIdPublicRoute
+  '/meetings/$id': typeof MeetingsIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -115,7 +131,9 @@ export interface FileRoutesById {
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/update-password': typeof AuthUpdatePasswordRoute
   '/meetings/$id/conducting': typeof MeetingsIdConductingRoute
+  '/meetings/$id/planning': typeof MeetingsIdPlanningRoute
   '/meetings/$id/public': typeof MeetingsIdPublicRoute
+  '/meetings/$id/': typeof MeetingsIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -130,7 +148,9 @@ export interface FileRouteTypes {
     | '/auth/reset-password'
     | '/auth/update-password'
     | '/meetings/$id/conducting'
+    | '/meetings/$id/planning'
     | '/meetings/$id/public'
+    | '/meetings/$id/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -143,7 +163,9 @@ export interface FileRouteTypes {
     | '/auth/reset-password'
     | '/auth/update-password'
     | '/meetings/$id/conducting'
+    | '/meetings/$id/planning'
     | '/meetings/$id/public'
+    | '/meetings/$id'
   id:
     | '__root__'
     | '/'
@@ -156,7 +178,9 @@ export interface FileRouteTypes {
     | '/auth/reset-password'
     | '/auth/update-password'
     | '/meetings/$id/conducting'
+    | '/meetings/$id/planning'
     | '/meetings/$id/public'
+    | '/meetings/$id/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -170,7 +194,9 @@ export interface RootRouteChildren {
   AuthResetPasswordRoute: typeof AuthResetPasswordRoute
   AuthUpdatePasswordRoute: typeof AuthUpdatePasswordRoute
   MeetingsIdConductingRoute: typeof MeetingsIdConductingRoute
+  MeetingsIdPlanningRoute: typeof MeetingsIdPlanningRoute
   MeetingsIdPublicRoute: typeof MeetingsIdPublicRoute
+  MeetingsIdIndexRoute: typeof MeetingsIdIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -238,11 +264,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthUpdatePasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/meetings/$id/': {
+      id: '/meetings/$id/'
+      path: '/meetings/$id'
+      fullPath: '/meetings/$id/'
+      preLoaderRoute: typeof MeetingsIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/meetings/$id/conducting': {
       id: '/meetings/$id/conducting'
       path: '/meetings/$id/conducting'
       fullPath: '/meetings/$id/conducting'
       preLoaderRoute: typeof MeetingsIdConductingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/meetings/$id/planning': {
+      id: '/meetings/$id/planning'
+      path: '/meetings/$id/planning'
+      fullPath: '/meetings/$id/planning'
+      preLoaderRoute: typeof MeetingsIdPlanningRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/meetings/$id/public': {
@@ -266,7 +306,9 @@ const rootRouteChildren: RootRouteChildren = {
   AuthResetPasswordRoute: AuthResetPasswordRoute,
   AuthUpdatePasswordRoute: AuthUpdatePasswordRoute,
   MeetingsIdConductingRoute: MeetingsIdConductingRoute,
+  MeetingsIdPlanningRoute: MeetingsIdPlanningRoute,
   MeetingsIdPublicRoute: MeetingsIdPublicRoute,
+  MeetingsIdIndexRoute: MeetingsIdIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
