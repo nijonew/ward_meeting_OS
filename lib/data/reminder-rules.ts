@@ -66,6 +66,10 @@ export type ReminderDisplayStatus = "overdue" | "due_soon" | "upcoming" | "expir
 const OCCURRENCE_HORIZON_YEARS = 2;
 const DAY_MS = 86_400_000;
 
+function readWeeklyDays(value: string | null): number[] {
+  return (value ?? "").split(",").map((day) => day.trim()).filter((day) => /^[0-6]$/.test(day)).map(Number);
+}
+
 function nextWeeklyReminder(r: Reminder, windowStartIso: string): string | null {
   const start = Date.parse(windowStartIso);
   const anchor = new Date(r.start_date);
@@ -78,9 +82,7 @@ function nextWeeklyReminder(r: Reminder, windowStartIso: string): string | null 
   const currentWeek = Math.floor((start - anchorSunday) / weekMs);
   const activeSunday = anchorSunday + Math.ceil(currentWeek / interval) * interval * weekMs;
   let next = Infinity;
-  for (const value of (r.recurrence_days_of_week ?? "").split(",").filter(Boolean)) {
-    const day = Number(value);
-    if (!Number.isInteger(day) || day < 0 || day > 6) continue;
+  for (const day of readWeeklyDays(r.recurrence_days_of_week)) {
     const candidate = activeSunday + day * DAY_MS;
     next = Math.min(next, candidate < start ? candidate + interval * weekMs : candidate);
   }
@@ -173,13 +175,11 @@ export function formatReminderRecurrencePhrase(r: Reminder): string | null {
   if (!r.is_recurring) return null;
   if (r.recurrence_type === "daily") return "Daily";
   if (r.recurrence_type === "weekly") {
-    const days = (r.recurrence_days_of_week ?? "")
-      .split(",")
-      .filter(Boolean)
-      .map(Number)
+    const days = readWeeklyDays(r.recurrence_days_of_week)
       .sort((a, b) => a - b)
       .map((d) => WEEKDAY_PLURAL_NAMES[d]);
     const interval = r.recurrence_interval_weeks ?? 1;
+    if (!days.length || !Number.isInteger(interval) || interval < 1) return null;
     return interval > 1 ? `Every ${interval} weeks on ${days.join(", ")}` : `Weekly on ${days.join(", ")}`;
   }
   if (r.recurrence_type === "monthly_nth_weekday") {

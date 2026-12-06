@@ -4,7 +4,7 @@ import { readCadenceFields } from "../lib/data/cadence";
 import { resolveForClass } from "../lib/data/class-activities-shared";
 import { announcementOccurrenceDates, groupAndSortAnnouncements } from "../lib/data/announcement-schedule";
 import { isAnnouncementExpired } from "../lib/data/announcement-expiry";
-import { canManageReminder, nextReminderOccurrence, reminderDisplayStatus, type Reminder } from "../lib/data/reminder-rules";
+import { canManageReminder, formatReminderRecurrencePhrase, nextReminderOccurrence, reminderDisplayStatus, type Reminder } from "../lib/data/reminder-rules";
 import { resolveWeeklyTargets, wednesdaysWithOccurrence } from "../lib/data/youth-schedule-rules";
 
 const dayMs = 86_400_000;
@@ -450,4 +450,40 @@ oracleProperty({
     observe("occurrence", occurrence);
   },
   check: (_input, trace, expected) => differs("occurrence", "daily and monthly date bounds", trace[0]?.value, expected) ?? pass,
+});
+
+oracleProperty({
+  id: "reminder-saved-weekday-fields",
+  owns: ["lib/data/reminder-rules.ts#nextWeeklyReminder", "lib/data/reminder-rules.ts#formatReminderRecurrencePhrase"],
+  law: {
+    statement: "A saved weekly reminder only recurs on a numeric weekday from Sunday through Saturday. Missing or invalid weekday entries do not create an occurrence, and a missing interval keeps the default of one week.",
+    authority: "The reminder form stores weekday values as comma-separated digits from 0 to 6 and defaults the interval to one week.",
+    limits: "Covers malformed saved fields and the supported four-digit year boundary.",
+  },
+  histories: [
+    { days: " ,5", weeks: 1, start: "2024-01-06", today: "2024-01-06", expected: "2024-01-12", label: "Weekly on Fridays" },
+    { days: " ", weeks: 1, start: "2024-01-06", today: "2024-01-06", expected: null, label: null },
+    { days: "7,-1,1.5", weeks: 1, start: "2024-01-01", today: "2024-01-02", expected: null, label: null },
+    { days: null, weeks: 1, start: "2024-01-01", today: "2024-01-02", expected: null, label: null },
+    { days: "1", weeks: 0, start: "2024-01-01", today: "2024-01-02", expected: null, label: null },
+    { days: "0,6", weeks: null, start: "2024-01-01", today: "2024-01-07", expected: "2024-01-07", label: "Weekly on Sundays, Saturdays" },
+    { days: "5", weeks: 1, start: "9999-12-30", today: "9999-12-31", expected: "9999-12-31", label: "Weekly on Fridays" },
+    { days: "6", weeks: 1, start: "9999-12-30", today: "9999-12-31", expected: null, label: "Weekly on Saturdays" },
+  ],
+  model: ({ expected, label }) => ({ occurrence: expected, label }),
+  driver: ({ days, weeks, start, today }, observe) => {
+    let occurrence: string | null;
+    const saved: Reminder = {
+      ...reminder, start_date: start, is_recurring: true, recurrence_type: "weekly",
+      recurrence_interval_weeks: weeks, recurrence_days_of_week: days,
+    };
+    try {
+      occurrence = nextReminderOccurrence(saved, today);
+    } catch (error) {
+      observe("saved weekday", { exception: error instanceof Error ? error.name : String(error) });
+      return;
+    }
+    observe("saved weekday", { occurrence, label: formatReminderRecurrencePhrase(saved) });
+  },
+  check: (_input, trace, expected) => differs("saved weekday", "saved weekly occurrence", trace[0]?.value, expected) ?? pass,
 });
