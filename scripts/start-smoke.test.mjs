@@ -464,6 +464,18 @@ test("Start serves public announcements and account routes", async (t) => {
       res.end(JSON.stringify(teachingRow && url.searchParams.get("class_name")?.includes(teachingRow.class_name) ? [teachingRow] : []));
       return;
     }
+    if (url.pathname === "/rest/v1/rpc/archive_completed_meetings") {
+      assert.equal(req.headers.apikey, "fixture-service-key");
+      res.end("0");
+      return;
+    }
+    if (url.pathname === "/rest/v1/rpc/meetings_with_real_activity") {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      assert.deepEqual(JSON.parse(Buffer.concat(chunks).toString()).p_meeting_ids, [councilId]);
+      res.end("[]");
+      return;
+    }
     if (url.pathname === "/rest/v1/meetings") {
       if (url.searchParams.get("select") === "id,date" && url.searchParams.get("date")?.startsWith("lt.")) {
         res.end(JSON.stringify([{ id: priorAgendaId, date: "2026-11-29" }]));
@@ -496,7 +508,7 @@ test("Start serves public announcements and account routes", async (t) => {
       }
       if (url.searchParams.has("meeting_types.slug") && url.searchParams.has("order")) {
         res.end(JSON.stringify([
-          { id: councilId, date: "2099-12-06", stage: councilStage, meeting_types: { slug: "ward-council", name: "Fixture Ward Council" } },
+          { id: councilId, date: url.searchParams.has("date") ? "2099-12-06" : "2000-12-06", stage: councilStage, meeting_types: { slug: "ward-council", name: "Fixture Ward Council" } },
           { id: bishopricId, date: "2099-12-06", stage: "planning", meeting_types: { slug: "bishopric-meeting", name: "Fixture Bishopric Meeting" } },
         ]));
         return;
@@ -1321,6 +1333,11 @@ test("Start serves public announcements and account routes", async (t) => {
     assert.doesNotMatch(dashboardHtml, /Fixture Bishopric Meeting|Cancel meeting/);
     assert.ok(requests.some(({ url }) => url.searchParams.has("date") && url.searchParams.get("meeting_types.slug")?.includes("ward-council")));
 
+    const beforePastDashboard = requests.length;
+    assert.match(await (await openDashboard("?past=1")).text(), /No activity/);
+    assert.ok(requests.slice(beforePastDashboard).every(({ url, method }) => method === "GET" ||
+      (method === "POST" && url.pathname === "/rest/v1/rpc/meetings_with_real_activity")));
+
     const manifest = await readFile(new URL("../dist/server/server.js", import.meta.url), "utf8");
     const [, dashboardMutationId] = manifest.match(/"([a-f0-9]+)": \{\s*functionName: "updateDashboardMeeting_createServerFn_handler"/);
     const cancelCouncil = () => app.fetch(new Request(`http://localhost/_serverFn/${dashboardMutationId}`, {
@@ -2064,6 +2081,7 @@ test("Start serves public announcements and account routes", async (t) => {
     assert.equal(failedCron.status, 500);
     assert.ok(requests.slice(beforeScheduledYouth).some(({ url }) =>
       url.pathname === "/rest/v1/rpc/insert_missing_youth_activities"));
+    assert.ok(requests.slice(beforeScheduledYouth).some(({ url }) => url.pathname === "/rest/v1/rpc/archive_completed_meetings"));
     assert.deepEqual(await failedCron.json(), { error: "Some scheduled work failed.", archived: 1, failed: 1, callingChangesPlaced: 2 });
     assert.deepEqual(archiveAttempts.map(({ id }) => id), ["sweep-expired", "sweep-postponed", "sweep-retry"]);
     assert.equal(archiveRows[0].status, "archived");

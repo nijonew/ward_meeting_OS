@@ -1,14 +1,28 @@
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
+import { maintainUpcomingMeetings } from "./meeting-schedule-service";
 import { applyMeetingCancellations } from "./meeting-cancellation-service";
 import { sweepYouthActivityCancellations } from "./youth-activity-cancellation-service";
 import { autoGenerateCombinedYouthActivities, fillYouthActivityPlaceholders } from "./youth-activity-schedule-service";
 import { archiveExpiredAnnouncements } from "./announcement-archive";
 
-async function prepareYouthActivities(supabase: ReturnType<typeof createServiceRoleClient>) {
-  await autoGenerateCombinedYouthActivities(supabase);
+async function maintainSchedules(supabase: ReturnType<typeof createServiceRoleClient>) {
+  const generation = await Promise.allSettled([
+    maintainUpcomingMeetings(supabase),
+    autoGenerateCombinedYouthActivities(supabase),
+  ]);
   await applyMeetingCancellations(supabase);
-  await sweepYouthActivityCancellations(supabase);
-  await fillYouthActivityPlaceholders(supabase);
+
+  const remaining = await Promise.allSettled([
+    Promise.resolve(supabase.rpc("archive_completed_meetings")).then(({ error }) => {
+      if (error) throw error;
+    }),
+    sweepYouthActivityCancellations(supabase).then(() => fillYouthActivityPlaceholders(supabase)),
+  ]);
+  const callingChanges = await supabase.rpc("place_ready_calling_changes");
+  if (callingChanges.error) throw callingChanges.error;
+  const errors = [...generation, ...remaining].flatMap((result) => result.status === "rejected" ? [result.reason] : []);
+  if (errors.length) console.error("Schedule maintenance failed.", errors);
+  return { callingChangesPlaced: callingChanges.data as number, scheduleFailed: errors.length > 0 };
 }
 
 const headers = { "Cache-Control": "no-store" };
@@ -21,21 +35,16 @@ export async function handleDailyMaintenance(request: Request, supabaseUrl: stri
 
   try {
     const supabase = createServiceRoleClient(supabaseUrl);
-    const [archive, wardBusiness, youth] = await Promise.allSettled([
+    const [archive, schedules] = await Promise.allSettled([
       archiveExpiredAnnouncements(supabase),
-      Promise.resolve(supabase.rpc("place_ready_calling_changes")).then(({ data, error }) => {
-        if (error) throw error;
-        return data as number;
-      }),
-      prepareYouthActivities(supabase),
+      maintainSchedules(supabase),
     ]);
     if (archive.status === "rejected") console.error("Announcement sweep failed.", archive.reason);
-    if (wardBusiness.status === "rejected") console.error("Ward Business placement failed.", wardBusiness.reason);
-    if (youth.status === "rejected") console.error("Youth activity maintenance failed.", youth.reason);
+    if (schedules.status === "rejected") console.error("Schedule maintenance failed.", schedules.reason);
     const archived = archive.status === "fulfilled" ? archive.value.archived : 0;
     const failed = archive.status === "fulfilled" ? archive.value.failed : null;
-    const callingChangesPlaced = wardBusiness.status === "fulfilled" ? wardBusiness.value : null;
-    if (failed !== 0 || callingChangesPlaced === null || youth.status === "rejected") {
+    const callingChangesPlaced = schedules.status === "fulfilled" ? schedules.value.callingChangesPlaced : null;
+    if (failed !== 0 || schedules.status === "rejected" || schedules.value.scheduleFailed) {
       return Response.json({ error: "Some scheduled work failed.", archived, failed, callingChangesPlaced }, { status: 500, headers });
     }
     return Response.json({ ok: true, archived, callingChangesPlaced }, { headers });

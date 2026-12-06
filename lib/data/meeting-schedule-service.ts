@@ -150,42 +150,8 @@ function autoGenerateThroughDate(): string {
   return d.toISOString().slice(0, 10);
 }
 
-/**
- * Lazy sweep, same pattern as autoArchivePastMeetings/
- * sweepMeetingCancellations -- run on every /dashboard and
- * /calling-planning load (via getUpcomingMeetings) so whatever's
- * configured in /meeting-schedule's own cadence rules (Sacrament
- * Meeting, Bishopric Meeting, Ward Council, Youth Council, or any
- * other active rule) just keeps existing roughly 8 weeks out, with
- * nobody ever needing to visit /meeting-schedule and click "Generate
- * Meetings" themselves. The user's own request, 2026-10-16: "What if I
- * didn't want to ever have to generate typical activity or meeting
- * dates... It would be ok to be able to set the cadence/rules
- * somewhere but I don't want to have to generate these events."
- *
- * Reuses `generateMeetingsFromRules` exactly as the manual button
- * does -- idempotent (skips any date that already has a meeting for
- * that type), so repeated calls on every page view are safe and cheap
- * once the horizon is already covered. The actual cadence (which
- * Sundays get which meeting types) is entirely driven by whatever's
- * configured in `meeting_schedule_rules` via /meeting-schedule's own
- * existing UI -- this function doesn't know or assume anything about
- * the rules themselves, only that it should keep applying them without
- * being asked. A real schedule change (Stake/General Conference,
- * etc.) still needs the existing `meeting_cancellations`/manual-edit
- * tools, same as before; this only automates the routine, week-to-week
- * case.
- *
- * Errors are swallowed, not surfaced -- a background sweep failing
- * (e.g. a transient DB hiccup) should never block Dashboard/Calling
- * Planning from rendering. The manual "Generate Meetings" button on
- * /meeting-schedule still exists too, for generating further ahead
- * than the rolling window or retrying directly after a rules change.
- */
+// Daily maintenance keeps the rolling schedule filled using the same generator as the manual action.
 export async function maintainUpcomingMeetings(supabase: SupabaseClient): Promise<void> {
-  try {
-    await generateScheduledMeetings(supabase, autoGenerateThroughDate());
-  } catch {
-    // Swallow -- see this function's own doc comment.
-  }
+  const result = await generateScheduledMeetings(supabase, autoGenerateThroughDate());
+  if ("error" in result) throw new Error(result.error);
 }

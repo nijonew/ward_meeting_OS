@@ -1,6 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
-import { applyMeetingCancellations } from "@/lib/data/meeting-cancellation-service";
 import { readTeachingGrids } from "@/lib/data/teaching-grid-read";
 import { ADULT_TEACHING_CLASSES, readAccessibleClasses, TEACHING_CLASSES } from "@/lib/data/teaching-permissions";
 import { getMountainTimeNow } from "@/lib/data/timezone";
@@ -46,7 +45,6 @@ export const getTeachingPage = createServerFn({ method: "GET" })
     const through = input.through ?? defaultThrough();
     if (input.mode === "youth-edit" && input.class && !classes.includes(input.class)) return { status: "denied" } as const;
     const selected = input.mode === "youth-edit" ? (input.class ? [input.class] : []) : classes;
-    if (selected.length) await applyMeetingCancellations(supabase);
     const grids = await readTeachingGrids(supabase, through, selected);
     return { status: "ready", classes, grids, through, canEdit, userId: user.id } as const;
   });

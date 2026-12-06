@@ -23,8 +23,8 @@ export async function readMeetingCancellations(supabase: SupabaseClient, { stric
 }
 
 export async function applyMeetingCancellations(supabase: SupabaseClient): Promise<void> {
-  const windows = await readMeetingCancellations(supabase);
-  await applyCancellationWindows(supabase, windows);
+  const windows = await readMeetingCancellations(supabase, { strict: true });
+  if (!await applyCancellationWindows(supabase, windows)) throw new Error("Could not apply cancellation windows.");
 }
 
 export async function applyCancellationWindows(
