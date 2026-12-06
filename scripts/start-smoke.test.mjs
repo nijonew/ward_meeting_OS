@@ -7,10 +7,33 @@ import { QueryClient } from "@tanstack/react-query";
 import { toJSON } from "seroval";
 import nodemailer from "nodemailer";
 import { buildAgendaPatch } from "../lib/data/agenda-form-fields.ts";
+import { invalidateAdminTableViews } from "../src/features/admin/admin-grid-cache.ts";
 import { invalidateAnnouncementGrids, invalidateAnnouncementViews } from "../src/features/announcements/announcement-cache.ts";
 import { invalidateAgendaGrids, invalidateAgendaViews, invalidateMeetingCancellationTargets, invalidateMeetingSchedule } from "../src/features/meetings/meeting-cache.ts";
 import { invalidateReminderViews } from "../src/features/reminders/reminder-cache.ts";
 import { invalidateYouthActivitySchedule } from "../src/features/youth-activities/youth-activity-cache.ts";
+
+test("admin table edits invalidate dependent application views", async () => {
+  const client = new QueryClient();
+  const program = ["meetings", "meeting", "public-program"];
+  const history = ["speaker-prayer-history"];
+  const site = ["site-details"];
+  const teaching = ["teaching-grid", "Deacons"];
+  const cases = [
+    ["sacrament_assignments", [program, history]],
+    ["hymnal_songs", [program]],
+    ["ward_settings", [site, program]],
+    ["teaching_assignments", [teaching]],
+  ];
+  for (const [table, affected] of cases) {
+    for (const key of [program, history, site, teaching]) client.setQueryData(key, "previous value");
+    await invalidateAdminTableViews(client, table);
+    for (const key of [program, history, site, teaching]) {
+      assert.equal(client.getQueryState(key)?.isInvalidated, affected.includes(key), `${table}: ${key.join("/")}`);
+    }
+    client.clear();
+  }
+});
 
 test("meeting generation and cancellation windows refresh the affected schedules", async () => {
   const groups = [

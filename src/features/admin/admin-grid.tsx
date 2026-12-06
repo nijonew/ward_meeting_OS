@@ -2,10 +2,11 @@ import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { AdminTableEditor } from "@/components/admin/AdminTableEditor";
 import { invalidateAnnouncementViews } from "@/src/features/announcements/announcement-cache";
-import { invalidateAgendaViews } from "@/src/features/meetings/meeting-cache";
-import { meetingDashboardKey } from "@/src/features/meetings/meeting.queries";
+import { invalidateAgendaViews, invalidateMeetingSchedule } from "@/src/features/meetings/meeting-cache";
 import { reminderKey } from "@/src/features/reminders/reminder-cache";
 import { readAdminGridRows, writeAdminGridRow, type AdminGridRequest } from "./admin-grid.functions";
+import { invalidateAdminTableViews } from "./admin-grid-cache";
+import { invalidateYouthActivitySchedule } from "../youth-activities/youth-activity-cache";
 
 import { adminGridQuery } from "./admin-grid.queries";
 import { callingGrantKey } from "./calling-grants.queries";
@@ -31,11 +32,9 @@ export function AdminGrid({ table, workspace }: AdminGridRequest) {
         if (table === "calling_features") void client.invalidateQueries();
         if (table === "callings") void client.invalidateQueries({ queryKey: callingGrantKey });
         if (table === "reminders" || table === "callings") void client.invalidateQueries({ queryKey: reminderKey });
-        if (table === "meetings" || table === "sacrament_music") {
-          for (const queryKey of [meetingDashboardKey, ["calendar"], ["meetings"], ["home", "public-program"]]) {
-            void client.invalidateQueries({ queryKey });
-          }
-        }
+        if (table === "meetings") void invalidateMeetingSchedule(client);
+        if (table === "youth_activities") void invalidateYouthActivitySchedule(client);
+        void invalidateAdminTableViews(client, table);
       }
       return result;
     } catch {
