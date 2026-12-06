@@ -40,6 +40,9 @@ test("Start serves public announcements and account routes", async () => {
   let canManageAnnouncements = false;
   let rejectAnnouncementWrite = false;
   const announcementStorage = [];
+  const archiveAttempts = [];
+  let archiveRows = [];
+  let failArchive = true;
   let reminder = null;
   let reminderWrites = 0;
   const meetingUpdates = [];
@@ -82,6 +85,33 @@ test("Start serves public announcements and account routes", async () => {
       }
     }
     if (url.pathname === "/rest/v1/announcements") {
+      if (req.headers.apikey === "fixture-service-key") {
+        if (req.method === "GET") {
+          res.end(JSON.stringify(archiveRows.filter(({ status }) => status === "published")));
+          return;
+        }
+        if (req.method === "PATCH") {
+          const id = url.searchParams.get("id")?.slice(3);
+          const row = archiveRows.find((item) => item.id === id);
+          archiveAttempts.push({ id, search: url.searchParams });
+          if (id === "sweep-postponed") row.end_date = "2099-01-01";
+          if (id === "sweep-retry" && failArchive) {
+            res.writeHead(500).end(JSON.stringify({ code: "XX000", message: "Fixture archive failure" }));
+            return;
+          }
+          const fields = ["status", "start_date", "end_date", "start_time", "end_time", "image_url", "recurrence"];
+          if (!row || !fields.every((field) => url.searchParams.get(field) === (row[field] === null ? "is.null" : `eq.${row[field]}`))) {
+            res.end("[]");
+            return;
+          }
+          const chunks = [];
+          for await (const chunk of req) chunks.push(chunk);
+          Object.assign(row, JSON.parse(Buffer.concat(chunks).toString()));
+          res.end(JSON.stringify([{ id }]));
+          return;
+        }
+      }
+
       if (req.method === "POST" || req.method === "PATCH") {
         const chunks = [];
         for await (const chunk of req) chunks.push(chunk);
@@ -381,6 +411,10 @@ test("Start serves public announcements and account routes", async () => {
   await once(upstream, "listening");
 
   const previousUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const previousCronSecret = process.env.CRON_SECRET;
+  const previousServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  delete process.env.CRON_SECRET;
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "fixture-service-key";
   const previousKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   process.env.NEXT_PUBLIC_SUPABASE_URL = `http://127.0.0.1:${upstream.address().port}`;
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "fixture-key";
@@ -605,6 +639,44 @@ test("Start serves public announcements and account routes", async () => {
     canAddAnnouncement = false;
     canManageAnnouncements = false;
 
+    const cronUrl = "http://localhost/api/cron/sweep-announcements";
+    const callCron = (authorization) => app.fetch(new Request(cronUrl, { headers: authorization ? { Authorization: authorization } : {} }));
+    const beforeCron = requests.length;
+    assert.equal((await callCron("Bearer fixture-cron-secret")).status, 401);
+    process.env.CRON_SECRET = "fixture-cron-secret";
+    assert.equal((await callCron()).status, 401);
+    assert.equal((await callCron("Bearer incorrect")).status, 401);
+    assert.equal(requests.length, beforeCron);
+
+    const imageUrl = (name) => `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/announcement-images/${name}`;
+    const lapsed = { ...announcement, start_date: "2000-01-01", status: "published" };
+    archiveRows = [
+      { ...lapsed, id: "sweep-expired", image_url: imageUrl("expired.png") },
+      { ...lapsed, id: "sweep-ongoing", recurrence: "weekly", image_url: imageUrl("ongoing.png") },
+      { ...lapsed, id: "sweep-archived", status: "archived", image_url: imageUrl("archived.png") },
+      { ...lapsed, id: "sweep-postponed", image_url: imageUrl("postponed.png") },
+      { ...lapsed, id: "sweep-retry", image_url: imageUrl("retry.png") },
+    ];
+    const beforeCleanup = announcementStorage.length;
+    const failedCron = await callCron("Bearer fixture-cron-secret");
+    assert.equal(failedCron.status, 500);
+    assert.deepEqual(await failedCron.json(), { error: "Some announcements could not be archived.", archived: 1, failed: 1 });
+    assert.deepEqual(archiveAttempts.map(({ id }) => id), ["sweep-expired", "sweep-postponed", "sweep-retry"]);
+    assert.equal(archiveRows[0].status, "archived");
+    assert.equal(archiveRows[0].image_url, null);
+    assert.equal(archiveRows[3].status, "published");
+    assert.equal(archiveRows[3].image_url, imageUrl("postponed.png"));
+    assert.deepEqual(announcementStorage.slice(beforeCleanup), [{ operation: "remove", path: "expired.png" }]);
+    failArchive = false;
+    const retried = await callCron("Bearer fixture-cron-secret");
+    assert.equal(retried.status, 200);
+    assert.equal(retried.headers.get("Cache-Control"), "no-store");
+    assert.deepEqual(await retried.json(), { ok: true, archived: 1 });
+    assert.deepEqual(announcementStorage.slice(beforeCleanup), [
+      { operation: "remove", path: "expired.png" }, { operation: "remove", path: "retry.png" },
+    ]);
+    assert.deepEqual(await (await callCron("Bearer fixture-cron-secret")).json(), { ok: true, archived: 0 });
+
     const remindersUrl = "http://localhost/reminders";
     const openReminders = (suffix = "") => app.fetch(new Request(remindersUrl + suffix, { headers: { Cookie: cookie } }));
     const reminderForm = (fields = {}) => {
@@ -813,6 +885,10 @@ test("Start serves public announcements and account routes", async () => {
     const missing = await app.fetch(new Request("http://localhost/unknown-page"));
     assert.equal(missing.status, 404);
   } finally {
+    if (previousCronSecret === undefined) delete process.env.CRON_SECRET;
+    else process.env.CRON_SECRET = previousCronSecret;
+    if (previousServiceKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    else process.env.SUPABASE_SERVICE_ROLE_KEY = previousServiceKey;
     if (previousUrl === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL;
     else process.env.NEXT_PUBLIC_SUPABASE_URL = previousUrl;
     if (previousKey === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;

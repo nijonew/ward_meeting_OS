@@ -20,7 +20,7 @@ For a browser walkthrough, put the URL and anon key for a **test Supabase projec
 - The router factory creates a Query client per server request. The announcements loader warms the same query that the route reads after hydration. Route preload delegates freshness to Query, and the loader avoids serializing the list a second time.
 - Supabase clients live in server-only files. The announcements request always uses the anon client and selects public fields. The session client uses request cookies. Sign-in and sign-out clear the browser query cache and reload router state.
 - The app's session-aware documents use private, no-store responses. Announcements can be grouped and rendered independently of the framework or the session.
-- Both apps share the announcement view, date formatting, and expiry rule. Start filters expired announcements on read. Scheduled archive and storage cleanup stay in the existing deployment during the port.
+- Both apps share announcement expiry, scheduled archival, and image cleanup. Start filters expired announcements on read and serves the existing cron URL. The live deployment still has one daily schedule in `vercel.json`.
 
 ## Before switching production
 
@@ -30,7 +30,7 @@ The existing deployment still builds the Next.js app. The Start preview is an in
 2. **Auth parity.** Verify access requests, email confirmation and callback routes, and password recovery. Prove cookies and redirects against real test Supabase accounts, including expired sessions and unverified members.
 3. **Meetings and publication.** The public program is available in Start. Finish agenda structure, visiting authorities, announcement pulls, ward business, and collaborative agenda edits, and port the remaining private views on the existing URLs. Assert public program access for anonymous, early-preview and planner roles before and after the Mountain Time cutoff. Check cancelled and archived programs against both route behavior and database policies.
 4. **Calendar and workspaces.** Verify the Start calendar against real verified and unverified test accounts. Preserve drafts, keyboard navigation, selection and scroll behavior in the existing Table and Virtual grids. Put shared read/write state in Query and keep unfinished form edits local until save.
-5. **Scheduled work.** Move youth scheduling writes out of page loads. Make generation safe under retries and parallel calls before giving the job an independent trigger. Port the announcement cron and confirm there is one scheduler during rollout.
+5. **Scheduled work.** Move youth scheduling writes out of page loads. Make generation safe under retries and parallel calls before giving the job an independent trigger. Verify `/api/cron/sweep-announcements` with the Start deployment's `CRON_SECRET` and `SUPABASE_SERVICE_ROLE_KEY`. Keep one scheduler during rollout.
 6. **Deployment.** Preview against test Supabase, check deep links and email URLs, and smoke-test the supported Vercel Start adapter. Switch the hosting entry point after route, permission and job parity. Keep the old deployment available for rollback.
 
 ## Critical workflow checks
@@ -41,7 +41,7 @@ Run `npm run test:oracles` for logic checks and `npm run test:oracle-gaps` to se
 | --- | --- | --- |
 | Public meeting program | Publication windows, cancellation and archive priority, planner preview, teaching order, and hymn references | Live Supabase grants, early-preview eligibility against real rows, and browser views |
 | Meeting permissions | All type and action combinations, including anonymous access | Each private route and write action uses the correct permission, including direct requests |
-| Calendar and announcements | Visible month limits, verified-account isolation, recurrence expansion, grouping, and expiry | Public and private event sources against staging data, plus archive job and image cleanup |
+| Calendar and announcements | Visible month limits, verified-account isolation, recurrence expansion, grouping, expiry, and cron fixtures for authorization, rescheduling and retry | Public and private event sources against staging data, plus one deployed scheduler and live image cleanup |
 | Youth activity scheduling | Wednesday ordinal, joint versus separate activities, and class display precedence | Rotation assignment lookup, generation retries, cancellations, and writes against Postgres |
 | Reminders | Edit ownership, day/week/month lead times, archive and overdue display, and leap-day recurrence | All recurring patterns, request validation, and edit/archive behavior against real calling changes |
 | Auth | Fixture tests for email link handling and cookies | Real sign-in, account verification, recovery, and session refresh against test Supabase |

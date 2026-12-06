@@ -29,6 +29,7 @@ import { Route as SubmitAgendaItemRouteImport } from './routes/submit.agenda-ite
 import { Route as SubmitAnnouncementRouteImport } from './routes/submit.announcement'
 import { Route as SubmitReminderRouteImport } from './routes/submit.reminder'
 import { Route as AnnouncementsIdEditRouteImport } from './routes/announcements_.$id.edit'
+import { Route as ApiCronSweepAnnouncementsRouteImport } from './routes/api.cron.sweep-announcements'
 import { Route as MeetingsIdIndexRouteImport } from './routes/meetings.$id.index'
 import { Route as MeetingsIdArchivedRouteImport } from './routes/meetings.$id.archived'
 import { Route as MeetingsIdConductingRouteImport } from './routes/meetings.$id.conducting'
@@ -136,6 +137,12 @@ const AnnouncementsIdEditRoute = AnnouncementsIdEditRouteImport.update({
   path: '/announcements/$id/edit',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCronSweepAnnouncementsRoute =
+  ApiCronSweepAnnouncementsRouteImport.update({
+    id: '/api/cron/sweep-announcements',
+    path: '/api/cron/sweep-announcements',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const MeetingsIdIndexRoute = MeetingsIdIndexRouteImport.update({
   id: '/meetings/$id/',
   path: '/meetings/$id/',
@@ -188,6 +195,7 @@ export interface FileRoutesByFullPath {
   '/announcements/': typeof AnnouncementsIndexRoute
   '/submit/': typeof SubmitIndexRoute
   '/announcements/$id/edit': typeof AnnouncementsIdEditRoute
+  '/api/cron/sweep-announcements': typeof ApiCronSweepAnnouncementsRoute
   '/meetings/$id/archived': typeof MeetingsIdArchivedRoute
   '/meetings/$id/conducting': typeof MeetingsIdConductingRoute
   '/meetings/$id/planning': typeof MeetingsIdPlanningRoute
@@ -216,6 +224,7 @@ export interface FileRoutesByTo {
   '/announcements': typeof AnnouncementsIndexRoute
   '/submit': typeof SubmitIndexRoute
   '/announcements/$id/edit': typeof AnnouncementsIdEditRoute
+  '/api/cron/sweep-announcements': typeof ApiCronSweepAnnouncementsRoute
   '/meetings/$id/archived': typeof MeetingsIdArchivedRoute
   '/meetings/$id/conducting': typeof MeetingsIdConductingRoute
   '/meetings/$id/planning': typeof MeetingsIdPlanningRoute
@@ -245,6 +254,7 @@ export interface FileRoutesById {
   '/announcements/': typeof AnnouncementsIndexRoute
   '/submit/': typeof SubmitIndexRoute
   '/announcements_/$id/edit': typeof AnnouncementsIdEditRoute
+  '/api/cron/sweep-announcements': typeof ApiCronSweepAnnouncementsRoute
   '/meetings/$id/archived': typeof MeetingsIdArchivedRoute
   '/meetings/$id/conducting': typeof MeetingsIdConductingRoute
   '/meetings/$id/planning': typeof MeetingsIdPlanningRoute
@@ -275,6 +285,7 @@ export interface FileRouteTypes {
     | '/announcements/'
     | '/submit/'
     | '/announcements/$id/edit'
+    | '/api/cron/sweep-announcements'
     | '/meetings/$id/archived'
     | '/meetings/$id/conducting'
     | '/meetings/$id/planning'
@@ -303,6 +314,7 @@ export interface FileRouteTypes {
     | '/announcements'
     | '/submit'
     | '/announcements/$id/edit'
+    | '/api/cron/sweep-announcements'
     | '/meetings/$id/archived'
     | '/meetings/$id/conducting'
     | '/meetings/$id/planning'
@@ -331,6 +343,7 @@ export interface FileRouteTypes {
     | '/announcements/'
     | '/submit/'
     | '/announcements_/$id/edit'
+    | '/api/cron/sweep-announcements'
     | '/meetings/$id/archived'
     | '/meetings/$id/conducting'
     | '/meetings/$id/planning'
@@ -360,6 +373,7 @@ export interface RootRouteChildren {
   AnnouncementsIndexRoute: typeof AnnouncementsIndexRoute
   SubmitIndexRoute: typeof SubmitIndexRoute
   AnnouncementsIdEditRoute: typeof AnnouncementsIdEditRoute
+  ApiCronSweepAnnouncementsRoute: typeof ApiCronSweepAnnouncementsRoute
   MeetingsIdArchivedRoute: typeof MeetingsIdArchivedRoute
   MeetingsIdConductingRoute: typeof MeetingsIdConductingRoute
   MeetingsIdPlanningRoute: typeof MeetingsIdPlanningRoute
@@ -510,6 +524,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AnnouncementsIdEditRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/cron/sweep-announcements': {
+      id: '/api/cron/sweep-announcements'
+      path: '/api/cron/sweep-announcements'
+      fullPath: '/api/cron/sweep-announcements'
+      preLoaderRoute: typeof ApiCronSweepAnnouncementsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/meetings/$id/': {
       id: '/meetings/$id/'
       path: '/meetings/$id'
@@ -576,6 +597,7 @@ const rootRouteChildren: RootRouteChildren = {
   AnnouncementsIndexRoute: AnnouncementsIndexRoute,
   SubmitIndexRoute: SubmitIndexRoute,
   AnnouncementsIdEditRoute: AnnouncementsIdEditRoute,
+  ApiCronSweepAnnouncementsRoute: ApiCronSweepAnnouncementsRoute,
   MeetingsIdArchivedRoute: MeetingsIdArchivedRoute,
   MeetingsIdConductingRoute: MeetingsIdConductingRoute,
   MeetingsIdPlanningRoute: MeetingsIdPlanningRoute,

@@ -1,4 +1,4 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { announcementImageBucket, removeAnnouncementImage, removeUploadedImage } from "@/lib/storage/announcement-images";
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { parseAnnouncementFormData, type AnnouncementRecord } from "@/lib/data/announcement-form";
@@ -6,32 +6,12 @@ import { hasFeature, readSessionUser } from "@/lib/supabase/session-user";
 import { createSessionClient } from "@/src/supabase.server";
 import { isMeetingId } from "@/src/features/meetings/private-meeting.server";
 
-const imageBucket = "announcement-images";
 const maxImageBytes = 5 * 1024 * 1024;
 
 async function announcementAccess() {
   setResponseHeader("Cache-Control", "private, no-store");
   const supabase = createSessionClient();
   return { supabase, ...await readSessionUser(supabase) };
-}
-
-async function removeOwnedImage(supabase: SupabaseClient, imageUrl: string | null) {
-  if (!imageUrl) return;
-  const storage = supabase.storage.from(imageBucket);
-  const base = storage.getPublicUrl("").data.publicUrl;
-  if (!imageUrl.startsWith(base)) return;
-  const path = imageUrl.slice(base.length);
-  if (!/^[\w.-]+$/.test(path) || path === "." || path === "..") return;
-  await removeUploadedImage(storage, path);
-}
-
-async function removeUploadedImage(storage: ReturnType<SupabaseClient["storage"]["from"]>, path: string) {
-  try {
-    const { error } = await storage.remove([path]);
-    if (error) console.error("Could not clean up announcement image.", error.message);
-  } catch (error) {
-    console.error("Could not clean up announcement image.", error);
-  }
 }
 
 export const getAnnouncementEditor = createServerFn({ method: "GET" })
@@ -73,7 +53,7 @@ export const saveAnnouncement = createServerFn({ method: "POST" })
 
     const currentImage = existing?.data?.image_url ?? null;
     const image = form.get("image");
-    const storage = supabase.storage.from(imageBucket);
+    const storage = supabase.storage.from(announcementImageBucket);
     let uploaded: { path: string; url: string } | null = null;
     if (image instanceof File && image.size > 0) {
       if (!/^image\/[\w.+-]+$/.test(image.type)) return { error: "Choose an image file." };
@@ -103,7 +83,7 @@ export const saveAnnouncement = createServerFn({ method: "POST" })
       if (uploaded && (!error || error.code)) await removeUploadedImage(storage, uploaded.path);
       return { error: "Could not save the announcement. Refresh before retrying if another editor changed it." };
     }
-    if (uploaded) await removeOwnedImage(supabase, currentImage);
+    if (uploaded) await removeAnnouncementImage(supabase, currentImage);
     return { success: true };
   });
 
@@ -135,7 +115,7 @@ export const updateAnnouncementInbox = createServerFn({ method: "POST" })
     if (input.action === "delete") {
       const { data, error } = await supabase.from("announcements").delete().eq("id", input.id).select("id, image_url").maybeSingle();
       if (error || !data) return { error: "Could not delete the announcement." };
-      await removeOwnedImage(supabase, data.image_url);
+      await removeAnnouncementImage(supabase, data.image_url);
       return { success: true };
     }
     const update = input.kind === "agenda"
