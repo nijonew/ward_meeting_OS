@@ -8,6 +8,9 @@ import { toJSON } from "seroval";
 const programId = "9ac06f74-5280-42a8-8fdb-aac325bbbc20";
 const bishopricId = "9ac06f74-5280-42a8-8fdb-aac325bbbc24";
 const newCouncilId = "9ac06f74-5280-42a8-8fdb-aac325bbbc25";
+const reminderId = "9ac06f74-5280-42a8-8fdb-aac325bbbc30";
+const privateReminderId = "9ac06f74-5280-42a8-8fdb-aac325bbbc31";
+const reminderCallingId = "9ac06f74-5280-42a8-8fdb-aac325bbbc32";
 const cancellationId = "9ac06f74-5280-42a8-8fdb-aac325bbbc29";
 const scheduleRuleId = "9ac06f74-5280-42a8-8fdb-aac325bbbc28";
 const councilTypeId = "9ac06f74-5280-42a8-8fdb-aac325bbbc26";
@@ -30,6 +33,8 @@ const announcement = {
 test("Start serves public announcements and account routes", async () => {
   const requests = [];
   const submittedItems = [];
+  let reminder = null;
+  let reminderWrites = 0;
   const meetingUpdates = [];
   const agendaAssignments = [];
   const createdMeetings = [];
@@ -178,6 +183,33 @@ test("Start serves public announcements and account routes", async () => {
         { id: "fixture-agenda-hymn", element_id: "fixture-hymn", sort_order: 10, slot_count: null,
           meeting_elements: { key: "opening_hymn", label: "Opening Hymn", resolution_kind: "music", repeatable: false, max_slots: null } },
       ]));
+      return;
+    }
+    if (url.pathname === "/rest/v1/callings" && (url.searchParams.has("active") || url.searchParams.has("current_holder_id"))) {
+      res.end(JSON.stringify([{ id: reminderCallingId, name: "Fixture calling" }]));
+      return;
+    }
+    if (url.pathname === "/rest/v1/reminders") {
+      const id = url.searchParams.get("id");
+      if (req.method === "GET") {
+        if (id === `eq.${privateReminderId}`) {
+          res.end(JSON.stringify([{ id: privateReminderId, scope: "personal", person_id: "another-person", title: "Private reminder" }]));
+          return;
+        }
+        const scope = url.searchParams.get("scope");
+        const matches = reminder && (!scope || `eq.${reminder.scope}` === scope);
+        res.end(JSON.stringify(matches ? [reminder] : []));
+        return;
+      }
+      if (req.method === "PATCH" && (id !== `eq.${reminderId}` || !reminder)) {
+        res.writeHead(403).end("{}");
+        return;
+      }
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      reminderWrites += 1;
+      reminder = { ...reminder, ...JSON.parse(Buffer.concat(chunks).toString()), id: reminderId };
+      res.end(JSON.stringify([{ id: reminderId }]));
       return;
     }
     if (url.pathname === "/rest/v1/rotations" || url.pathname === "/rest/v1/callings") {
@@ -491,6 +523,38 @@ test("Start serves public announcements and account routes", async () => {
         method: "POST", headers, body: body instanceof FormData ? body : JSON.stringify(toJSON({ data: body })),
       }));
     };
+    const remindersUrl = "http://localhost/reminders";
+    const openReminders = (suffix = "") => app.fetch(new Request(remindersUrl + suffix, { headers: { Cookie: cookie } }));
+    const reminderForm = (fields = {}) => {
+      const form = new FormData();
+      for (const [key, value] of Object.entries({ title: "Fixture reminder", scope: "personal", due_date: "2099-12-06", ...fields })) {
+        form.set(key, value);
+      }
+      return rpc("saveReminder", form);
+    };
+    const signedOutReminders = await app.fetch(new Request(remindersUrl));
+    assert.equal(new URL(signedOutReminders.headers.get("Location"), remindersUrl).pathname, "/login");
+    assert.match(await (await openReminders()).text(), /No reminders yet/);
+    assert.match(await (await openReminders(`/${privateReminderId}/edit`)).text(), /isn’t available to edit/);
+    assert.match(await (await rpc("setReminderStatus", { id: privateReminderId, status: "archived" })).text(), /isn’t available to edit/);
+    assert.match(await (await reminderForm({ due_date: "2026-02-30" })).text(), /valid due date/);
+    assert.match(await (await reminderForm({ is_recurring: "on", recurrence_type: "weekly", recurrence_days_of_week: "3.5" })).text(), /valid days/);
+    assert.equal(reminderWrites, 0);
+    assert.match(await (await reminderForm()).text(), /success/);
+    assert.equal(reminder.person_id, "fixture-person");
+    assert.equal(reminder.created_by_person_id, "fixture-person");
+    assert.match(await (await openReminders()).text(), /Fixture reminder/);
+    assert.match(await (await openReminders(`/${reminderId}/edit`)).text(), /Save reminder/);
+    assert.match(await (await reminderForm({ reminder_id: reminderId, scope: "calling", calling_id: reminderCallingId })).text(), /success/);
+    assert.equal(reminder.person_id, null);
+    assert.equal(reminder.calling_id, reminderCallingId);
+    assert.match(await (await rpc("setReminderStatus", { id: reminderId, status: "archived" })).text(), /success/);
+    assert.match(await (await openReminders()).text(), /Restore/);
+    assert.match(await (await rpc("setReminderStatus", { id: reminderId, status: "active" })).text(), /success/);
+    assert.match(await (await reminderForm({ reminder_id: reminderId, scope: "personal" })).text(), /success/);
+    assert.equal(reminder.person_id, "fixture-person");
+    assert.equal(reminder.calling_id, null);
+
     const scheduleUrl = "http://localhost/meeting-schedule";
     const openSchedule = () => app.fetch(new Request(scheduleUrl, { headers: { Cookie: cookie } }));
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Denver", dateStyle: "short" }).format(new Date());

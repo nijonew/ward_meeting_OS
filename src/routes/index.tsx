@@ -17,6 +17,7 @@ function Home() {
         <Link to="/dashboard" search={{ type: undefined, readonly: undefined, past: undefined }}
           className="rounded border border-rule bg-surface p-4 font-display font-semibold">My meetings</Link>
       )}
+      {signedIn && <Link to="/reminders" className="rounded border border-rule bg-surface p-4 font-display font-semibold">My reminders</Link>}
       {programId ? (
         <Link to="/meetings/$id/public" params={{ id: programId }} className="rounded border border-rule bg-surface p-4 font-display font-semibold">
           Sacrament Meeting Program

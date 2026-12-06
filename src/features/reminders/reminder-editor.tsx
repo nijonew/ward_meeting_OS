@@ -1,0 +1,36 @@
+import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { ReminderForm } from "@/components/reminders/ReminderForm";
+import { saveReminder } from "./reminders.functions";
+import { reminderFormQuery, reminderKey } from "./reminders.queries";
+
+export function ReminderEditor({ id }: { id?: string }) {
+  const { data } = useSuspenseQuery(reminderFormQuery(id));
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const save = useMutation({
+    mutationFn: (form: FormData) => saveReminder({ data: form }),
+    onSuccess: async (result) => {
+      if (!result.success) return;
+      await queryClient.invalidateQueries({ queryKey: reminderKey });
+      await navigate({ to: "/reminders" });
+    },
+  });
+
+  return (
+    <section className="grid gap-3">
+      <Link to="/reminders" className="w-fit underline">My reminders</Link>
+      <h1 className="font-display text-3xl">{id ? "Edit reminder" : "Add reminder"}</h1>
+      {data.status === "ready" ? (
+        <ReminderForm mode={id ? "edit" : "create"} callings={data.callings} initial={data.reminder ?? undefined}
+          pending={save.isPending} onSubmit={async (form) => {
+            if (id) form.set("reminder_id", id);
+            save.mutate(form);
+          }} />
+      ) : (
+        <p>{data.status === "unavailable" ? "This reminder isn’t available to edit." : "An admin needs to verify your account before you can use reminders."}</p>
+      )}
+      {(save.isError || save.data?.error) && <p role="alert">{save.data?.error ?? "Could not save your reminder."}</p>}
+    </section>
+  );
+}
