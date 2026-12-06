@@ -30,18 +30,10 @@ export async function verifyLogin(profileId: string, personId: string | null, ne
 
   const supabase = await createClient();
 
-  const trimmedName = newPersonName.trim();
-  if (!personId && trimmedName) {
-    const { error: insertError } = await supabase
-      .from("people")
-      .insert({ name: trimmedName, profile_id: profileId, active: true, attendance_status: "attending" });
-    if (insertError) return { error: insertError.message };
-  } else if (personId) {
-    const { error: linkError } = await supabase.from("people").update({ profile_id: profileId }).eq("id", personId);
-    if (linkError) return { error: linkError.message };
-  } else {
-    return { error: "Choose an existing person or enter a new name." };
-  }
+  const { error } = await supabase.rpc("verify_person_login", {
+    p_profile_id: profileId, p_person_id: personId, p_name: newPersonName,
+  });
+  if (error) return { error: error.message };
 
   revalidatePath("/admin/verify-logins");
   // The banner reads from AppHeader, which renders on nearly every

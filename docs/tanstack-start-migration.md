@@ -72,3 +72,5 @@ Apply `126_atomic_youth_activity_edits.sql` before deploying the youth activity 
 Apply `127_atomic_calling_announcement.sql` before deploying calling planning. Both runtimes use it to place calling and release announcements, update the calling change, and clear meeting exclusions in one transaction. Run `psql -X -d <disposable-empty-database> -f tests/sql/calling-announcement.sql` to check permissions, rollback, and retries.
 
 Apply `128_atomic_rotation_grid.sql` before deploying assignment rotations. The Start grid sends only edited assignments and checks for concurrent changes. Rotation pushes commit assignments and the next rotation position together. Run `psql -X -d <disposable-empty-database> -f tests/sql/rotation-grid.sql` to check the database behavior.
+
+Apply `129_people_admin_writes.sql` before deploying the people admin tools. The database checks the merge grant, protects existing login links, and rejects stale calling edits as a batch. Run `psql -X -d <disposable-empty-database> -f tests/sql/people-admin.sql` to check those guarantees.

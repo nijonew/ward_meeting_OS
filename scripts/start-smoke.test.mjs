@@ -69,6 +69,17 @@ test("Start serves public announcements and account routes", async (t) => {
   let canSendMeetingReminders = false;
   let reminderMeetingCancelled = false;
   let canManageCallings = false;
+  let peopleAdminGrants = [];
+  const keepPersonId = "60000000-0000-0000-0000-000000000001";
+  const duplicatePersonId = "60000000-0000-0000-0000-000000000002";
+  const archivedPersonId = "60000000-0000-0000-0000-000000000003";
+  const pendingLoginId = "60000000-0000-0000-0000-000000000004";
+  const peopleAdminWrites = [];
+  const adminPeople = [
+    { id: keepPersonId, name: "Fixture person to keep", active: true, archived_at: null, profile_id: null },
+    { id: duplicatePersonId, name: "Fixture duplicate person", active: true, archived_at: null, profile_id: null },
+    { id: archivedPersonId, name: "Fixture archived person", active: true, archived_at: "2026-12-06T00:00:00Z", profile_id: null },
+  ];
   let canManageRotations = false;
   const prayerRotationId = "50000000-0000-0000-0000-000000000001";
   const prayerMemberId = "50000000-0000-0000-0000-000000000002";
@@ -639,6 +650,29 @@ test("Start serves public announcements and account routes", async (t) => {
       res.end(JSON.stringify({ id: "9ac06f74-5280-42a8-8fdb-aac325bbbc19", aud: "authenticated" }));
       return;
     }
+    if (["/rest/v1/rpc/verify_person_login", "/rest/v1/rpc/save_person_calling_changes", "/rest/v1/rpc/merge_people",
+      "/rest/v1/rpc/list_people_references"].includes(url.pathname)) {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const body = JSON.parse(Buffer.concat(chunks).toString());
+      if (url.pathname.endsWith("list_people_references")) {
+        res.end(JSON.stringify(body.target_id === duplicatePersonId
+          ? [{ table_name: "callings", column_name: "current_holder_id", row_count: 1 }] : []));
+        return;
+      }
+      peopleAdminWrites.push(body);
+      if (url.pathname.endsWith("verify_person_login")) adminPeople[0].profile_id = body.p_profile_id;
+      if (url.pathname.endsWith("merge_people")) adminPeople.splice(adminPeople.findIndex(({ id }) => id === body.remove_id), 1);
+      res.end("null");
+      return;
+    }
+    if (url.pathname === "/rest/v1/profiles" && url.searchParams.get("select")?.includes("display_name") &&
+        url.searchParams.get("select")?.includes("email")) {
+      res.end(JSON.stringify(adminPeople[0].profile_id ? [] : [
+        { id: pendingLoginId, email: "verify-fixture@example.test", display_name: "Fixture pending login" },
+      ]));
+      return;
+    }
     if (url.pathname === "/rest/v1/profiles") {
       res.end(JSON.stringify([{ display_name: "Fixture Member" }]));
       return;
@@ -669,6 +703,33 @@ test("Start serves public announcements and account routes", async (t) => {
       return;
     }
     if (url.pathname === "/rest/v1/people") {
+      if (peopleAdminGrants.length) {
+        const select = url.searchParams.get("select");
+        const id = url.searchParams.get("id");
+        if (req.method === "PATCH" || req.method === "DELETE") {
+          const person = adminPeople.find(({ id: personId }) => id === `eq.${personId}`);
+          if (!person?.archived_at || url.searchParams.get("archived_at") !== "not.is.null") {
+            res.end("[]");
+            return;
+          }
+          if (req.method === "PATCH") person.archived_at = null;
+          else adminPeople.splice(adminPeople.indexOf(person), 1);
+          res.end(JSON.stringify([{ id: person.id }]));
+          return;
+        }
+        if (select?.includes("profiles:profile_id(email,created_at)")) {
+          res.end(JSON.stringify(adminPeople.flatMap((person) => person.profile_id
+            ? [{ ...person, profiles: { email: "verify-fixture@example.test", created_at: "2026-12-05T00:00:00Z" } }] : [])));
+          return;
+        }
+        if (select === "profile_id" || select === "id,name" || select?.includes("archived_at")) {
+          const rows = adminPeople.filter((person) => (!id || id === `eq.${person.id}`) &&
+            (url.searchParams.get("archived_at") !== "not.is.null" || person.archived_at) &&
+            (url.searchParams.get("archived_at") !== "is.null" || !person.archived_at));
+          res.end(JSON.stringify(rows));
+          return;
+        }
+      }
       if (url.searchParams.get("select") === "id,name,profiles:profile_id(email)") {
         res.end(JSON.stringify([{ id: historyPersonId, name: "Fixture prayer assignee", profiles: { email: "prayer@example.test" } }]));
         return;
@@ -677,7 +738,7 @@ test("Start serves public announcements and account routes", async (t) => {
         res.end(JSON.stringify([{ id: historyPersonId, name: "Fixture history speaker", age_group: "adult", speaking_note: "Fixture note" }]));
         return;
       }
-      const featureKeys = [canPlan ? "sacrament_planning" : null, canConduct ? "sacrament_conducting" : null, canManageSchedule ? "meeting_schedule" : null, canManageCancellations ? "meeting_cancellations" : null, canAddAnnouncement ? "announcement_adding" : null, canManageAnnouncements ? "announcement_management" : null, canAdminAnnouncements ? "table_admin_announcements" : null, canEnterMusic ? "sacrament_music" : null, canSeeHistory ? "speaker_prayer_history" : null, canSendMeetingReminders ? "meeting_reminder_email" : null, canManageCallings ? "callings_roster" : null, canManageRotations ? "rotations" : null, canPlanCallings ? "calling_planning" : null, canManageRabnm ? "sacrament_rabnm" : null, canTeachDeacons ? "teaching_schedule_deacons" : null, canManageWardEvents ? "ward_event_planning" : null, canManageYouthActivities ? "youth_activity_planning" : null, councilFeature].filter(Boolean);
+      const featureKeys = [canPlan ? "sacrament_planning" : null, canConduct ? "sacrament_conducting" : null, canManageSchedule ? "meeting_schedule" : null, canManageCancellations ? "meeting_cancellations" : null, canAddAnnouncement ? "announcement_adding" : null, canManageAnnouncements ? "announcement_management" : null, canAdminAnnouncements ? "table_admin_announcements" : null, canEnterMusic ? "sacrament_music" : null, canSeeHistory ? "speaker_prayer_history" : null, canSendMeetingReminders ? "meeting_reminder_email" : null, canManageCallings ? "callings_roster" : null, ...peopleAdminGrants, canManageRotations ? "rotations" : null, canPlanCallings ? "calling_planning" : null, canManageRabnm ? "sacrament_rabnm" : null, canTeachDeacons ? "teaching_schedule_deacons" : null, canManageWardEvents ? "ward_event_planning" : null, canManageYouthActivities ? "youth_activity_planning" : null, councilFeature].filter(Boolean);
       res.end(JSON.stringify([{ id: "fixture-person", name: "Fixture Member",
         callings: [{ active: true, calling_features: featureKeys.map((feature_key) => ({ feature_key })) }],
       }]));
@@ -1244,6 +1305,43 @@ test("Start serves public announcements and account routes", async (t) => {
     await rpc("changeRotation", { action: "reorder", rotationId: prayerRotationId, ids: [prayerMemberId] });
     assert.deepEqual(rotationOrderWrites, [{ p_rotation_id: prayerRotationId, p_members: [prayerMemberId] }]);
     canManageRotations = false;
+
+    const adminRoutes = ["archived-people", "verify-logins", "person-callings", "merge-people"];
+    for (const path of adminRoutes) {
+      const signedOut = await openMeetingTool(`admin/${path}`, false);
+      assert.equal(new URL(signedOut.headers.get("Location"), "http://localhost").pathname, "/login");
+      const denied = await openMeetingTool(`admin/${path}`);
+      assert.match(await denied.text(), /doesn’t have access/);
+    }
+    const changePerson = (data) => rpc("changePeopleAdmin", data);
+    assert.match(await (await changePerson({ action: "merge", keepId: keepPersonId, removeId: duplicatePersonId })).text(), /cannot do this/);
+    peopleAdminGrants = ["table_admin_people", "verify_logins", "table_admin_callings", "merge_people"];
+    const peopleAdminIndex = await (await openMeetingTool("admin")).text();
+    for (const path of adminRoutes) assert.match(peopleAdminIndex, new RegExp(`href="/admin/${path}"`));
+    assert.match(await (await openMeetingTool("admin/archived-people")).text(), /Fixture archived person/);
+    assert.match(await (await changePerson({ action: "delete", id: keepPersonId })).text(), /no longer archived/);
+    await changePerson({ action: "restore", id: archivedPersonId });
+    assert.doesNotMatch(await (await openMeetingTool("admin/archived-people")).text(), /Fixture archived person/);
+
+    const verification = await openMeetingTool("admin/verify-logins");
+    assert.match(verification.headers.get("Cache-Control"), /private, no-store/);
+    assert.match(await verification.text(), /verify-fixture@example.test/);
+    assert.match(await (await changePerson({ action: "verify", profileId: pendingLoginId, personId: keepPersonId, name: "Conflict" })).text(), /Choose an existing person or enter a new name/);
+    await changePerson({ action: "verify", profileId: pendingLoginId, personId: keepPersonId, name: "" });
+    assert.deepEqual(peopleAdminWrites[0], { p_profile_id: pendingLoginId, p_person_id: keepPersonId, p_name: "" });
+    assert.match(await (await openMeetingTool("admin/verify-logins")).text(), /No logins waiting for verification/);
+
+    assert.match(await (await openMeetingTool(`admin/person-callings?person=${keepPersonId}`)).text(), /Save callings/);
+    const changes = [{ id: callingId, expected_holder_id: null, assign: true }];
+    await changePerson({ action: "callings", personId: keepPersonId, changes });
+    assert.deepEqual(peopleAdminWrites[1], { p_person_id: keepPersonId, p_changes: changes });
+
+    const comparePeople = `admin/merge-people?keep=${keepPersonId}&remove=${duplicatePersonId}`;
+    assert.match(await (await openMeetingTool(comparePeople)).text(), /callings.*current_holder_id/);
+    await changePerson({ action: "merge", keepId: keepPersonId, removeId: duplicatePersonId });
+    assert.deepEqual(peopleAdminWrites[2], { keep_id: keepPersonId, remove_id: duplicatePersonId });
+    assert.match(await (await openMeetingTool(comparePeople)).text(), /no longer available/);
+    peopleAdminGrants = [];
 
     const historyPage = (suffix = "") => app.fetch(new Request(`http://localhost/speaker-prayer-history${suffix}`, { headers: { Cookie: cookie } }));
     const historyChange = (fields) => rpc("changeAssignmentHistory", fields);

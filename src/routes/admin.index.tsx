@@ -15,11 +15,15 @@ export const Route = createFileRoute("/admin/")({
 function AdminTables() {
   const { data } = useSuspenseQuery(tablesQuery);
   const tables = data.status === "ready" ? data.tables : [];
+  const tools = data.status === "ready" ? data.peopleTools : [];
   return (
     <section className="grid gap-4">
       <h1 className="font-display text-3xl">Table admin</h1>
-      {tables.length ? (
+      {tables.length || tools.length ? (
         <ul className="grid gap-2 sm:grid-cols-2">
+          {tools.map(({ label, to }) => (
+            <li key={to}><Link to={to} className="block rounded border border-rule bg-surface p-3">{label}</Link></li>
+          ))}
           {tables.map(({ table, label }) => (
             <li key={table}><Link to="/admin/$table" params={{ table }} preload={false}
               className="block rounded border border-rule bg-surface p-3">{label}</Link></li>

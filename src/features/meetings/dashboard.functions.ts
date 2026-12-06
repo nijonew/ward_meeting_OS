@@ -1,3 +1,4 @@
+import { peopleAdminTools } from "@/src/features/admin/people-admin.shared";
 import { meetingTools } from "./meeting-tools";
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
@@ -44,7 +45,7 @@ export const getMeetingDashboard = createServerFn({ method: "GET" })
       canPlanCallings: hasFeature(profile, "calling_planning"),
       canManageCallings: hasFeature(profile, "callings_roster"),
       canPlanMusic: hasFeature(profile, "sacrament_music"),
-      canAccessAdminTables: Object.values(ADMIN_TABLES).some(({ requiredFeature }) => hasFeature(profile, requiredFeature as Feature)),
+      canAccessAdminTables: peopleAdminTools.some(({ feature }) => hasFeature(profile, feature)) || Object.values(ADMIN_TABLES).some(({ requiredFeature }) => hasFeature(profile, requiredFeature as Feature)),
       canAddAnnouncement: hasFeature(profile, "announcement_adding"),
       canManageAnnouncements: hasFeature(profile, "announcement_management"),
       unassigned: inbox?.data ?? [],

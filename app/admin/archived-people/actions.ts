@@ -29,8 +29,9 @@ export async function restorePerson(id: string): Promise<ActionResult> {
   if (denied) return denied;
 
   const supabase = await createClient();
-  const { error } = await supabase.from("people").update({ archived_at: null }).eq("id", id);
+  const { data, error } = await supabase.from("people").update({ archived_at: null }).eq("id", id).not("archived_at", "is", null).select("id").maybeSingle();
   if (error) return { error: error.message };
+  if (!data) return { error: "This person is no longer archived." };
 
   revalidateBoth();
   return { success: true };
@@ -56,8 +57,9 @@ export async function deletePersonPermanently(id: string): Promise<ActionResult>
   if (denied) return denied;
 
   const supabase = await createClient();
-  const { error } = await supabase.from("people").delete().eq("id", id);
+  const { data, error } = await supabase.from("people").delete().eq("id", id).not("archived_at", "is", null).select("id").maybeSingle();
   if (error) return { error: error.message };
+  if (!data) return { error: "This person is no longer archived." };
 
   revalidateBoth();
   return { success: true };

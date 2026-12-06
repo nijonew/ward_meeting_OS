@@ -6,6 +6,8 @@ import { meetingDashboardKey } from "@/src/features/meetings/meeting.queries";
 import { reminderKey } from "@/src/features/reminders/reminders.queries";
 import { getAdminGrid, readAdminGridRows, writeAdminGridRow, type AdminGridRequest } from "./admin-grid.functions";
 
+import { peopleAdminKey } from "./people-admin.queries";
+
 export function adminGridQuery(input: AdminGridRequest) {
   return queryOptions({
     queryKey: ["admin-grid-page", input.table, input.workspace],
@@ -40,6 +42,7 @@ export function AdminGrid({ table, workspace }: AdminGridRequest) {
           void client.invalidateQueries(announcementInboxQuery);
           void client.invalidateQueries({ queryKey: meetingDashboardKey });
         }
+        if (table === "people" || table === "callings") void client.invalidateQueries({ queryKey: peopleAdminKey });
         if (table === "reminders") void client.invalidateQueries({ queryKey: reminderKey });
         if (table === "meetings" || table === "sacrament_music") {
           for (const queryKey of [meetingDashboardKey, ["calendar"], ["meetings"], ["home", "public-program"]]) {
