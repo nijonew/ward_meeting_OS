@@ -76,6 +76,9 @@ export const saveReminder = createServerFn({ method: "POST" })
     if (id !== null && !isMeetingId(id)) return { error: "Invalid reminder." };
     const current = id ? await readManagedReminder(access, id) : null;
     if (id && !current) return { error: "This reminder isn’t available to edit." };
+    const revision = form.get("reminder_revision");
+    const stale = { error: "This reminder changed since you opened it. Reload it before saving." };
+    if (current && (!isMeetingId(revision) || current.revision !== revision)) return stale;
     const fields = parseReminderFormData(form);
     if ("error" in fields) return fields;
 
@@ -91,10 +94,12 @@ export const saveReminder = createServerFn({ method: "POST" })
     const payload = { ...fields, status, person_id: fields.scope === "personal" ? access.personId : null };
     const table = access.supabase.from("reminders");
     const write = current
-      ? matchCurrentOwner(table.update(payload), current)
+      ? matchCurrentOwner(table.update(payload), current).eq("revision", current.revision)
       : table.insert({ ...payload, created_by_person_id: access.personId });
     const { data, error } = await write.select("id").maybeSingle();
-    return error || !data ? { error: "Could not save the reminder." } : { success: true };
+    if (error) return { error: "Could not save the reminder." };
+    if (!data) return current ? stale : { error: "Could not save the reminder." };
+    return { success: true };
   });
 
 export const setReminderStatus = createServerFn({ method: "POST" })

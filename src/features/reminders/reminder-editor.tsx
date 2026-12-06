@@ -1,12 +1,18 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
 import { ReminderForm } from "@/components/reminders/ReminderForm";
 import { saveReminder } from "./reminders.functions";
 import { reminderFormQuery } from "./reminders.queries";
 import { invalidateReminderViews } from "./reminder-cache";
 
 export function ReminderEditor({ id }: { id?: string }) {
+  return <ReminderEditorScreen key={id ?? "new"} id={id} />;
+}
+
+function ReminderEditorScreen({ id }: { id?: string }) {
   const { data } = useSuspenseQuery(reminderFormQuery(id));
+  const [initial] = useState(() => data.status === "ready" ? data.reminder : null);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const save = useMutation({
@@ -23,9 +29,10 @@ export function ReminderEditor({ id }: { id?: string }) {
       <Link to="/reminders" className="w-fit underline">My reminders</Link>
       <h1 className="font-display text-3xl">{id ? "Edit reminder" : "Add reminder"}</h1>
       {data.status === "ready" ? (
-        <ReminderForm mode={id ? "edit" : "create"} callings={data.callings} initial={data.reminder ?? undefined}
+        <ReminderForm mode={id ? "edit" : "create"} callings={data.callings} initial={initial ?? undefined}
           pending={save.isPending} onSubmit={async (form) => {
             if (id) form.set("reminder_id", id);
+            if (initial) form.set("reminder_revision", initial.revision);
             save.mutate(form);
           }} />
       ) : (

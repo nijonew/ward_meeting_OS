@@ -112,3 +112,5 @@ Apply `144_sacrament_agenda_note_patches.sql` before deploying partial Sacrament
 Apply `145_sacrament_agenda_role_patches.sql` before deploying the Sacrament agenda role editor. Role replacements save as one transaction and check that the assignments still match the ones read by the server. Run `psql -X -d <disposable-empty-database> -f tests/sql/sacrament-agenda-role-patches.sql` to verify retries, stale edits, and rollback.
 
 Apply `146_apply_meeting_cancellations_on_insert.sql` so new meetings start cancelled when they fall inside a saved cancellation window. The database applies the same window priority as the daily job and preserves any cancellation supplied with the new meeting.
+
+Apply `147_reminder_edit_revisions.sql` before deploying the reminder editor. An edit uses the revision loaded with the form. If another save or an admin update changes the reminder first, the editor keeps the draft and asks the user to reload.

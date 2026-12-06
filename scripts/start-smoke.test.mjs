@@ -918,10 +918,14 @@ test("Start serves public announcements and account routes", async (t) => {
         res.writeHead(403).end("{}");
         return;
       }
+      if (req.method === "PATCH" && url.searchParams.has("revision") && url.searchParams.get("revision") !== `eq.${reminder.revision}`) {
+        res.end("[]");
+        return;
+      }
       const chunks = [];
       for await (const chunk of req) chunks.push(chunk);
       reminderWrites += 1;
-      reminder = { ...reminder, ...JSON.parse(Buffer.concat(chunks).toString()), id: reminderId };
+      reminder = { ...reminder, ...JSON.parse(Buffer.concat(chunks).toString()), id: reminderId, revision: crypto.randomUUID() };
       res.end(JSON.stringify([{ id: reminderId }]));
       return;
     }
@@ -2512,7 +2516,8 @@ test("Start serves public announcements and account routes", async (t) => {
     const openReminders = (suffix = "") => app.fetch(new Request(remindersUrl + suffix, { headers: { Cookie: cookie } }));
     const reminderForm = (fields = {}) => {
       const form = new FormData();
-      for (const [key, value] of Object.entries({ title: "Fixture reminder", scope: "personal", due_date: "2099-12-06", ...fields })) {
+      const revision = fields.reminder_id === reminderId ? { reminder_revision: reminder.revision } : {};
+      for (const [key, value] of Object.entries({ title: "Fixture reminder", scope: "personal", due_date: "2099-12-06", ...revision, ...fields })) {
         form.set(key, value);
       }
       return rpc("saveReminder", form);
@@ -2530,6 +2535,11 @@ test("Start serves public announcements and account routes", async (t) => {
     assert.equal(reminder.created_by_person_id, "fixture-person");
     assert.match(await (await openReminders()).text(), /Fixture reminder/);
     assert.match(await (await openReminders(`/${reminderId}/edit`)).text(), /Save reminder/);
+    const originalReminderRevision = reminder.revision;
+    assert.match(await (await reminderForm({ reminder_id: reminderId, title: "Newer draft" })).text(), /success/);
+    const staleReminder = await reminderForm({ reminder_id: reminderId, reminder_revision: originalReminderRevision, title: "Older draft" });
+    assert.match(await staleReminder.text(), /changed since you opened it/);
+    assert.equal(reminder.title, "Newer draft");
     assert.match(await (await reminderForm({ reminder_id: reminderId, scope: "calling", calling_id: reminderCallingId })).text(), /success/);
     assert.equal(reminder.person_id, null);
     assert.equal(reminder.calling_id, reminderCallingId);

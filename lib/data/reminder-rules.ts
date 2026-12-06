@@ -59,6 +59,7 @@ export interface Reminder {
 
 export interface ReminderWithCalling extends Reminder {
   calling_name: string | null;
+  revision: string;
 }
 
 export type ReminderDisplayStatus = "overdue" | "due_soon" | "upcoming" | "expired" | "archived";

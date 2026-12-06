@@ -3,6 +3,7 @@ import type { Reminder, ReminderWithCalling } from "./reminder-rules";
 
 interface RawReminderRow extends Reminder {
   callings: { name: string } | null;
+  revision: string;
 }
 
 function mapReminderRow(row: RawReminderRow): ReminderWithCalling {
