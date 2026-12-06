@@ -42,7 +42,7 @@
     "@tanstack/eslint-plugin-oracles": "^0.0.1",
     "@tanstack/intent": "^0.5.7",
     "@tanstack/oracles": "^0.0.1",
-    "@types/node": "^20",
+    "@types/node": "^24",
     "@types/nodemailer": "^8.0.2",
     "@types/react": "^19",
     "@types/react-dom": "^19",
