@@ -9,7 +9,7 @@ import {
   WEEKDAY_PLURAL_NAMES,
   NTH_OCCURRENCE_NAMES,
 } from "@/lib/data/cadence";
-import { MONTH_NAMES, type ReminderRecurrenceType, type LeadTimeUnit } from "@/lib/data/reminder-constants";
+import { isAnnualReminderDate, MONTH_NAMES, type ReminderRecurrenceType, type LeadTimeUnit } from "@/lib/data/reminder-constants";
 
 /**
  * Personal + Calling reminders (migration 120, 2026-12-06) -- the
@@ -185,14 +185,18 @@ export function formatReminderRecurrencePhrase(r: Reminder): string | null {
     return interval > 1 ? `Every ${interval} weeks on ${days.join(", ")}` : `Weekly on ${days.join(", ")}`;
   }
   if (r.recurrence_type === "monthly_nth_weekday") {
-    const nth = NTH_OCCURRENCE_NAMES[(r.recurrence_nth_occurrence ?? 1) - 1] ?? "1st";
-    return `Monthly on the ${nth} ${WEEKDAY_NAMES[r.recurrence_day_of_week ?? 0]}`;
+    const nth = NTH_OCCURRENCE_NAMES[(r.recurrence_nth_occurrence ?? 1) - 1];
+    const weekday = WEEKDAY_NAMES[r.recurrence_day_of_week ?? 0];
+    return nth && weekday ? `Monthly on the ${nth} ${weekday}` : null;
   }
   if (r.recurrence_type === "monthly_day_of_month") {
-    return `Monthly on the ${ordinal(r.recurrence_day_of_month ?? 1)}`;
+    const day = r.recurrence_day_of_month ?? 1;
+    return Number.isInteger(day) && day >= 1 && day <= 31 ? `Monthly on the ${ordinal(day)}` : null;
   }
   if (r.recurrence_type === "annual") {
-    return `Annually on ${MONTH_NAMES[(r.recurrence_month ?? 1) - 1]} ${ordinal(r.recurrence_day_of_month ?? 1)}`;
+    const month = r.recurrence_month ?? 1;
+    const day = r.recurrence_day_of_month ?? 1;
+    return isAnnualReminderDate(month, day) ? `Annually on ${MONTH_NAMES[month - 1]} ${ordinal(day)}` : null;
   }
   return null;
 }

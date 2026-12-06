@@ -537,3 +537,33 @@ oracleProperty({
   },
   check: (_input, trace, expected) => differs("status", "lead window begins by today", trace[0]?.value, expected) ?? pass,
 });
+
+oracleProperty({
+  id: "reminder-recurrence-labels",
+  owns: ["lib/data/reminder-rules.ts#formatReminderRecurrencePhrase"],
+  law: {
+    statement: "A recurrence label names the saved schedule. A one-time reminder or an invalid stored schedule has no recurrence label.",
+    authority: "The reminder list displays the schedule beside each reminder. Recurrence field values follow the reminder form.",
+    limits: "Checks English labels for each recurrence pattern and invalid monthly or annual fields.",
+  },
+  histories: [
+    { fields: { is_recurring: false }, label: null },
+    { fields: { recurrence_type: "daily" }, label: "Daily" },
+    { fields: { recurrence_type: "weekly", recurrence_interval_weeks: 2, recurrence_days_of_week: "5,1" }, label: "Every 2 weeks on Mondays, Fridays" },
+    { fields: { recurrence_type: "monthly_nth_weekday", recurrence_nth_occurrence: 5, recurrence_day_of_week: 2 }, label: "Monthly on the 5th Tuesday" },
+    { fields: { recurrence_type: "monthly_nth_weekday" }, label: "Monthly on the 1st Sunday" },
+    { fields: { recurrence_type: "monthly_nth_weekday", recurrence_nth_occurrence: 6 }, label: null },
+    { fields: { recurrence_type: "monthly_nth_weekday", recurrence_day_of_week: 8 }, label: null },
+    { fields: { recurrence_type: "monthly_day_of_month", recurrence_day_of_month: 31 }, label: "Monthly on the 31st" },
+    { fields: { recurrence_type: "monthly_day_of_month", recurrence_day_of_month: 32 }, label: null },
+    { fields: { recurrence_type: "annual", recurrence_month: 2, recurrence_day_of_month: 29 }, label: "Annually on February 29th" },
+    { fields: { recurrence_type: "annual", recurrence_month: 4, recurrence_day_of_month: 31 }, label: null },
+    { fields: { recurrence_type: "annual", recurrence_month: 13 }, label: null },
+    { fields: { recurrence_type: null }, label: null },
+  ] satisfies { fields: Partial<Reminder>; label: string | null }[],
+  model: ({ label }) => label,
+  driver: ({ fields }, observe) => {
+    observe("label", formatReminderRecurrencePhrase({ ...reminder, is_recurring: true, ...fields }));
+  },
+  check: (_input, trace, expected) => differs("label", "saved recurrence label", trace[0]?.value, expected) ?? pass,
+});
