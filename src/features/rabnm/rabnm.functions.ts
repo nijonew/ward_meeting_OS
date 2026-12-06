@@ -1,5 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
+import { readCallingPlanningRows } from "@/lib/data/calling-planning-read";
+import { readSacramentRabnm } from "@/lib/data/sacrament-planning-read";
 import { readActivePeople } from "@/lib/data/people-read";
 import { readRabnmPlanning } from "@/lib/data/sacrament-rabnm-planning-read";
 import { RABNM_PLANNING_TYPES } from "@/lib/data/sacrament-constants";
@@ -34,8 +36,26 @@ export const getRabnmForMeeting = createServerFn({ method: "GET" })
       || !hasFeature(access.profile, "sacrament_rabnm") || !hasFeature(access.profile, "sacrament_planning")) {
       return { status: "denied" } as const;
     }
-    const [pool, assigned] = await Promise.all([readRabnmPlanning(access.supabase), readRabnmPlanning(access.supabase, id)]);
-    return { status: "ready", pool, assigned } as const;
+    const { supabase, meeting } = access;
+    const [pool, assigned, wardBusiness, plans, people] = await Promise.all([
+      readRabnmPlanning(supabase), readRabnmPlanning(supabase, id),
+      readSacramentRabnm(supabase, id), readCallingPlanningRows(supabase, undefined, id), readActivePeople(supabase),
+    ]);
+    const callingItems = wardBusiness.filter((item) => item.type === "new_calling" || item.type === "release");
+    const labelByPerson = new Map(people.map(({ id, name }) => [id, name]));
+    const placed = new Set(callingItems.map((item) => `${item.calling_planning_id}:${item.type}`));
+    const callingPool = plans.flatMap((plan) => {
+      const candidate = plan.candidate_person_ids.length === 1 ? plan.candidate_person_ids[0] : null;
+      return ([
+        { side: "new_calling", personId: candidate, status: plan.calling_status },
+        { side: "release", personId: plan.release_person_id, status: plan.release_status },
+      ] as const).flatMap(({ side, personId, status }) => {
+        const person = personId && labelByPerson.get(personId);
+        return personId && person && status !== "complete" && !placed.has(`${plan.id}:${side}`)
+          ? [{ planId: plan.id, side, personId, person, calling: plan.calling_name }] : [];
+      });
+    });
+    return { status: "ready", pool, assigned, callingItems, callingPool, canEditCallings: !meeting.cancelled } as const;
   });
 
 export const changeRabnmQueue = createServerFn({ method: "POST" })
@@ -83,4 +103,31 @@ export const changeRabnmQueue = createServerFn({ method: "POST" })
     }
     const { error } = await access.supabase.rpc("edit_rabnm_plan", args);
     return error ? { error: ["22023", "P0002", "42501"].includes(error.code) ? error.message : "Could not save the planning change." } : { success: true };
+  });
+
+type CallingEdit = { meetingId: string; planId: string; side: "new_calling" | "release" } &
+  ({ action: "place"; personId: string } | { action: "return"; itemId: string });
+
+export const editMeetingCalling = createServerFn({ method: "POST" })
+  .validator((input: CallingEdit) => {
+    if (!isMeetingId(input?.meetingId) || !isMeetingId(input.planId) ||
+      (input.side !== "new_calling" && input.side !== "release") ||
+      !(input.action === "place" && isMeetingId(input.personId) || input.action === "return" && isMeetingId(input.itemId))) {
+      throw new Error("Choose a valid calling change.");
+    }
+    return input;
+  })
+  .handler(async ({ data }) => {
+    const access = await readPrivateMeeting(data.meetingId);
+    if (access.status !== "ready" || access.meeting.slug !== "sacrament-meeting" ||
+      access.meeting.stage === "archived" || access.meeting.cancelled ||
+      !hasFeature(access.profile, "sacrament_rabnm") || !hasFeature(access.profile, "sacrament_planning")) {
+      return { error: "You can’t edit Ward Business for this meeting." };
+    }
+    const { error } = await access.supabase.rpc("edit_ward_business_calling", {
+      p_meeting_id: data.meetingId, p_plan_id: data.planId, p_side: data.side, p_action: data.action,
+      ...(data.action === "place" ? { p_person_id: data.personId } : { p_item_id: data.itemId }),
+    });
+    return error ? { error: ["22023", "P0002", "42501", "40001"].includes(error.code) ? error.message : "Could not update Ward Business." }
+      : { success: true };
   });

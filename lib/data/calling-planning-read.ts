@@ -31,7 +31,7 @@ export async function readOpenCallingIds(supabase: SupabaseClient, callingIds: s
   return [...new Set((data ?? []).map((r) => r.calling_id as string))];
 }
 
-export async function readCallingPlanningRows(supabase: SupabaseClient, callingId?: string): Promise<CallingPlanningRow[]> {
+export async function readCallingPlanningRows(supabase: SupabaseClient, callingId?: string, meetingId?: string): Promise<CallingPlanningRow[]> {
   let query = supabase
     .from("calling_planning")
     .select(
@@ -42,6 +42,8 @@ export async function readCallingPlanningRows(supabase: SupabaseClient, callingI
   if (callingId) {
     query = query.eq("calling_id", callingId);
   }
+
+  if (meetingId) query = query.or(`announced_meeting_id.is.null,announced_meeting_id.eq.${meetingId}`);
 
   const { data, error } = await query;
   if (error) throw new Error("Could not load calling planning.");

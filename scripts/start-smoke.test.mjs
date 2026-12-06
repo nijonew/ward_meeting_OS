@@ -107,6 +107,9 @@ test("Start serves public announcements and account routes", async (t) => {
   const gridWrites = [];
   const rotationOrderWrites = [];
   let canPlanCallings = false;
+  const wardCallingPlanId = "4010f5d4-e3d4-4ab2-9c15-e10b57255990";
+  const wardCallingItemId = "3e8e3fb9-5d49-423a-9761-e8db99e82254";
+  let wardCallingPlaced = false;
   const callingChanges = [];
   const callingPatches = [];
   const callingId = "4d1858d3-4b63-45b8-9854-ef1dfdd983e4";
@@ -520,7 +523,36 @@ test("Start serves public announcements and account routes", async (t) => {
       res.end(JSON.stringify(p_plan_id));
       return;
     }
+    if (url.pathname === "/rest/v1/rpc/edit_ward_business_calling") {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const edit = JSON.parse(Buffer.concat(chunks).toString());
+      assert.equal(edit.p_meeting_id, editableId);
+      assert.equal(edit.p_plan_id, wardCallingPlanId);
+      assert.equal(edit.p_side, "new_calling");
+      assert.equal(edit.p_action === "place" ? edit.p_person_id : edit.p_item_id,
+        edit.p_action === "place" ? historyPersonId : wardCallingItemId);
+      wardCallingPlaced = edit.p_action === "place";
+      res.end("null");
+      return;
+    }
+    if (url.pathname === "/rest/v1/sacrament_rabnm" && url.searchParams.get("meeting_id") === `eq.${editableId}`) {
+      res.end(JSON.stringify(wardCallingPlaced ? [{
+        id: wardCallingItemId, type: "new_calling", calling_planning_id: wardCallingPlanId,
+        callings: { name: "Fixture Ward Business calling" },
+        sacrament_rabnm_people: [{ people: { id: historyPersonId, name: "Fixture history speaker" } }],
+      }] : []));
+      return;
+    }
     if (url.pathname === "/rest/v1/calling_planning") {
+      if (url.searchParams.get("or")?.includes(editableId)) {
+        res.end(JSON.stringify([{
+          id: wardCallingPlanId, candidate_person_ids: [historyPersonId], release_person_id: null,
+          callings: { name: "Fixture Ward Business calling" },
+          announced_meeting_id: wardCallingPlaced ? editableId : null,
+        }]));
+        return;
+      }
       const rowId = url.searchParams.get("id");
       const callingFilter = url.searchParams.get("calling_id");
       const visibleRows = callingChanges.filter(({ id, calling_id }) =>
@@ -914,6 +946,10 @@ test("Start serves public announcements and account routes", async (t) => {
       }
       if (["id,name,age_group", "id,speaking_note,praying_note"].includes(url.searchParams.get("select"))) {
         res.end(JSON.stringify([{ id: historyPersonId, name: "Fixture history speaker", age_group: "adult", speaking_note: "Fixture note" }]));
+        return;
+      }
+      if (canManageRabnm && url.searchParams.get("select") === "id,name" && url.searchParams.get("active") === "eq.true") {
+        res.end(JSON.stringify([{ id: historyPersonId, name: "Fixture history speaker" }]));
         return;
       }
       const featureKeys = [canPlan ? "sacrament_planning" : null, canConduct ? "sacrament_conducting" : null, canManageSchedule ? "meeting_schedule" : null, canManageCancellations ? "meeting_cancellations" : null, canAddAnnouncement ? "announcement_adding" : null, canManageAnnouncements ? "announcement_management" : null, canAdminAnnouncements ? "table_admin_announcements" : null, canEnterMusic ? "sacrament_music" : null, canSeeHistory ? "speaker_prayer_history" : null, canSendMeetingReminders ? "meeting_reminder_email" : null, canManageCallings ? "callings_roster" : null, ...peopleAdminGrants, canManageRotations ? "rotations" : null, canPlanCallings ? "calling_planning" : null, canManageRabnm ? "sacrament_rabnm" : null, canAdminTemplates ? "meeting_templates_admin" : null, canTeachDeacons ? "teaching_schedule_deacons" : null, canManageWardEvents ? "ward_event_planning" : null, canManageYouthActivities ? "youth_activity_planning" : null, canEditCouncilAgenda ? "ward_council_agenda_items" : null, councilFeature].filter(Boolean);
@@ -1369,6 +1405,16 @@ test("Start serves public announcements and account routes", async (t) => {
     assert.match(await (await openRabnm()).text(), /Fixture baby/);
     assert.match(await (await updateRabnm("remove")).text(), /success/);
     assert.equal(rabnmPlan, null);
+    const editWardCalling = (action, id) => rpc("editMeetingCalling", {
+      meetingId: id, planId: wardCallingPlanId, side: "new_calling", action,
+      ...(action === "place" ? { personId: historyPersonId } : { itemId: wardCallingItemId }),
+    });
+    assert.match(await (await openRabnmMeeting()).text(), /Fixture Ward Business calling/);
+    assert.match(await (await editWardCalling("place", programId)).text(), /edit Ward Business/);
+    assert.match(await (await editWardCalling("place", editableId)).text(), /success/);
+    assert.match(await (await openRabnmMeeting()).text(), /Return to calling planning/);
+    assert.match(await (await editWardCalling("return", editableId)).text(), /success/);
+    assert.doesNotMatch(await (await openRabnmMeeting()).text(), /Return to calling planning/);
     canManageRabnm = false;
 
     const openRoster = (suffix = "", signedIn = true) => app.fetch(new Request(`http://localhost/callings${suffix}`, {

@@ -10,7 +10,7 @@ function relationName(rel: unknown): string | null {
 
 export async function readSacramentPlanningData(supabase: SupabaseClient, meetingId: string): Promise<SacramentPlanningData> {
 
-  const [planningRes, assignmentsRes, adultsRes, youthRes, musicRes, rabnmRes] = await Promise.all([
+  const [planningRes, assignmentsRes, adultsRes, youthRes, musicRes, rabnm] = await Promise.all([
     supabase
       .from("sacrament_planning")
       .select("special_format, ward_business, stake_business, has_stake_business, recognitions, hidden_notes, ready_for_public")
@@ -34,13 +34,7 @@ export async function readSacramentPlanningData(supabase: SupabaseClient, meetin
         "id, type, slot, hymn_number, piece_name, status, group_name, accompanist_id, individual:individual_id(name), accompanist:accompanist_id(name)"
       )
       .eq("meeting_id", meetingId),
-    supabase
-      .from("sacrament_rabnm")
-      .select(
-        "id, type, detail, event_date, baby_name, calling_planning_id, rabnm_planning_id, callings(name), sacrament_rabnm_people(people(id, name))"
-      )
-      .eq("meeting_id", meetingId)
-      .order("sort_order", { ascending: true }),
+    readSacramentRabnm(supabase, meetingId),
   ]);
 
   return {
@@ -74,31 +68,43 @@ export async function readSacramentPlanningData(supabase: SupabaseClient, meetin
         status: r.status,
       };
     }),
-    rabnm: ((rabnmRes.data ?? []) as unknown[]).map((row) => {
-      const r = row as {
-        id: string;
-        type: string;
-        detail: string | null;
-        event_date: string | null;
-        baby_name: string | null;
-        calling_planning_id: string | null;
-        rabnm_planning_id: string | null;
-        callings: unknown;
-        sacrament_rabnm_people: { people: { id?: string; name?: string } | null }[] | null;
-      };
-      return {
-        id: r.id,
-        type: r.type,
-        calling_name: relationName(r.callings),
-        detail: r.detail,
-        event_date: r.event_date,
-        baby_name: r.baby_name,
-        calling_planning_id: r.calling_planning_id,
-        rabnm_planning_id: r.rabnm_planning_id,
-        people: (r.sacrament_rabnm_people ?? [])
-          .map((p) => (p.people?.id && p.people?.name ? { id: p.people.id, name: p.people.name } : null))
-          .filter((p): p is { id: string; name: string } => Boolean(p)),
-      };
-    }),
+    rabnm,
   };
+}
+
+export async function readSacramentRabnm(supabase: SupabaseClient, meetingId: string): Promise<SacramentPlanningData["rabnm"]> {
+  const rabnmRes = await supabase
+    .from("sacrament_rabnm")
+    .select(
+      "id, type, detail, event_date, baby_name, calling_planning_id, rabnm_planning_id, callings(name), sacrament_rabnm_people(people(id, name))"
+    )
+    .eq("meeting_id", meetingId)
+    .order("sort_order", { ascending: true }).order("id");
+  if (rabnmRes.error) throw new Error("Could not load Ward Business.");
+  return ((rabnmRes.data ?? []) as unknown[]).map((row) => {
+    const r = row as {
+      id: string;
+      type: string;
+      detail: string | null;
+      event_date: string | null;
+      baby_name: string | null;
+      calling_planning_id: string | null;
+      rabnm_planning_id: string | null;
+      callings: unknown;
+      sacrament_rabnm_people: { people: { id?: string; name?: string } | null }[] | null;
+    };
+    return {
+      id: r.id,
+      type: r.type,
+      calling_name: relationName(r.callings),
+      detail: r.detail,
+      event_date: r.event_date,
+      baby_name: r.baby_name,
+      calling_planning_id: r.calling_planning_id,
+      rabnm_planning_id: r.rabnm_planning_id,
+      people: (r.sacrament_rabnm_people ?? [])
+        .map((p) => (p.people?.id && p.people?.name ? { id: p.people.id, name: p.people.name } : null))
+        .filter((p): p is { id: string; name: string } => Boolean(p)),
+    };
+  });
 }

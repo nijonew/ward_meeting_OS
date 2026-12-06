@@ -2,7 +2,8 @@ import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-q
 import { Link } from "@tanstack/react-router";
 import { RABNM_PLANNING_TYPES } from "@/lib/data/sacrament-constants";
 import type { RabnmPlanningRow } from "@/lib/data/sacrament-rabnm-planning-read";
-import { changeRabnmQueue } from "./rabnm.functions";
+import { refreshCallingPlanning } from "@/src/features/callings/planning.queries";
+import { changeRabnmQueue, editMeetingCalling } from "./rabnm.functions";
 import { meetingRabnmQuery, refreshRabnm } from "./rabnm.queries";
 
 function itemLabel(item: RabnmPlanningRow) {
@@ -24,12 +25,63 @@ export function MeetingRabnm({ id }: { id: string }) {
     onSettled: async () => refreshRabnm(client, id),
   });
 
+  const changeCalling = useMutation({
+    mutationFn: async (input: Parameters<typeof editMeetingCalling>[0]["data"]) => {
+      const result = await editMeetingCalling({ data: input });
+      if (result.error) throw new Error(result.error);
+    },
+    onSettled: () => refreshCallingPlanning(client, id),
+  });
+
   if (data.status !== "ready") return null;
   const assigned = Object.values(data.assigned).flat();
 
   return (
     <section className="grid gap-3">
       <h2 className="font-display text-xl">Ward Business</h2>
+      {(data.callingItems.length > 0 || data.callingPool.length > 0) && (
+        <div className="grid gap-2">
+          <h3 className="font-display text-lg">Callings and releases</h3>
+          {data.callingItems.length > 0 && (
+            <ul className="grid gap-2">
+              {data.callingItems.map((item) => (
+                <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded border border-rule bg-surface p-3">
+                  <span>{item.type === "release" ? "Release" : "Calling"} · {[item.people.map(({ name }) => name).join(", "), item.calling_name, item.detail].filter(Boolean).join(" · ")}</span>
+                  {data.canEditCallings && item.calling_planning_id && (
+                    <button type="button" className="underline" disabled={changeCalling.isPending} onClick={() => {
+                      if (!item.calling_planning_id || (item.type !== "new_calling" && item.type !== "release")) return;
+                      changeCalling.mutate({ meetingId: id, planId: item.calling_planning_id, side: item.type, action: "return", itemId: item.id });
+                    }}>Return to calling planning</button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {data.canEditCallings && data.callingPool.length > 0 && (
+            <form className="flex flex-wrap items-end gap-3" onSubmit={(event) => {
+              event.preventDefault();
+              const selected = new FormData(event.currentTarget).get("calling_change");
+              const option = data.callingPool.find(({ planId, side }) => `${planId}:${side}` === selected);
+              if (option) changeCalling.mutate({
+                meetingId: id, planId: option.planId, side: option.side, personId: option.personId, action: "place",
+              });
+            }}>
+              <label className="grid gap-1">Planned calling or release
+                <select name="calling_change" defaultValue="" required disabled={changeCalling.isPending} className="rounded border border-rule bg-surface px-2 py-2">
+                  <option value="">Choose an item</option>
+                  {data.callingPool.map(({ planId, side, person, calling }) => (
+                    <option key={`${planId}:${side}`} value={`${planId}:${side}`}>
+                      {side === "release" ? "Release" : "Calling"} · {person} · {calling}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button className="rounded bg-accent px-3 py-2 text-paper" disabled={changeCalling.isPending}>Add to meeting</button>
+            </form>
+          )}
+        </div>
+      )}
+      {changeCalling.isError && <p role="alert">{changeCalling.error.message}</p>}
       <Link to="/rabnm-planning" className="w-fit underline">Manage recognitions and advancements</Link>
       {assigned.length > 0 && (
         <ul className="grid gap-2">
