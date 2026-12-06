@@ -6,6 +6,8 @@ import { getSessionUser, hasFeature } from "@/lib/supabase/get-session-user";
 import { kindOfItemKey } from "@/lib/data/sacrament-program";
 import { lookupHymnTitle } from "@/lib/data/hymnal";
 import { writeSortOrder } from "@/lib/data/reorder";
+import { appendProgramItem } from "@/lib/data/program-item-write";
+import { writeProgramMusic } from "@/lib/data/program-music-write";
 import { writeProgramSpeaker } from "@/lib/data/program-speaker-write";
 
 type ActionResult = { success: true } | { error: string };
@@ -68,31 +70,8 @@ export async function addProgramItem(meetingId: string, itemKeyInput: string): P
   if (!("userId" in auth)) return auth;
   const supabase = await createClient();
 
-  let itemKey = itemKeyInput;
-  if (itemKeyInput === "intermediate_hymn") {
-    const { data: existing } = await supabase
-      .from("sacrament_program_items")
-      .select("item_key")
-      .eq("meeting_id", meetingId)
-      .like("item_key", "intermediate_hymn%");
-    const used = (existing ?? [])
-      .map((r) => Number.parseInt(String(r.item_key).replace("intermediate_hymn_", ""), 10))
-      .filter((n) => Number.isFinite(n));
-    itemKey = `intermediate_hymn_${used.length > 0 ? Math.max(...used) + 1 : 1}`;
-  }
-
-  const { data: last } = await supabase
-    .from("sacrament_program_items")
-    .select("sort_order")
-    .eq("meeting_id", meetingId)
-    .order("sort_order", { ascending: false })
-    .limit(1);
-  const nextSortOrder = ((last as { sort_order: number }[] | null)?.[0]?.sort_order ?? 0) + 10;
-
-  const { error } = await supabase
-    .from("sacrament_program_items")
-    .insert({ meeting_id: meetingId, item_key: itemKey, sort_order: nextSortOrder });
-  if (error) return { error: error.message };
+  const result = await appendProgramItem(supabase, meetingId, itemKeyInput);
+  if (result.error) return result;
 
   revalidateBoth(meetingId);
   return { success: true };
@@ -227,32 +206,13 @@ export async function saveProgramMusic(
   if (hymnNumber && !pieceName) {
     pieceName = await lookupHymnTitle(hymnNumber);
   }
-  const payload: Record<string, unknown> = {
-    hymn_number: hymnNumber,
-    piece_name: pieceName,
-  };
-  if (type === "musical_number") {
-    payload.group_name = String(formData.get("performer") ?? "").trim() || null;
-    payload.accompanist_id = String(formData.get("accompanist_id") ?? "") || null;
-  }
-
-  const { data: existing } = await supabase
-    .from("sacrament_music")
-    .select("id")
-    .eq("meeting_id", meetingId)
-    .eq("slot", slot)
-    .limit(1);
-  const existingId = (existing as { id: string }[] | null)?.[0]?.id ?? null;
-
-  if (existingId) {
-    const { error } = await supabase.from("sacrament_music").update(payload).eq("id", existingId);
-    if (error) return { error: error.message };
-  } else {
-    const { error } = await supabase
-      .from("sacrament_music")
-      .insert({ meeting_id: meetingId, type, slot, status: "published", submitted_by: auth.userId, ...payload });
-    if (error) return { error: error.message };
-  }
+  const result = await writeProgramMusic(supabase, meetingId, auth.userId, type, slot, {
+    hymnNumber,
+    pieceName,
+    performer: String(formData.get("performer") ?? "").trim() || null,
+    accompanistId: String(formData.get("accompanist_id") ?? "") || null,
+  });
+  if (result.error) return result;
 
   revalidateBoth(meetingId);
   return { success: true };

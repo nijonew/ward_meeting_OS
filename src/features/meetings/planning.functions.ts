@@ -1,5 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
+import { resolveHymnTitle } from "@/lib/data/hymnal-shared";
+import { appendProgramItem } from "@/lib/data/program-item-write";
+import { writeProgramMusic } from "@/lib/data/program-music-write";
 import { meetingFeature } from "@/lib/data/meeting-features";
 import { readActivePeople } from "@/lib/data/people-read";
 import { writeProgramSpeaker } from "@/lib/data/program-speaker-write";
@@ -43,6 +46,7 @@ async function planningContext(id: string) {
   return {
     status: "ready",
     supabase,
+    userId: user.id,
     meeting: { title: type.name, date: data.date as string, cancelled: Boolean(data.cancelled) },
     canConduct: hasFeature(profile, "sacrament_conducting"),
   } as const;
@@ -111,4 +115,63 @@ export const saveMeetingSpeaker = createServerFn({ method: "POST" })
     const table = slot.startsWith("youth_") ? "sacrament_speakers_youth" : "sacrament_speakers_adults";
     const result = await writeProgramSpeaker(supabase, id, table, slot, personId, guestName);
     return result.error ? { error: "Could not save the speaker." } : { success: true };
+  });
+
+export const addMeetingProgramItem = createServerFn({ method: "POST" })
+  .validator((form: FormData) => {
+    const { id, form: fields } = readPlanningForm(form);
+    const itemKey = fields.get("item_key");
+    if (typeof itemKey !== "string") throw new Error("Choose a program item.");
+    return { id, itemKey };
+  })
+  .handler(async ({ data: { id, itemKey } }) => {
+    const context = await planningContext(id);
+    if (context.status !== "ready") return { error: "You can’t edit this meeting." };
+    return appendProgramItem(context.supabase, id, itemKey);
+  });
+
+export const saveMeetingMusic = createServerFn({ method: "POST" })
+  .validator((form: FormData) => {
+    const { id, form: fields } = readPlanningForm(form);
+    const slot = fields.get("slot");
+    const accompanist = fields.get("accompanist_id");
+    if (typeof slot !== "string" || !/^(musical_number_[1-9]|intermediate_hymn(_[1-9]\d*)?)$/.test(slot)) {
+      throw new Error("Invalid music slot.");
+    }
+    if (accompanist && (typeof accompanist !== "string" || !uuid.test(accompanist))) throw new Error("Invalid accompanist.");
+    function text(name: string, max: number) {
+      const value = fields.get(name);
+      if (value === null) return null;
+      if (typeof value !== "string" || value.length > max) throw new Error("Invalid music details.");
+      return value.trim() || null;
+    }
+    const musical = slot.startsWith("musical_number_");
+    return {
+      id, slot,
+      type: musical ? "musical_number" as const : "intermediate_hymn" as const,
+      hymnNumber: musical ? null : text("hymn_number", 32),
+      pieceName: text("piece_name", 200),
+      performer: musical ? text("performer", 200) : null,
+      accompanistId: musical && typeof accompanist === "string" && accompanist ? accompanist : null,
+    };
+  })
+  .handler(async ({ data: { id, slot, type, hymnNumber, pieceName, performer, accompanistId } }) => {
+    const context = await planningContext(id);
+    if (context.status !== "ready") return { error: "You can’t edit this meeting." };
+    const { supabase, userId } = context;
+    const { data: item, error } = await supabase.from("sacrament_program_items").select("id")
+      .eq("meeting_id", id).eq("item_key", slot).maybeSingle();
+    if (error || !item) return { error: "This music slot is no longer on the program." };
+
+    let title = pieceName;
+    if (hymnNumber && !title) {
+      const { data, error } = await supabase.from("hymnal_songs").select("songbook, number, title");
+      if (error) return { error: "Could not look up the hymn title." };
+      title = resolveHymnTitle(hymnNumber, data);
+    }
+
+    const result = await writeProgramMusic(supabase, id, userId, type, slot, {
+      hymnNumber, pieceName: title, performer, accompanistId,
+    });
+    return result.error ? { error: "Could not save the music." } : { success: true };
   });

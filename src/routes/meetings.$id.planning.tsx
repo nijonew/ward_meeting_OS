@@ -1,8 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, createFileRoute, notFound, redirect, useRouter } from "@tanstack/react-router";
 import type { FormEvent, ReactNode } from "react";
+import { allProgramItemOptions } from "@/lib/data/sacrament-program-shared";
 import { formatAnnouncementDate } from "@/lib/data/announcement-schedule";
-import { getMeetingPlanning, saveMeetingPublication, saveMeetingSpeaker } from "../features/meetings/planning.functions";
+import { addMeetingProgramItem, getMeetingPlanning, saveMeetingMusic, saveMeetingPublication, saveMeetingSpeaker } from "../features/meetings/planning.functions";
 
 export const Route = createFileRoute("/meetings/$id/planning")({
   loader: async ({ params }) => {
@@ -20,7 +21,7 @@ export const Route = createFileRoute("/meetings/$id/planning")({
 
 type Save = (form: FormData) => Promise<{ error?: string; success?: boolean }>;
 
-function PlanningForm({ id, save, children }: { id: string; save: Save; children: ReactNode }) {
+function PlanningForm({ id, save, children, submitLabel = "Save" }: { id: string; save: Save; children: ReactNode; submitLabel?: string }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const mutation = useMutation({
@@ -41,7 +42,7 @@ function PlanningForm({ id, save, children }: { id: string; save: Save; children
       <input name="meeting_id" type="hidden" value={id} />
       {children}
       <button type="submit" disabled={mutation.isPending} className="rounded bg-accent px-3 py-1 text-paper">
-        {mutation.isPending ? "Saving…" : "Save"}
+        {mutation.isPending ? "Saving…" : submitLabel}
       </button>
       {(mutation.data?.error || mutation.isError) && <p role="alert">{mutation.data?.error ?? "Could not save. Try again."}</p>}
       {mutation.data?.success && <p role="status">Saved</p>}
@@ -79,6 +80,17 @@ function PlanningPage() {
       </PlanningForm>
       <section className="flex flex-col gap-3">
         <h2 className="font-display text-xl">Teaching program</h2>
+        <PlanningForm id={id} save={(form) => addMeetingProgramItem({ data: form })} submitLabel="Add item">
+          <label className="flex w-full flex-col gap-1">
+            Program item
+            <select name="item_key" required className="rounded border border-rule px-2 py-1">
+              <option value="">Choose an item</option>
+              {allProgramItemOptions()
+                .filter(({ key }) => key === "intermediate_hymn" || !data.program.some((item) => item.itemKey === key))
+                .map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
+            </select>
+          </label>
+        </PlanningForm>
         {data.program.length === 0 && <p>No teaching items are scheduled.</p>}
         {data.program.map((item) => item.kind === "speaker" || item.kind === "youth_speaker" ? (
           <PlanningForm key={item.id} id={id} save={(form) => saveMeetingSpeaker({ data: form })}>
@@ -97,7 +109,39 @@ function PlanningPage() {
               <input name="guest_name" defaultValue={item.guestName} maxLength={200} className="rounded border border-rule px-2 py-1" />
             </label>
           </PlanningForm>
-        ) : <p key={item.id}>{item.label}{item.title ? ` · ${item.title}` : ""}</p>)}
+        ) : item.kind === "musical_number" || item.kind === "intermediate_hymn" ? (
+          <PlanningForm key={item.id} id={id} save={(form) => saveMeetingMusic({ data: form })}>
+            <input type="hidden" name="slot" value={item.itemKey} />
+            <h3 className="font-semibold">{item.label}</h3>
+            {item.kind === "intermediate_hymn" && (
+              <label className="flex w-full flex-col gap-1">
+                Hymn number
+                <input name="hymn_number" defaultValue={item.hymnNumber} maxLength={32} className="rounded border border-rule px-2 py-1" />
+              </label>
+            )}
+            <label className="flex w-full flex-col gap-1">
+              Title
+              <input name="piece_name" defaultValue={item.title} maxLength={200} className="rounded border border-rule px-2 py-1" />
+            </label>
+            {item.kind === "musical_number" && (
+              <>
+                <label className="flex w-full flex-col gap-1">
+                  Performer
+                  <input name="performer" defaultValue={item.performer} maxLength={200} className="rounded border border-rule px-2 py-1" />
+                </label>
+                <label className="flex w-full flex-col gap-1">
+                  Accompanist
+                  <select name="accompanist_id" defaultValue={item.accompanistId} className="rounded border border-rule px-2 py-1">
+                    <option value="">Choose a person</option>
+                    {data.people.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
+                    {item.accompanistId && !data.people.some((person) => person.id === item.accompanistId) &&
+                      <option value={item.accompanistId}>Current assignment</option>}
+                  </select>
+                </label>
+              </>
+            )}
+          </PlanningForm>
+        ) : <p key={item.id}>{item.label}</p>)}
       </section>
     </section>
   );

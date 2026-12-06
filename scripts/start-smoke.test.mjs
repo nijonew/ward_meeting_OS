@@ -61,7 +61,11 @@ test("Start serves public announcements and account routes", async () => {
       return;
     }
     if (url.pathname === "/rest/v1/sacrament_program_items" && url.searchParams.get("meeting_id") === `eq.${editableId}`) {
-      res.end(JSON.stringify([{ id: "fixture-slot", item_key: "speaker_1", sort_order: 0 }]));
+      res.end(JSON.stringify([
+        { id: "fixture-slot", item_key: "speaker_1", sort_order: 0 },
+        { id: "fixture-music-slot", item_key: "musical_number_1", sort_order: 10 },
+        { id: "fixture-hymn-slot", item_key: "intermediate_hymn_1", sort_order: 20 },
+      ]));
       return;
     }
     if (url.pathname === "/rest/v1/sacrament_music") {
@@ -229,7 +233,11 @@ test("Start serves public announcements and account routes", async () => {
     assert.equal(new URL(signedOutPlanning.headers.get("Location"), planningUrl).pathname, "/login");
     const planning = await app.fetch(new Request(planningUrl, { headers: { Cookie: cookie } }));
     assert.equal(planning.status, 200);
-    assert.match(await planning.text(), /Speaker 1/);
+    const planningHtml = await planning.text();
+    assert.match(planningHtml, /Speaker 1/);
+    assert.match(planningHtml, /Musical Number 1/);
+    assert.match(planningHtml, /Hymn number/);
+    assert.match(planningHtml, /Add item/);
     canPlan = false;
     const deniedPlanning = await app.fetch(new Request(planningUrl, { headers: { Cookie: cookie } }));
     assert.equal(new URL(deniedPlanning.headers.get("Location"), planningUrl).pathname, `/meetings/${editableId}/conducting`);
