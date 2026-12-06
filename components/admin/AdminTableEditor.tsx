@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { getCoreRowModel, getSortedRowModel, useReactTable, type ColumnDef, type SortingState } from "@tanstack/react-table";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import { decodeCreateMeetingValue, type AdminColumnConfig, type AdminOption } from "@/lib/admin/types";
-import type { AdminGridData } from "@/lib/admin/table-service";
 import { MeetingDatePicker } from "./MeetingDatePicker";
 import { MultiSelectDropdown } from "./MultiSelectDropdown";
 import { ColumnFilterDropdown } from "@/components/ColumnFilterDropdown";
@@ -223,16 +222,17 @@ const ACTION_COLUMN_WIDTH = 150;
 export function AdminTableEditor({
   table,
   columns,
-  rows: initialRows,
+  rows,
   fkOptions,
-  scopedFkOptions: initialScopedFkOptions,
-  reverseLookupValues: initialReverseLookupValues,
-  fetchRows,
+  scopedFkOptions = {},
+  reverseLookupValues = {},
+  updateRows,
+  refresh,
+  isFetching,
   onUpdate,
   onInsert,
   onDelete,
   deleteLabel,
-  cacheScope,
   userId,
 }: {
   table: string;
@@ -244,14 +244,9 @@ export function AdminTableEditor({
   /** Per-column, per-row display text for a reverse_lookup column --
    *  see AdminColumnConfig.reverseLookup. */
   reverseLookupValues?: Record<string, Record<string, string>>;
-  /** This grid's own read action, used as a TanStack Query `queryFn`
-   *  so navigating back here is a cache hit and a save no longer needs
-   *  a full server re-render of the page (2026-12-02). Passed in rather
-   *  than imported because the three pages that render this component
-   *  gate on three different features -- see
-   *  app/admin/[table]/query-actions.ts and its two siblings. Mirrors
-   *  how onUpdate/onInsert/onDelete are already supplied. */
-  fetchRows: (table: string) => Promise<AdminGridData>;
+  updateRows: (update: (rows: AdminRow[]) => AdminRow[]) => void;
+  refresh: () => Promise<void>;
+  isFetching: boolean;
   onUpdate: (table: string, id: string, patch: Record<string, unknown>) => Promise<ActionResult>;
   onInsert: (table: string, patch: Record<string, unknown>) => Promise<ActionResult>;
   onDelete: (table: string, id: string) => Promise<ActionResult>;
@@ -260,38 +255,11 @@ export function AdminTableEditor({
    *  AdminTableConfig.archiveRpc), so the button is honest about what
    *  clicking it actually does. */
   deleteLabel?: string;
-  cacheScope?: string;
   /** The signed-in account's own id, so this table's remembered
    *  sort/filter is scoped per person rather than shared by whoever
    *  last touched it on the same browser -- see usePersistedSortFilter. */
   userId?: string | null;
 }) {
-  const queryClient = useQueryClient();
-  const queryKey = useMemo(() => ["admin-grid", table, cacheScope] as const, [table, cacheScope]);
-
-  // The server render's own rows seed the cache, so first paint costs
-  // exactly what it did before. After that, returning to this table is
-  // a cache hit with a background revalidate, and a mutation updates
-  // the cache directly instead of going through revalidatePath -> full
-  // server re-render (rows + every column's live options + every
-  // foreign-key option list + reverse lookups) on every single save.
-  const initialData = useMemo(
-    () =>
-      ({
-        rows: initialRows,
-        scopedFkOptions: initialScopedFkOptions ?? {},
-        reverseLookupValues: initialReverseLookupValues ?? {},
-      }) satisfies AdminGridData,
-    [initialRows, initialScopedFkOptions, initialReverseLookupValues]
-  );
-  const { data: gridData, isFetching } = useQuery({
-    queryKey,
-    queryFn: () => fetchRows(table),
-    initialData,
-    refetchOnMount: cacheScope ? false : true,
-  });
-  const { rows, scopedFkOptions, reverseLookupValues } = gridData;
-
   const [drafts, setDrafts] = useState<Record<string, Record<string, unknown>>>({});
   const [newRow, setNewRow] = useState<Record<string, unknown>>({});
   // Set only while `newRow` was populated by "Duplicate," never by a
@@ -566,27 +534,9 @@ export function AdminTableEditor({
       if (succeededIds.length > 0) {
         // Merge what just saved straight into the cache. Nothing waits
         // on a server re-render: the rows on screen are already right.
-        queryClient.setQueryData<AdminGridData>(queryKey, (old) =>
-          old
-            ? {
-                ...old,
-                rows: old.rows.map((r) => (succeededIds.includes(r.id) ? { ...r, ...submitted[r.id] } : r)),
-              }
-            : old
-        );
-
-        // Refetch ONLY when the server may have stored something the
-        // merge above couldn't predict (2026-12-02, after measuring).
-        // An unconditional refetch here roughly doubled the cost of
-        // every save: the real server log showed updateRow at 504ms
-        // followed by fetchAdminGridData at 9.5s, for data the client
-        // already had.
-        //
-        // The one case that genuinely needs it: a `createIfMissing`
-        // calendar column submits a "create this meeting" token, and
-        // updateAdminRow's own resolvePendingMeetingCreations turns that
-        // into a real meeting id server-side -- so the stored value is
-        // NOT what we merged.
+        updateRows((rows) => rows.map((row) =>
+          succeededIds.includes(row.id) ? { ...row, ...submitted[row.id] } : row
+        ));
         const serverMayHaveResolvedValues = succeededIds.some((id) =>
           Object.values(submitted[id] ?? {}).some((v) => decodeCreateMeetingValue(v) !== null)
         );
@@ -598,7 +548,7 @@ export function AdminTableEditor({
           }
           return next;
         });
-        if (serverMayHaveResolvedValues) void queryClient.invalidateQueries({ queryKey });
+        if (serverMayHaveResolvedValues) void refresh();
       }
 
       if (failures.length > 0) {
@@ -622,10 +572,8 @@ export function AdminTableEditor({
         setError(result.error);
         return;
       }
-      queryClient.setQueryData<AdminGridData>(queryKey, (old) =>
-        old ? { ...old, rows: old.rows.filter((r) => r.id !== id) } : old
-      );
-      void queryClient.invalidateQueries({ queryKey });
+      updateRows((rows) => rows.filter((row) => row.id !== id));
+      void refresh();
     },
     onError: () => setError("Could not remove the row."),
   });
@@ -639,7 +587,7 @@ export function AdminTableEditor({
       }
       setNewRow({});
       setDuplicatedFrom(null);
-      void queryClient.invalidateQueries({ queryKey });
+      void refresh();
     },
     onError: () => setError("Could not add the row."),
   });

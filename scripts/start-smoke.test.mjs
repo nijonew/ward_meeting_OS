@@ -70,7 +70,7 @@ test("Sacrament speaker edits refresh the meeting, history, and the edited admin
   const table = "sacrament_speakers_youth";
   const affected = [
     ["meetings", "edited", "planning"], ["meetings", "edited", "public-program"],
-    ["speaker-prayer-history"], ["admin-grid", table], ["admin-grid-page", table, 1],
+    ["speaker-prayer-history"], ["admin-grid", table],
   ];
   const unrelated = [["meetings", "other", "planning"], ["admin-grid", "sacrament_speakers_adults"]];
   for (const queryKey of [...affected, ...unrelated]) client.setQueryData(queryKey, "before the edit");
@@ -119,7 +119,7 @@ test("teaching changes refresh all date ranges for the edited class and the admi
     ["teaching-schedules", "youth-view", {}], ["teaching-schedules", "youth-edit", { class: "Deacons" }],
     ["teaching-schedules", "youth-edit", { class: "Deacons", through: "2026-12-31" }],
     ["teaching-schedules", "youth-edit", { class: "Deacons", through: "2027-03-31" }],
-    ["admin-grid", "teaching_assignments", "admin"], ["admin-grid-page", "teaching_assignments", "admin"],
+    ["admin-grid", "teaching_assignments", "admin"],
   ];
   const otherClass = ["teaching-schedules", "youth-edit", { class: "Teachers", through: "2026-12-31" }];
   for (const key of [...affected, otherClass]) client.setQueryData(key, "before the change");
@@ -217,7 +217,7 @@ test("reminder writes invalidate the list, editor, and admin grid", async () => 
   const client = new QueryClient();
   const affected = [
     ["reminders"], ["reminders", "form", "edited-reminder"],
-    ["admin-grid-page", "reminders", "admin"], ["admin-grid", "reminders", "admin"],
+    ["admin-grid", "reminders", "admin"],
   ];
   const unrelated = ["admin-grid", "agenda_items", "admin"];
   for (const key of [...affected, unrelated]) client.setQueryData(key, "before the write");
@@ -234,8 +234,8 @@ test("announcement writes invalidate public, planner, and grid caches", async ()
   const affected = [
     ["announcements", "public"], ["announcements", "inbox"], ["announcements", "editor", "changed"],
     ["calendar", 2026, 12], ["meetings", "meeting", "collaborative"],
-    ["admin-grid-page", "announcements", "announcements"], ["admin-grid", "announcements", "announcements"],
-    ["admin-grid-page", "announcements", "admin"], ["admin-grid", "announcements", "admin"],
+    ["admin-grid", "announcements", "announcements"],
+    ["admin-grid", "announcements", "admin"],
   ];
   const unrelated = ["admin-grid", "people", "admin"];
   for (const key of [...affected, unrelated]) client.setQueryData(key, "before the write");
@@ -253,7 +253,7 @@ test("agenda assignments refresh the inbox, dashboard, grid, and destination mee
   const client = new QueryClient();
   const affected = [
     ["announcements", "inbox"], ["meeting-dashboard", { past: false }],
-    ["admin-grid-page", "agenda_items", "admin"], ["admin-grid", "agenda_items", "admin"],
+    ["admin-grid", "agenda_items", "admin"],
     ["meetings", programId, "collaborative"],
   ];
   const otherMeeting = ["meetings", "other-meeting", "collaborative"];

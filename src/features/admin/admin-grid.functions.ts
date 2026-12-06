@@ -67,14 +67,6 @@ export const getAdminGrid = createServerFn({ method: "GET", strict: { output: fa
     return { status: "ready", grid, columns, fkOptions, userId, label: config.label, archivedOnDelete: Boolean(config.archiveRpc) } as const;
   });
 
-export const readAdminGridRows = createServerFn({ method: "GET", strict: { output: false } })
-  .validator(validateGridRequest)
-  .handler(async ({ data: input }) => {
-    const access = await adminGridAccess(input);
-    if (access.status !== "ready") return { rows: [], scopedFkOptions: {}, reverseLookupValues: {} };
-    return getAdminGridData(access.supabase, access.config);
-  });
-
 export const writeAdminGridRow = createServerFn({ method: "POST" })
   .validator((input: AdminWrite) => {
     validateGridRequest(input);

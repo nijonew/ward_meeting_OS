@@ -14,7 +14,6 @@ export function FeedbackWidget() {
       if (result.error) throw new Error(result.error);
     },
     onSuccess: () => {
-      void client.invalidateQueries({ queryKey: ["admin-grid-page", "feedback"] });
       void client.invalidateQueries({ queryKey: ["admin-grid", "feedback"] });
     },
   });

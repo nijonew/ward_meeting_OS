@@ -27,7 +27,7 @@ export async function refreshPeopleAdmin(client: QueryClient) {
     refreshCallingPlanning(client),
     refreshRotations(client),
     invalidateMeetingAccessViews(client),
-    ...[peopleAdminKey, ["session"], ["admin-tables"], ["admin-grid"], ["admin-grid-page"],
+    ...[peopleAdminKey, ["session"], ["admin-tables"], ["admin-grid"],
       ["rabnm-planning"], ["reminders"]].map((queryKey) =>
       client.invalidateQueries({ queryKey })),
   ]);
