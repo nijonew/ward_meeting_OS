@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as CalendarRouteImport } from './routes/calendar'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as MeetingCancellationsRouteImport } from './routes/meeting-cancellations'
 import { Route as MeetingScheduleRouteImport } from './routes/meeting-schedule'
 import { Route as AnnouncementsPublicRouteImport } from './routes/announcements.public'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
@@ -46,6 +47,11 @@ const DashboardRoute = DashboardRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MeetingCancellationsRoute = MeetingCancellationsRouteImport.update({
+  id: '/meeting-cancellations',
+  path: '/meeting-cancellations',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MeetingScheduleRoute = MeetingScheduleRouteImport.update({
@@ -124,6 +130,7 @@ export interface FileRoutesByFullPath {
   '/calendar': typeof CalendarRoute
   '/dashboard': typeof DashboardRoute
   '/login': typeof LoginRoute
+  '/meeting-cancellations': typeof MeetingCancellationsRoute
   '/meeting-schedule': typeof MeetingScheduleRoute
   '/announcements/public': typeof AnnouncementsPublicRoute
   '/auth/callback': typeof AuthCallbackRoute
@@ -144,6 +151,7 @@ export interface FileRoutesByTo {
   '/calendar': typeof CalendarRoute
   '/dashboard': typeof DashboardRoute
   '/login': typeof LoginRoute
+  '/meeting-cancellations': typeof MeetingCancellationsRoute
   '/meeting-schedule': typeof MeetingScheduleRoute
   '/announcements/public': typeof AnnouncementsPublicRoute
   '/auth/callback': typeof AuthCallbackRoute
@@ -165,6 +173,7 @@ export interface FileRoutesById {
   '/calendar': typeof CalendarRoute
   '/dashboard': typeof DashboardRoute
   '/login': typeof LoginRoute
+  '/meeting-cancellations': typeof MeetingCancellationsRoute
   '/meeting-schedule': typeof MeetingScheduleRoute
   '/announcements/public': typeof AnnouncementsPublicRoute
   '/auth/callback': typeof AuthCallbackRoute
@@ -187,6 +196,7 @@ export interface FileRouteTypes {
     | '/calendar'
     | '/dashboard'
     | '/login'
+    | '/meeting-cancellations'
     | '/meeting-schedule'
     | '/announcements/public'
     | '/auth/callback'
@@ -207,6 +217,7 @@ export interface FileRouteTypes {
     | '/calendar'
     | '/dashboard'
     | '/login'
+    | '/meeting-cancellations'
     | '/meeting-schedule'
     | '/announcements/public'
     | '/auth/callback'
@@ -227,6 +238,7 @@ export interface FileRouteTypes {
     | '/calendar'
     | '/dashboard'
     | '/login'
+    | '/meeting-cancellations'
     | '/meeting-schedule'
     | '/announcements/public'
     | '/auth/callback'
@@ -248,6 +260,7 @@ export interface RootRouteChildren {
   CalendarRoute: typeof CalendarRoute
   DashboardRoute: typeof DashboardRoute
   LoginRoute: typeof LoginRoute
+  MeetingCancellationsRoute: typeof MeetingCancellationsRoute
   MeetingScheduleRoute: typeof MeetingScheduleRoute
   AnnouncementsPublicRoute: typeof AnnouncementsPublicRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
@@ -292,6 +305,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/meeting-cancellations': {
+      id: '/meeting-cancellations'
+      path: '/meeting-cancellations'
+      fullPath: '/meeting-cancellations'
+      preLoaderRoute: typeof MeetingCancellationsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/meeting-schedule': {
@@ -400,6 +420,7 @@ const rootRouteChildren: RootRouteChildren = {
   CalendarRoute: CalendarRoute,
   DashboardRoute: DashboardRoute,
   LoginRoute: LoginRoute,
+  MeetingCancellationsRoute: MeetingCancellationsRoute,
   MeetingScheduleRoute: MeetingScheduleRoute,
   AnnouncementsPublicRoute: AnnouncementsPublicRoute,
   AuthCallbackRoute: AuthCallbackRoute,

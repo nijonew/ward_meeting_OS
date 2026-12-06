@@ -39,6 +39,7 @@ export const getMeetingDashboard = createServerFn({ method: "GET" })
       status: "ready",
       canCreate,
       canManageSchedule: hasFeature(profile, "meeting_schedule"),
+      canManageCancellations: hasFeature(profile, "meeting_cancellations"),
       unassigned: inbox?.data ?? [],
       meetings: directory.filter((meeting) => slugs.includes(meeting.meetingType))
         .filter((meeting) => meeting.stage !== "template" || canManage(meeting.meetingType))

@@ -8,6 +8,7 @@ import { toJSON } from "seroval";
 const programId = "9ac06f74-5280-42a8-8fdb-aac325bbbc20";
 const bishopricId = "9ac06f74-5280-42a8-8fdb-aac325bbbc24";
 const newCouncilId = "9ac06f74-5280-42a8-8fdb-aac325bbbc25";
+const cancellationId = "9ac06f74-5280-42a8-8fdb-aac325bbbc29";
 const scheduleRuleId = "9ac06f74-5280-42a8-8fdb-aac325bbbc28";
 const councilTypeId = "9ac06f74-5280-42a8-8fdb-aac325bbbc26";
 const unassignedId = "9ac06f74-5280-42a8-8fdb-aac325bbbc27";
@@ -35,6 +36,9 @@ test("Start serves public announcements and account routes", async () => {
   let canConduct = false;
   let canPlan = true;
   let canManageSchedule = false;
+  let canManageCancellations = false;
+  let cancellationWindow = null;
+  const cancellationWrites = [];
   let scheduleRule = null;
   const generatedMeetings = [];
   let councilFeature = "ward_council_viewing";
@@ -83,7 +87,28 @@ test("Start serves public announcements and account routes", async () => {
       return;
     }
     if (url.pathname === "/rest/v1/meeting_cancellations") {
-      res.end("[]");
+      if (req.method === "POST") {
+        const chunks = [];
+        for await (const chunk of req) chunks.push(chunk);
+        cancellationWindow = { id: cancellationId, ...JSON.parse(Buffer.concat(chunks).toString()) };
+        res.writeHead(201).end();
+        return;
+      }
+      if (req.method === "DELETE") {
+        cancellationWindow = null;
+        res.writeHead(204).end();
+        return;
+      }
+      res.end(JSON.stringify(cancellationWindow ? [cancellationWindow] : []));
+      return;
+    }
+    if ((["/rest/v1/meetings", "/rest/v1/youth_activities", "/rest/v1/teaching_assignments"].includes(url.pathname)
+      && url.searchParams.get("cancelled") === "eq.false" && req.method === "PATCH")
+      || (url.pathname === "/rest/v1/teaching_assignments" && req.method === "POST")) {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      cancellationWrites.push({ url, body: JSON.parse(Buffer.concat(chunks).toString()) });
+      res.writeHead(204).end();
       return;
     }
     if (url.pathname === "/rest/v1/meetings") {
@@ -255,7 +280,7 @@ test("Start serves public announcements and account routes", async () => {
       return;
     }
     if (url.pathname === "/rest/v1/people") {
-      const featureKeys = [canPlan ? "sacrament_planning" : null, canConduct ? "sacrament_conducting" : null, canManageSchedule ? "meeting_schedule" : null, councilFeature].filter(Boolean);
+      const featureKeys = [canPlan ? "sacrament_planning" : null, canConduct ? "sacrament_conducting" : null, canManageSchedule ? "meeting_schedule" : null, canManageCancellations ? "meeting_cancellations" : null, councilFeature].filter(Boolean);
       res.end(JSON.stringify([{ id: "fixture-person", name: "Fixture Member",
         callings: [{ active: true, calling_features: featureKeys.map((feature_key) => ({ feature_key })) }],
       }]));
@@ -509,6 +534,44 @@ test("Start serves public announcements and account routes", async () => {
     assert.match(await (await applyRule("delete")).text(), /success/);
     assert.equal(scheduleRule, null);
     canManageSchedule = false;
+
+    const cancellationUrl = "http://localhost/meeting-cancellations";
+    const openCancellations = () => app.fetch(new Request(cancellationUrl, { headers: { Cookie: cookie } }));
+    const changeCancellation = (action, end = "2026-12-07") => {
+      const form = new FormData();
+      for (const [key, value] of Object.entries({
+        action, window_id: cancellationId, start_date: "2026-12-05", end_date: end,
+        reason: "  Fixture conference  ", meeting_type_slugs: "ward-council",
+        cancel_youth_activities: "on", cancel_second_hour_classes: "on",
+      })) form.set(key, value);
+      return rpc("changeCancellationWindow", form);
+    };
+    assert.match(await (await openCancellations()).text(), /You can’t manage cancellation windows/);
+    assert.match(await (await changeCancellation("add")).text(), /can’t manage/);
+    assert.equal(cancellationWindow, null);
+    canManageCancellations = true;
+    assert.match(await (await openCancellations()).text(), /Add cancellation window/);
+    assert.match(await (await changeCancellation("add", "2026-12-04")).text(), /before the start date/);
+    assert.equal(cancellationWindow, null);
+    assert.match(await (await changeCancellation("add")).text(), /success/);
+    assert.match(await (await openCancellations()).text(), /Fixture conference/);
+    const meetingCancellation = cancellationWrites.find(({ url }) => url.pathname === "/rest/v1/meetings");
+    const youthCancellation = cancellationWrites.find(({ url }) => url.pathname === "/rest/v1/youth_activities");
+    const classPlaceholders = cancellationWrites.find(({ url }) => url.searchParams.has("on_conflict"));
+    const classCancellation = cancellationWrites.find(({ url }) => url.pathname === "/rest/v1/teaching_assignments" && !url.searchParams.has("on_conflict"));
+    assert.deepEqual(meetingCancellation?.body, { cancelled: true, cancellation_note: "Fixture conference" });
+    assert.equal(meetingCancellation.url.searchParams.get("meeting_type_id"), `in.(${councilTypeId})`);
+    assert.deepEqual(meetingCancellation.url.searchParams.getAll("date"), ["gte.2026-12-05", "lte.2026-12-07"]);
+    assert.deepEqual(youthCancellation?.url.searchParams.getAll("activity_date"), ["gte.2026-12-05", "lte.2026-12-07"]);
+    assert.equal(classPlaceholders?.url.searchParams.get("on_conflict"), "class_date,class_name");
+    assert.equal(classPlaceholders.body.length, 8);
+    assert.deepEqual([...new Set(classPlaceholders.body.map(({ class_date }) => class_date))], ["2026-12-06"]);
+    assert.equal(classCancellation?.url.searchParams.get("cancelled"), "eq.false");
+    assert.equal(cancellationWrites.length, 4);
+    assert.match(await (await changeCancellation("remove")).text(), /success/);
+    assert.doesNotMatch(await (await openCancellations()).text(), /Fixture conference/);
+    assert.equal(cancellationWrites.length, 4);
+    canManageCancellations = false;
 
     const assignAgenda = () => rpc("assignDashboardAgenda", { itemId: unassignedId, meetingId: councilId });
     const createMeeting = (date) => {
