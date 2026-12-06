@@ -9,10 +9,24 @@ import nodemailer from "nodemailer";
 import { buildAgendaPatch } from "../lib/data/agenda-form-fields.ts";
 import { invalidateAdminTableViews } from "../src/features/admin/admin-grid-cache.ts";
 import { invalidateAnnouncementGrids, invalidateAnnouncementViews } from "../src/features/announcements/announcement-cache.ts";
+import { invalidateWardEventViews } from "../src/features/events/event-cache.ts";
 import { invalidateAgendaGrids, invalidateAgendaViews, invalidateMeetingAccessViews, invalidateMeetingCancellationTargets, invalidateMeetingSchedule } from "../src/features/meetings/meeting-cache.ts";
 import { invalidateReminderViews } from "../src/features/reminders/reminder-cache.ts";
 import { invalidateTeachingChanges } from "../src/features/teaching/teaching-cache.ts";
 import { invalidateYouthActivitySchedule } from "../src/features/youth-activities/youth-activity-cache.ts";
+
+test("ward event edits refresh the calendar, workspace, and event lists containing ward events", async () => {
+  const client = new QueryClient();
+  const affected = [["calendar", 2026, 12], ["ward-events"], ["scheduled-events", "both"], ["scheduled-events", "ward"]];
+  const youthOnly = ["scheduled-events", "youth"];
+  for (const key of [...affected, youthOnly]) client.setQueryData(key, "before the edit");
+
+  await invalidateWardEventViews(client);
+
+  for (const key of affected) assert.equal(client.getQueryState(key)?.isInvalidated, true, key.join("/"));
+  assert.equal(client.getQueryState(youthOnly)?.isInvalidated, false);
+  client.clear();
+});
 
 test("calling changes make the next agenda form read fresh options", async () => {
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });

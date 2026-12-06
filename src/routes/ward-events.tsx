@@ -6,7 +6,10 @@ import { GenerateForm } from "@/components/schedule/GenerateForm";
 import { WardEventScheduleManager } from "@/components/schedule/WardEventScheduleManager";
 import { changeWardEvent, getWardEventWorkspace } from "@/src/features/events/events.functions";
 
-const workspaceQuery = queryOptions({ queryKey: ["ward-events"], queryFn: () => getWardEventWorkspace() });
+import { invalidateAdminGrid } from "@/src/features/admin/admin-grid-cache";
+import { invalidateWardEventViews, wardEventWorkspaceKey } from "@/src/features/events/event-cache";
+
+const workspaceQuery = queryOptions({ queryKey: wardEventWorkspaceKey, queryFn: () => getWardEventWorkspace() });
 const fieldClass = "rounded border border-rule bg-paper px-3 py-2 text-base";
 
 export const Route = createFileRoute("/ward-events")({
@@ -37,11 +40,11 @@ function WardEvents() {
         client.setQueryData(workspaceQuery.queryKey, snapshot.previous);
       }
       if (result?.success) setConfirm(null);
-      const pending = [client.invalidateQueries(workspaceQuery)];
-      if (!String(form.get("action")).startsWith("rule-")) {
-        pending.push(client.invalidateQueries({ queryKey: ["scheduled-events"] }), client.invalidateQueries({ queryKey: ["calendar"] }));
+      if (String(form.get("action")).startsWith("rule-")) {
+        await client.invalidateQueries(workspaceQuery);
+      } else {
+        await Promise.all([invalidateWardEventViews(client), invalidateAdminGrid(client, "ward_events")]);
       }
-      await Promise.all(pending);
     },
   });
 

@@ -3,8 +3,10 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { eventSearch, getScheduledEvents } from "@/src/features/events/events.functions";
 import { formatAnnouncementDate } from "@/lib/data/announcement-schedule";
 
+import { scheduledEventsKey } from "@/src/features/events/event-cache";
+
 function eventsQuery(search: ReturnType<typeof eventSearch>) {
-  return queryOptions({ queryKey: ["scheduled-events", search.view], queryFn: () => getScheduledEvents({ data: search }) });
+  return queryOptions({ queryKey: [...scheduledEventsKey, search.view], queryFn: () => getScheduledEvents({ data: search }) });
 }
 
 export const Route = createFileRoute("/events")({

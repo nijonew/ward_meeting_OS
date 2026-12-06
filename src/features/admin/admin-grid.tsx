@@ -2,6 +2,7 @@ import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { AdminTableEditor } from "@/components/admin/AdminTableEditor";
 import { invalidateAnnouncementViews } from "@/src/features/announcements/announcement-cache";
+import { invalidateWardEventViews } from "@/src/features/events/event-cache";
 import { invalidateAgendaViews, invalidateMeetingAccessViews, invalidateMeetingSchedule } from "@/src/features/meetings/meeting-cache";
 import { reminderKey } from "@/src/features/reminders/reminder-cache";
 import { readAdminGridRows, writeAdminGridRow, type AdminGridRequest } from "./admin-grid.functions";
@@ -36,6 +37,7 @@ export function AdminGrid({ table, workspace }: AdminGridRequest) {
         if (table === "callings") void client.invalidateQueries({ queryKey: callingGrantKey });
         if (table === "reminders" || table === "callings") void client.invalidateQueries({ queryKey: reminderKey });
         if (table === "meetings") void invalidateMeetingSchedule(client);
+        if (table === "ward_events") void invalidateWardEventViews(client);
         if (table === "youth_activities") void invalidateYouthActivitySchedule(client);
         void invalidateAdminTableViews(client, table);
       }
