@@ -79,7 +79,8 @@ export async function readVisibleMeetingTypesForUser(
   if (personId !== undefined) {
     resolvedPersonId = personId;
   } else {
-    const { data: person } = await supabase.from("people").select("id").eq("profile_id", userId).maybeSingle();
+    const { data: person, error } = await supabase.from("people").select("id").eq("profile_id", userId).maybeSingle();
+    if (error) throw new Error("Could not find your meeting profile.");
     resolvedPersonId = person?.id ?? null;
   }
 
@@ -89,11 +90,12 @@ export async function readVisibleMeetingTypesForUser(
     // query shape lib/data/rotations.ts already uses successfully for
     // 'standing_attendees' eligibility -- avoids needing to separately
     // confirm meeting_type_members' own FK column name.
-    const { data: rows } = await supabase
+    const { data: rows, error } = await supabase
       .from("meeting_type_members")
       .select("meeting_types(slug), callings!inner(current_holder_id, active)")
       .eq("callings.current_holder_id", resolvedPersonId)
       .eq("callings.active", true);
+    if (error) throw new Error("Could not load your meeting memberships.");
 
     for (const row of (rows ?? []) as unknown[]) {
       const r = row as { meeting_types: { slug?: string }[] | { slug?: string } | null };

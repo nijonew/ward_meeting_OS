@@ -298,6 +298,7 @@ test("Start serves public announcements and account routes", async (t) => {
   let failAnnouncementRead = false;
   let failCalendarMeetings = false;
   let failPersonalCalendar = false;
+  let failMeetingMembership = false;
   let placementRuns = 0;
   let failPlacement = false;
   let archiveRows = [];
@@ -920,6 +921,10 @@ test("Start serves public announcements and account routes", async (t) => {
         rotation_members: [{ id: prayerMemberId, calling_id: rotationCallingId, sort_order: 0,
           callings: { ...prayerCalling, people: { name: "Fixture prayer assignee" } } }],
       }]));
+      return;
+    }
+    if (failMeetingMembership && url.pathname === "/rest/v1/meeting_type_members" && url.searchParams.has("callings.current_holder_id")) {
+      res.writeHead(500).end(JSON.stringify({ code: "XX000", message: "Fixture meeting membership failure" }));
       return;
     }
     if (canManageRotations && url.pathname === "/rest/v1/meeting_type_members" && url.searchParams.has("callings.active")) {
@@ -1629,6 +1634,11 @@ test("Start serves public announcements and account routes", async (t) => {
     const signedOutDashboard = await app.fetch(new Request(dashboardUrl));
     assert.match(await signedOutDashboard.text(), /Sign in to see meetings/);
     const openDashboard = (suffix = "") => app.fetch(new Request(dashboardUrl + suffix, { headers: { Cookie: cookie } }));
+    failMeetingMembership = true;
+    const failedDashboard = await openDashboard();
+    assert.equal(failedDashboard.status, 500);
+    assert.match(await failedDashboard.text(), />Try again<\/button>/);
+    failMeetingMembership = false;
     const dashboardHtml = await (await openDashboard()).text();
     assert.match(dashboardHtml, /Fixture Ward Council/);
     assert.match(dashboardHtml, new RegExp(`/meetings/${councilId}/archived`));
