@@ -3,18 +3,32 @@ import { archiveExpiredAnnouncements } from "./announcement-archive";
 
 const headers = { "Cache-Control": "no-store" };
 
-export async function handleAnnouncementSweep(request: Request, supabaseUrl: string | undefined): Promise<Response> {
+export async function handleDailyMaintenance(request: Request, supabaseUrl: string | undefined): Promise<Response> {
   const secret = process.env.CRON_SECRET;
   if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) {
     return Response.json({ error: "Unauthorized" }, { status: 401, headers });
   }
 
   try {
-    const { archived, failed } = await archiveExpiredAnnouncements(createServiceRoleClient(supabaseUrl));
-    if (failed) return Response.json({ error: "Some announcements could not be archived.", archived, failed }, { status: 500, headers });
-    return Response.json({ ok: true, archived }, { headers });
+    const supabase = createServiceRoleClient(supabaseUrl);
+    const [archive, wardBusiness] = await Promise.allSettled([
+      archiveExpiredAnnouncements(supabase),
+      Promise.resolve(supabase.rpc("place_ready_calling_changes")).then(({ data, error }) => {
+        if (error) throw error;
+        return data as number;
+      }),
+    ]);
+    if (archive.status === "rejected") console.error("Announcement sweep failed.", archive.reason);
+    if (wardBusiness.status === "rejected") console.error("Ward Business placement failed.", wardBusiness.reason);
+    const archived = archive.status === "fulfilled" ? archive.value.archived : 0;
+    const failed = archive.status === "fulfilled" ? archive.value.failed : null;
+    const callingChangesPlaced = wardBusiness.status === "fulfilled" ? wardBusiness.value : null;
+    if (failed !== 0 || callingChangesPlaced === null) {
+      return Response.json({ error: "Some scheduled work failed.", archived, failed, callingChangesPlaced }, { status: 500, headers });
+    }
+    return Response.json({ ok: true, archived, callingChangesPlaced }, { headers });
   } catch (error) {
-    console.error("Announcement sweep failed.", error);
-    return Response.json({ error: "Could not archive announcements." }, { status: 500, headers });
+    console.error("Daily maintenance failed.", error);
+    return Response.json({ error: "Could not run scheduled maintenance." }, { status: 500, headers });
   }
 }

@@ -123,6 +123,8 @@ test("Start serves public announcements and account routes", async (t) => {
   let rejectAnnouncementWrite = false;
   const announcementStorage = [];
   const archiveAttempts = [];
+  let placementRuns = 0;
+  let failPlacement = false;
   let archiveRows = [];
   let failArchive = true;
   let reminder = null;
@@ -247,6 +249,13 @@ test("Start serves public announcements and account routes", async (t) => {
       const { p_order } = JSON.parse(Buffer.concat(chunks).toString());
       savedReview = p_order.map((announcement_id, index) => ({ announcement_id, sort_order: (index + 1) * 10 }));
       res.end("null");
+      return;
+    }
+    if (url.pathname === "/rest/v1/rpc/place_ready_calling_changes") {
+      assert.equal(req.headers.apikey, "fixture-service-key");
+      placementRuns += 1;
+      if (failPlacement) res.writeHead(500).end(JSON.stringify({ code: "XX000", message: "Fixture Ward Business failure" }));
+      else res.end(placementRuns === 1 ? "2" : "0");
       return;
     }
     if (url.pathname === "/rest/v1/announcements") {
@@ -1856,6 +1865,7 @@ test("Start serves public announcements and account routes", async (t) => {
     assert.equal((await callCron()).status, 401);
     assert.equal((await callCron("Bearer incorrect")).status, 401);
     assert.equal(requests.length, beforeCron);
+    assert.equal(placementRuns, 0);
 
     const imageUrl = (name) => `${process.env.SUPABASE_URL}/storage/v1/object/public/announcement-images/${name}`;
     const lapsed = { ...announcement, start_date: "2000-01-01", status: "published" };
@@ -1869,7 +1879,7 @@ test("Start serves public announcements and account routes", async (t) => {
     const beforeCleanup = announcementStorage.length;
     const failedCron = await callCron("Bearer fixture-cron-secret");
     assert.equal(failedCron.status, 500);
-    assert.deepEqual(await failedCron.json(), { error: "Some announcements could not be archived.", archived: 1, failed: 1 });
+    assert.deepEqual(await failedCron.json(), { error: "Some scheduled work failed.", archived: 1, failed: 1, callingChangesPlaced: 2 });
     assert.deepEqual(archiveAttempts.map(({ id }) => id), ["sweep-expired", "sweep-postponed", "sweep-retry"]);
     assert.equal(archiveRows[0].status, "archived");
     assert.equal(archiveRows[0].image_url, null);
@@ -1880,11 +1890,20 @@ test("Start serves public announcements and account routes", async (t) => {
     const retried = await callCron("Bearer fixture-cron-secret");
     assert.equal(retried.status, 200);
     assert.equal(retried.headers.get("Cache-Control"), "no-store");
-    assert.deepEqual(await retried.json(), { ok: true, archived: 1 });
+    assert.deepEqual(await retried.json(), { ok: true, archived: 1, callingChangesPlaced: 0 });
     assert.deepEqual(announcementStorage.slice(beforeCleanup), [
       { operation: "remove", path: "expired.png" }, { operation: "remove", path: "retry.png" },
     ]);
-    assert.deepEqual(await (await callCron("Bearer fixture-cron-secret")).json(), { ok: true, archived: 0 });
+    assert.deepEqual(await (await callCron("Bearer fixture-cron-secret")).json(), { ok: true, archived: 0, callingChangesPlaced: 0 });
+    failPlacement = true;
+    archiveRows.push({ ...lapsed, id: "sweep-ward-business-failure", image_url: null });
+    const failedPlacement = await callCron("Bearer fixture-cron-secret");
+    assert.equal(failedPlacement.status, 500);
+    assert.deepEqual(await failedPlacement.json(), {
+      error: "Some scheduled work failed.", archived: 1, failed: 0, callingChangesPlaced: null,
+    });
+    assert.equal(archiveRows.at(-1).status, "archived");
+    failPlacement = false;
 
     const remindersUrl = "http://localhost/reminders";
     const openReminders = (suffix = "") => app.fetch(new Request(remindersUrl + suffix, { headers: { Cookie: cookie } }));

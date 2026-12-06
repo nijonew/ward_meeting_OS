@@ -25,7 +25,7 @@ import { getBuildingAssignmentReminder } from "@/lib/data/building-assignment";
 import { getSacramentProgramItems, resolveProgramItems } from "@/lib/data/sacrament-program";
 import { getHymnalIndex } from "@/lib/data/hymnal";
 import { getVisitingAuthorities } from "@/lib/data/visiting-authorities";
-import { getCallableCallingPlanningItems, autoAnnounceReadyCallingPlanningItems } from "@/lib/data/calling-planning";
+import { getCallableCallingPlanningItems } from "@/lib/data/calling-planning";
 import { getCallableRabnmPlanningItems } from "@/lib/data/sacrament-rabnm-planning";
 import {
   getAnnouncementsByPlannedElement,
@@ -171,20 +171,6 @@ export default async function PlanningViewPage({
   // report).
   const meetingWithTypePromise = getMeetingWithType(meetingId);
 
-  // Auto-adds every "To be Announced" Calling Planning item (calling
-  // and release sides independently) to whichever Sacrament Meeting is
-  // nearest-upcoming right now (2026-10-15, the user's own request:
-  // "I would like to have those calling and release announcement
-  // automatically added to the next sacrament meeting... each week
-  // until their status is changed"). Lazy sweep, same pattern as
-  // autoArchivePastMeetings/sweepMeetingCancellations -- run before the
-  // fetch below so this page's own `sacramentData.rabnm`/
-  // `callablePlanningItems` already reflect it on first render. Only
-  // ever writes to the single nearest-upcoming meeting (see that
-  // function's own doc comment), regardless of which Sacrament Meeting
-  // is actually being viewed here, so it's safe to call unconditionally.
-  if (isSacrament) await autoAnnounceReadyCallingPlanningItems();
-
   const meetingWithType = await meetingWithTypePromise;
   if (!meetingWithType) {
     return <p className="text-ink-muted">Could not load this meeting.</p>;
@@ -272,9 +258,7 @@ export default async function PlanningViewPage({
   // via a path that didn't seed one (see getOrCreateMeetingId's own
   // matching fix, lib/data/meetings.ts), have zero planned-element
   // rows. Seed this meeting's own rows right now and re-fetch, rather
-  // than just rendering the shared template read-only -- the lazy-sweep
-  // pattern already used elsewhere on this page
-  // (autoAnnounceReadyCallingPlanningItems above).
+  // than just rendering the shared template read-only.
   //
   // **Bug found and fixed 2026-10-16** (the user's own report: a
   // foreign key violation pulling a previously-used announcement into
