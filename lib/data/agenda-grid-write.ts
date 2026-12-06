@@ -264,16 +264,17 @@ export async function writeAgendaGrid(
     const actions: MusicAction[] = [];
 
     for (const patch of music.values()) {
-      const hymnNumber = patch.number?.trim() || null;
-      const pieceName = patch.title || (hymnNumber ? titleByNumber.get(hymnNumber) ?? null : null);
-      const performer = patch.performer || null;
-      const isEmpty = hymnNumber == null && !pieceName && !performer;
-
       // A singleton hymn type (slot null) matches on type alone -- only one
       // of each ever exists per meeting, and older rows may carry a stray
       // slot value from before this grid assigned them positionally.
       const candidates = musicByType.get(patch.type) ?? [];
       const existing = patch.slot === null ? candidates[0] : candidates.find((r) => r.slot === patch.slot);
+
+      const hymnNumber = patch.number === undefined ? existing?.hymn_number ?? null : patch.number || null;
+      const title = patch.title === undefined ? existing?.piece_name : patch.title;
+      const pieceName = title || (hymnNumber ? titleByNumber.get(hymnNumber) ?? null : null);
+      const performer = patch.performer === undefined ? existing?.group_name ?? null : patch.performer || null;
+      const isEmpty = hymnNumber == null && !pieceName && !performer;
 
       if (isEmpty) {
         if (existing) actions.push({ kind: "delete", id: existing.id });

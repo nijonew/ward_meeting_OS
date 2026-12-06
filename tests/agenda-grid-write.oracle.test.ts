@@ -138,3 +138,41 @@ oracleProperty({
   },
   check: (_input, trace, expected) => differs("role", "saved assignment", trace[0]?.value, expected) ?? pass,
 });
+
+oracleProperty({
+  id: "agenda-hymn-field-patch",
+  owns: ["lib/data/agenda-grid-write.ts#writeAgendaGrid"],
+  law: {
+    statement: "Editing one hymn field preserves the other saved fields.",
+    authority: "An agenda patch changes the submitted fields and leaves omitted fields alone.",
+    limits: "Uses an existing singleton hymn and a PostgREST fixture.",
+  },
+  histories: [
+    { field: "number", value: "C20", expected: { hymn_number: "C20", piece_name: "Saved title" } },
+    { field: "title", value: "New title", expected: { hymn_number: "42", piece_name: "New title" } },
+    { field: "number", value: "", expected: { hymn_number: null, piece_name: "Saved title" } },
+  ],
+  model: ({ expected }) => expected,
+  driver: async ({ field, value }, observe) => {
+    let row: { hymn_number: string | null; piece_name: string | null } = { hymn_number: "42", piece_name: "Saved title" };
+    const supabase = createClient("http://127.0.0.1:6543", "fixture-key", {
+      auth: { persistSession: false },
+      global: {
+        fetch: async (_request, options) => {
+          if (options?.method === "GET") return Response.json([{ id: "hymn", type: "opening_hymn", slot: null, group_name: null, ...row }]);
+          if (options?.method === "DELETE") row = { hymn_number: null, piece_name: null };
+          if (options?.method === "PATCH") {
+            const { hymn_number = row.hymn_number, piece_name = row.piece_name } = JSON.parse(String(options.body));
+            row = { hymn_number, piece_name };
+          }
+          return new Response(null, { status: 204 });
+        },
+      },
+    });
+    const form = new FormData();
+    form.set(`music::opening_hymn::-::${field}`, value);
+    const result = await writeAgendaGrid(supabase, "fixture-meeting", "fixture-user", form, async () => new Map([["C20", "Looked-up title"]]));
+    observe("hymn", result.error ?? row);
+  },
+  check: (_input, trace, expected) => differs("hymn", "saved hymn", trace[0]?.value, expected) ?? pass,
+});
