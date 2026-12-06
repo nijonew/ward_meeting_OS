@@ -38,10 +38,27 @@ oracleProperty({
     return { gridStartIso: days[0]?.iso, gridEndIso: days.at(-1)?.iso, days };
   },
   driver: ({ year, month }, observe) => {
-    const { gridStartIso, gridEndIso, days } = calendarMonth(today, year, month);
+    let result: ReturnType<typeof calendarMonth> | undefined;
+    try {
+      result = calendarMonth(today, year, month);
+    } catch (error) {
+      observe("grid", { exception: error instanceof Error ? error.name : String(error) });
+      return;
+    }
+    if (!result) {
+      observe("grid", result);
+      return;
+    }
+    const { gridStartIso, gridEndIso, days } = result;
     observe("grid", { gridStartIso, gridEndIso, days });
   },
   check: (_input, trace, expected) => differs("grid", "calendar dates and query range", trace[0]?.value, expected) ?? pass,
+  calibrations: [{
+    name: "a calendar exception fails the date grid law",
+    law: "calendar dates and query range",
+    history: { fixed: "four-digit year at lower bound" },
+    driver: (_input, observe) => observe("grid", { exception: "TypeError" }),
+  }],
 });
 
 oracleProperty({
