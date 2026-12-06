@@ -1,0 +1,34 @@
+# TanStack Start migration
+
+## Run the preview
+
+Use Node 24 and npm 11.
+
+```sh
+npm ci
+npm run test:start
+npm run typecheck
+npm run lint
+```
+
+The smoke test runs the built Start server against a local HTTP fixture. It verifies SSR, the anonymous announcements query, expiration filtering, session-aware response caching, sign-in page rendering, and the 404 status. It needs no Supabase account.
+
+For a browser walkthrough, put the URL and anon key for a **test Supabase project** in `.env.local` using the names in `.env.example`, then run `npm run dev:start`. The preview serves `/`, `/login`, `/announcements/public`, and the account request, confirmation, and password recovery routes. Set `NEXT_PUBLIC_SITE_URL` to the preview origin and allow its callback URLs in the test project before trying email flows. Sign in with a test account, reload, open announcements, and sign out. Check that upcoming and undated announcements appear and expired announcements stay hidden.
+
+## Framework boundaries
+
+- The router factory creates a Query client per server request. The announcements loader warms the same query that the route reads after hydration. Route preload delegates freshness to Query, and the loader avoids serializing the list a second time.
+- Supabase clients live in server-only files. The announcements request always uses the anon client and selects public fields. The session client uses request cookies. Sign-in and sign-out clear the browser query cache and reload router state.
+- The app's session-aware documents use private, no-store responses. Announcements can be grouped and rendered independently of the framework or the session.
+- Both apps share the announcement view, date formatting, and expiry rule. Start filters expired announcements on read. Scheduled archive and storage cleanup stay in the existing deployment during the port.
+
+## Before switching production
+
+The existing deployment still builds the Next.js app. The Start preview is an incomplete migration. It needs the following before it can serve as the deployment entry point.
+
+1. **Database setup.** Capture and review the Supabase schema before migration 022, including roles, policies, functions and triggers. Rebuild the project in CI using fictional ward data. Check the current installed schema before applying the later SQL files to any test copy.
+2. **Auth parity.** Verify access requests, email confirmation and callback routes, and password recovery. Prove cookies and redirects against real test Supabase accounts, including expired sessions and unverified members.
+3. **Meetings and publication.** Port the whole meeting flow on the existing URLs. Assert public program access for anonymous, early-preview and planner roles before and after the Mountain Time cutoff. Check cancelled and archived programs against both route behavior and database policies.
+4. **Calendar and workspaces.** Port calendar search state with typed Router search params. Preserve drafts, keyboard navigation, selection and scroll behavior in the existing Table and Virtual grids. Put shared read/write state in Query and keep unfinished form edits local until save.
+5. **Scheduled work.** Move youth scheduling writes out of page loads. Make generation safe under retries and parallel calls before giving the job an independent trigger. Port the announcement cron and confirm there is one scheduler during rollout.
+6. **Deployment.** Preview against test Supabase, check deep links and email URLs, and smoke-test the supported Vercel Start adapter. Switch the hosting entry point after route, permission and job parity. Keep the old deployment available for rollback.
