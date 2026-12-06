@@ -10,7 +10,10 @@ export async function archiveExpiredAnnouncements(supabase: SupabaseClient) {
   const { data, error } = await supabase.from("announcements")
     .select("id, start_date, start_time, end_date, end_time, image_url, recurrence")
     .eq("status", "published");
-  if (error) throw error;
+  if (error) {
+    await cleanArchivedImages(supabase);
+    throw error;
+  }
 
   const lapsed = data.filter((announcement) => isAnnouncementExpired(announcement, now));
   const results = await Promise.all(lapsed.map(async (announcement) => {
@@ -25,7 +28,6 @@ export async function archiveExpiredAnnouncements(supabase: SupabaseClient) {
     const result = await archive.select("id").maybeSingle();
     if (result.error) return { error: result.error };
     if (!result.data) return { archived: false };
-    await removeAnnouncementImage(supabase, announcement.image_url);
     return { archived: true };
   }));
 
@@ -33,5 +35,22 @@ export async function archiveExpiredAnnouncements(supabase: SupabaseClient) {
   if (failed) {
     console.error("Announcement archive writes failed.", results.filter((result) => result.error).map(({ error }) => error?.message));
   }
+  await cleanArchivedImages(supabase);
   return { archived: results.filter((result) => result.archived).length, failed };
+}
+
+async function cleanArchivedImages(supabase: SupabaseClient) {
+  const queue = supabase.from("announcement_image_cleanup");
+  const { data, error } = await queue.select("image_url").order("queued_at");
+  if (error) {
+    console.error("Could not read the announcement image cleanup queue.", error.message);
+    return;
+  }
+
+  // Keep storage requests bounded, even if cleanup has accumulated a backlog.
+  for (const { image_url } of data) {
+    if (!await removeAnnouncementImage(supabase, image_url)) continue;
+    const { error: deleteError } = await queue.delete().eq("image_url", image_url);
+    if (deleteError) console.error("Could not clear the completed image cleanup.", deleteError.message);
+  }
 }

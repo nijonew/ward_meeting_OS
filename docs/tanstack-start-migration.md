@@ -71,9 +71,9 @@ Apply `124_atomic_teaching_schedule.sql` before deploying the Start teaching pla
 
 Apply `125_atomic_ward_event_generation.sql` before deploying the Ward Events generator. Start uses this function to serialize generation and skip dates and titles already on record, including drafts.
 
-Apply `126_atomic_youth_activity_edits.sql` before deploying the youth activity editors. Both runtimes use it to commit Combined activities and class copies together. A class save checks that the displayed source is still current before changing it.
+Apply `126_atomic_youth_activity_edits.sql` before deploying the youth activity editors. Start uses it to commit Combined activities and class copies together. A class save checks that the displayed source is still current before changing it.
 
-Apply `127_atomic_calling_announcement.sql` before deploying calling planning. Both runtimes use it to place calling and release announcements, update the calling change, and clear meeting exclusions in one transaction. Run `psql -X -d <disposable-empty-database> -f tests/sql/calling-announcement.sql` to check permissions, rollback, and retries.
+Apply `127_atomic_calling_announcement.sql` before deploying calling planning. Start uses it to place calling and release announcements, update the calling change, and clear meeting exclusions in one transaction. Run `psql -X -d <disposable-empty-database> -f tests/sql/calling-announcement.sql` to check permissions, rollback, and retries.
 
 Apply `128_atomic_rotation_grid.sql` before deploying assignment rotations. The Start grid sends only edited assignments and checks for concurrent changes. Rotation pushes commit assignments and the next rotation position together. Run `psql -X -d <disposable-empty-database> -f tests/sql/rotation-grid.sql` to check the database behavior.
 
@@ -116,3 +116,5 @@ Apply `146_apply_meeting_cancellations_on_insert.sql` so new meetings start canc
 Apply `147_reminder_edit_revisions.sql` before deploying the reminder editor. An edit uses the revision loaded with the form. If another save or an admin update changes the reminder first, the editor keeps the draft and asks the user to reload.
 
 Apply `148_sacrament_agenda_note_conflicts.sql` to check the original value of each edited agenda note field inside the save transaction. If another editor changed that field first, the draft stays open and the editor offers to reload.
+
+Apply `149_announcement_image_cleanup.sql` before deploying the daily job. The database queues image cleanup when it archives an announcement. If storage is unavailable, the next run retries the deletion. Run `psql -X -d <disposable-empty-database> -f tests/sql/announcement-image-cleanup.sql` to check queue access and rollback.

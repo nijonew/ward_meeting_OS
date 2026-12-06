@@ -402,6 +402,8 @@ test("Start serves public announcements and account routes", async (t) => {
   let placementRuns = 0;
   let failPlacement = false;
   let archiveRows = [];
+  const archivedImages = new Set();
+  let cleanupUnavailable = true;
   let failArchive = true;
   let reminder = null;
   let reminderWrites = 0;
@@ -526,7 +528,7 @@ test("Start serves public announcements and account routes", async (t) => {
         for await (const chunk of req) chunks.push(chunk);
         const { prefixes } = JSON.parse(Buffer.concat(chunks).toString());
         for (const path of prefixes) announcementStorage.push({ operation: "remove", path });
-        if (prefixes.includes("cleanup-unavailable.png")) {
+        if (cleanupUnavailable && prefixes.includes("cleanup-unavailable.png")) {
           res.writeHead(503).end(JSON.stringify({ message: "Fixture storage unavailable" }));
           return;
         }
@@ -582,6 +584,18 @@ test("Start serves public announcements and account routes", async (t) => {
       else res.end(placementRuns === 1 ? "2" : "0");
       return;
     }
+    if (url.pathname === "/rest/v1/announcement_image_cleanup") {
+      assert.equal(req.headers.apikey, "fixture-service-key");
+      if (req.method === "GET") {
+        res.end(JSON.stringify([...archivedImages].map((image_url) => ({ image_url }))));
+        return;
+      }
+      if (req.method === "DELETE") {
+        archivedImages.delete(url.searchParams.get("image_url")?.slice(3));
+        res.writeHead(204).end();
+        return;
+      }
+    }
     if (url.pathname === "/rest/v1/announcements") {
       if (failAnnouncementRead && req.method === "GET") {
         res.writeHead(500).end(JSON.stringify({ code: "XX000", message: "Fixture announcement read failure" }));
@@ -617,7 +631,9 @@ test("Start serves public announcements and account routes", async (t) => {
           }
           const chunks = [];
           for await (const chunk of req) chunks.push(chunk);
-          Object.assign(row, JSON.parse(Buffer.concat(chunks).toString()));
+          const patch = JSON.parse(Buffer.concat(chunks).toString());
+          if (row.image_url && patch.status === "archived" && patch.image_url === null) archivedImages.add(row.image_url);
+          Object.assign(row, patch);
           res.end(JSON.stringify([{ id }]));
           return;
         }
@@ -2653,6 +2669,14 @@ test("Start serves public announcements and account routes", async (t) => {
     assert.ok(archiveRows.slice(-2).every((row) => row.status === "archived" && row.image_url === null));
     assert.deepEqual(announcementStorage.slice(cleanupFailureOffset).map(({ path }) => path).sort(),
       ["cleanup-available.png", "cleanup-unavailable.png"]);
+
+    cleanupUnavailable = false;
+    const cleanupRetry = await callCron("Bearer fixture-cron-secret");
+    assert.deepEqual(await cleanupRetry.json(), { ok: true, archived: 0, callingChangesPlaced: 0 });
+    assert.deepEqual(announcementStorage.slice(cleanupFailureOffset + 2),
+      [{ operation: "remove", path: "cleanup-unavailable.png" }]);
+    await callCron("Bearer fixture-cron-secret");
+    assert.equal(announcementStorage.length, cleanupFailureOffset + 3);
 
     failPlacement = true;
     archiveRows.push({ ...lapsed, id: "sweep-ward-business-failure", image_url: null });
