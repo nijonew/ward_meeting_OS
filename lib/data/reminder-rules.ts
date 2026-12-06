@@ -1,6 +1,5 @@
 import {
   dailyDates,
-  weeklyIntervalDates,
   nthWeekdayDates,
   monthlyDateDates,
   annualDates,
@@ -65,6 +64,32 @@ export interface ReminderWithCalling extends Reminder {
 export type ReminderDisplayStatus = "overdue" | "due_soon" | "upcoming" | "expired" | "archived";
 
 const OCCURRENCE_HORIZON_YEARS = 2;
+const DAY_MS = 86_400_000;
+
+function nextWeeklyReminder(r: Reminder, windowStartIso: string): string | null {
+  const start = Date.parse(windowStartIso);
+  const anchor = new Date(r.start_date);
+  const anchorSunday = anchor.getTime() - anchor.getUTCDay() * DAY_MS;
+  const weekMs = 7 * DAY_MS;
+  const interval = r.recurrence_interval_weeks ?? 1;
+  if (!Number.isInteger(interval) || interval < 1) return null;
+
+  // Jump to the first eligible week without scanning an interval that may span years.
+  const currentWeek = Math.floor((start - anchorSunday) / weekMs);
+  const activeSunday = anchorSunday + Math.ceil(currentWeek / interval) * interval * weekMs;
+  let next = Infinity;
+  for (const value of (r.recurrence_days_of_week ?? "").split(",").filter(Boolean)) {
+    const day = Number(value);
+    if (!Number.isInteger(day) || day < 0 || day > 6) continue;
+    const candidate = activeSunday + day * DAY_MS;
+    next = Math.min(next, candidate < start ? candidate + interval * weekMs : candidate);
+  }
+
+  const date = new Date(next);
+  if (!Number.isFinite(date.getTime()) || date.getUTCFullYear() > 9999) return null;
+  const occurrence = date.toISOString().slice(0, 10);
+  return r.expiration_date && occurrence > r.expiration_date ? null : occurrence;
+}
 
 function subtractLeadTime(dueIso: string, value: number, unit: LeadTimeUnit): string {
   const d = new Date(`${dueIso}T00:00:00`);
@@ -91,6 +116,7 @@ export function nextReminderOccurrence(r: Reminder, todayIso: string): string | 
   }
 
   const windowStartIso = todayIso > r.start_date ? todayIso : r.start_date;
+  if (r.recurrence_type === "weekly") return nextWeeklyReminder(r, windowStartIso);
   const horizon = new Date(`${windowStartIso}T00:00:00`);
   // A leap day can be eight years away across a non-leap century.
   const horizonYears = r.recurrence_type === "annual" ? 8 : OCCURRENCE_HORIZON_YEARS;
@@ -106,24 +132,6 @@ export function nextReminderOccurrence(r: Reminder, todayIso: string): string | 
   switch (r.recurrence_type) {
     case "daily":
       dates = dailyDates(windowStart, windowEnd);
-      break;
-    case "weekly":
-      // Anchored to the reminder's own real start_date, NOT windowStart
-      // -- windowStart moves forward with "today," and anchoring the
-      // every-Nth-week interval to a moving point would silently drift
-      // the cycle's phase every time this is recomputed. See
-      // weeklyIntervalDates' own doc comment (lib/data/cadence.ts).
-      dates = weeklyIntervalDates(
-        windowStart,
-        windowEnd,
-        (r.recurrence_days_of_week ?? "")
-          .split(",")
-          .filter(Boolean)
-          .map(Number)
-          .filter((n) => n >= 0 && n <= 6),
-        r.recurrence_interval_weeks ?? 1,
-        new Date(`${r.start_date}T00:00:00`)
-      );
       break;
     case "monthly_nth_weekday":
       dates = nthWeekdayDates(windowStart, windowEnd, r.recurrence_day_of_week ?? 0, r.recurrence_nth_occurrence ?? 1);

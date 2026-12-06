@@ -318,3 +318,29 @@ oracleProperty({
   },
   check: (_input, trace, expected) => differs("status", "one-time state", trace[0]?.value, expected) ?? pass,
 });
+
+oracleProperty({
+  id: "reminder-weekly-phase",
+  owns: ["lib/data/reminder-rules.ts#nextReminderOccurrence"],
+  law: {
+    statement: "A weekly reminder repeats on its selected weekdays in the weeks counted from its original start week, even when the next eligible week is more than two years away.",
+    authority: "The reminder form accepts positive whole-week intervals and the recurrence contract anchors the cycle to the start date.",
+    limits: "Models dates in the application's four-digit date range, with and without expiration.",
+  },
+  histories: [
+    { weeks: 2, days: "1,5", today: "2024-01-02", expires: null, expected: "2024-01-05" },
+    { weeks: 2, days: "5,1", today: "2024-01-06", expires: null, expected: "2024-01-15" },
+    { weeks: 2, days: "1,5", today: "2024-01-08", expires: "2024-01-14", expected: null },
+    { weeks: 2, days: "1,5", today: "2024-01-08", expires: "2024-01-15", expected: "2024-01-15" },
+    { weeks: 156, days: "1", today: "2024-01-02", expires: null, expected: "2026-12-28" },
+    { weeks: 2147483647, days: "1", today: "2024-01-02", expires: null, expected: null },
+  ],
+  model: ({ expected }) => expected,
+  driver: ({ weeks, days, today, expires }, observe) => {
+    observe("weekly date", nextReminderOccurrence({
+      ...reminder, start_date: "2024-01-01", expiration_date: expires, is_recurring: true,
+      recurrence_type: "weekly", recurrence_interval_weeks: weeks, recurrence_days_of_week: days,
+    }, today));
+  },
+  check: (_input, trace, expected) => differs("weekly date", "weekly reminder phase", trace[0]?.value, expected) ?? pass,
+});
