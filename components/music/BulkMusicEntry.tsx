@@ -1,21 +1,32 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState } from "react";
+import { useMutation } from "@tanstack/react-query";
 import { parseBulkMusicText, type ParsedMusicRow } from "@/lib/data/music-parsing";
 import { MUSIC_TYPES } from "@/lib/data/sacrament-constants";
 import type { PersonOption } from "@/lib/data/people";
-import { submitBulkMusicRows } from "@/app/music/actions";
+
 
 function typeLabel(value: string | null) {
   if (!value) return "–";
   return MUSIC_TYPES.find((t) => t.value === value)?.label ?? value;
 }
 
-export function BulkMusicEntry({ people }: { people: PersonOption[] }) {
+export function BulkMusicEntry({ people, submit }: {
+  people: PersonOption[];
+  submit: (text: string, rows: ParsedMusicRow[]) => Promise<{ error?: string; count?: number }>;
+}) {
   const [text, setText] = useState("");
   const [parsed, setParsed] = useState<ParsedMusicRow[] | null>(null);
-  const [pending, startTransition] = useTransition();
-  const [result, setResult] = useState<{ error?: string; count?: number } | null>(null);
+  const upload = useMutation({
+    mutationFn: () => submit(text, parsed ?? []),
+    onSuccess: (result) => {
+      if (result.error) return;
+      setText("");
+      setParsed(null);
+    },
+  });
+  const { isPending: pending, data: result } = upload;
 
   const validCount = useMemo(
     () => (parsed ?? []).filter((r) => r.errors.length === 0).length,
@@ -23,22 +34,8 @@ export function BulkMusicEntry({ people }: { people: PersonOption[] }) {
   );
 
   function handlePreview() {
-    setResult(null);
+    upload.reset();
     setParsed(parseBulkMusicText(text, people));
-  }
-
-  function handleSubmit() {
-    if (!parsed) return;
-    startTransition(async () => {
-      const res = await submitBulkMusicRows(parsed);
-      if ("error" in res) {
-        setResult({ error: res.error });
-      } else {
-        setResult({ count: res.count });
-        setText("");
-        setParsed(null);
-      }
-    });
   }
 
   return (
@@ -55,10 +52,11 @@ export function BulkMusicEntry({ people }: { people: PersonOption[] }) {
 
       <textarea
         value={text}
+        disabled={pending}
         onChange={(e) => {
           setText(e.target.value);
           setParsed(null);
-          setResult(null);
+          upload.reset();
         }}
         rows={8}
         placeholder={"8/9/2026\tOpening Hymn\t19\tCome, Come, Ye Saints\n8/9/2026\tMusical Number\t\tHow Great Thou Art\tJane Doe"}
@@ -68,7 +66,7 @@ export function BulkMusicEntry({ people }: { people: PersonOption[] }) {
       <button
         type="button"
         onClick={handlePreview}
-        disabled={!text.trim()}
+        disabled={pending || !text.trim()}
         className="mt-3 rounded border border-rule px-4 py-2 text-sm font-medium text-ink transition-colors hover:bg-ink/5 disabled:opacity-50"
       >
         Preview
@@ -133,7 +131,7 @@ export function BulkMusicEntry({ people }: { people: PersonOption[] }) {
 
           <button
             type="button"
-            onClick={handleSubmit}
+            onClick={() => upload.mutate()}
             disabled={validCount === 0 || pending}
             className="mt-4 rounded bg-accent px-4 py-2 text-sm font-medium text-paper transition-colors hover:bg-accent-deep disabled:opacity-50"
           >
@@ -142,10 +140,10 @@ export function BulkMusicEntry({ people }: { people: PersonOption[] }) {
         </div>
       )}
 
-      {result?.error && <p className="mt-3 text-sm text-danger">{result.error}</p>}
+      {(upload.isError || result?.error) && <p role="alert" className="mt-3 text-sm text-danger">{result?.error ?? "Could not submit music."}</p>}
       {result?.count !== undefined && (
         <p className="mt-3 text-sm text-ink">
-          Submitted {result.count} item{result.count === 1 ? "" : "s"} for Bishopric approval.
+          Submitted {result.count} item{result.count === 1 ? "" : "s"}.
         </p>
       )}
     </div>

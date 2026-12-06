@@ -39,6 +39,8 @@ test("Start serves public announcements and account routes", async () => {
   let canAddAnnouncement = false;
   let canManageAnnouncements = false;
   let canAdminAnnouncements = false;
+  let canEnterMusic = false;
+  const pastedMusic = [];
   let lastAnnouncementPatch;
   let rejectAnnouncementWrite = false;
   const announcementStorage = [];
@@ -227,6 +229,10 @@ test("Start serves public announcements and account routes", async () => {
         res.end(JSON.stringify(exists ? [{ id: councilId }] : []));
         return;
       }
+      if (!url.searchParams.has("id") && url.searchParams.get("meeting_types.slug") === "eq.sacrament-meeting") {
+        res.end(JSON.stringify([{ id: editableId, date: "2099-12-06", meeting_types: { slug: "sacrament-meeting", name: "Sacrament Meeting" } }]));
+        return;
+      }
       if (url.searchParams.get("meeting_types.slug") === "eq.ward-council" &&
           url.searchParams.get("date") === "eq.2026-12-06") {
         res.end(JSON.stringify([{ id: councilId }]));
@@ -364,7 +370,18 @@ test("Start serves public announcements and account routes", async () => {
       res.end(JSON.stringify([{ notes: "Fixture council notes", next_meeting_date: "2026-12-13" }]));
       return;
     }
+    if (url.pathname === "/rest/v1/hymnal_songs" && url.searchParams.get("select") === "songbook,number,title") {
+      res.end(JSON.stringify([{ songbook: "childrens_songbook", number: "20", title: "Fixture children’s hymn" }]));
+      return;
+    }
     if (url.pathname === "/rest/v1/sacrament_music") {
+      if (req.method === "POST") {
+        const chunks = [];
+        for await (const chunk of req) chunks.push(chunk);
+        pastedMusic.push(...JSON.parse(Buffer.concat(chunks).toString()));
+        res.writeHead(201).end();
+        return;
+      }
       res.end(JSON.stringify([{ id: "fixture-hymn", type: "opening_hymn", piece_name: "Fixture Opening Hymn" }]));
       return;
     }
@@ -386,7 +403,7 @@ test("Start serves public announcements and account routes", async () => {
       return;
     }
     if (url.pathname === "/rest/v1/people") {
-      const featureKeys = [canPlan ? "sacrament_planning" : null, canConduct ? "sacrament_conducting" : null, canManageSchedule ? "meeting_schedule" : null, canManageCancellations ? "meeting_cancellations" : null, canAddAnnouncement ? "announcement_adding" : null, canManageAnnouncements ? "announcement_management" : null, canAdminAnnouncements ? "table_admin_announcements" : null, councilFeature].filter(Boolean);
+      const featureKeys = [canPlan ? "sacrament_planning" : null, canConduct ? "sacrament_conducting" : null, canManageSchedule ? "meeting_schedule" : null, canManageCancellations ? "meeting_cancellations" : null, canAddAnnouncement ? "announcement_adding" : null, canManageAnnouncements ? "announcement_management" : null, canAdminAnnouncements ? "table_admin_announcements" : null, canEnterMusic ? "sacrament_music" : null, councilFeature].filter(Boolean);
       res.end(JSON.stringify([{ id: "fixture-person", name: "Fixture Member",
         callings: [{ active: true, calling_features: featureKeys.map((feature_key) => ({ feature_key })) }],
       }]));
@@ -601,6 +618,22 @@ test("Start serves public announcements and account routes", async () => {
         method: "POST", headers, body: body instanceof FormData ? body : JSON.stringify(toJSON({ data: body })),
       }));
     };
+    const musicPage = () => app.fetch(new Request("http://localhost/music", { headers: { Cookie: cookie } }));
+    assert.match(await (await musicPage()).text(), /doesn’t have access/);
+    const musicText = "Date\tType\tHymn Number\tPiece Name\tPerformer\n2099-12-06\tOpening Hymn\tC20\t\tFixture Member";
+    assert.match(await (await rpc("submitMusicPaste", musicText)).text(), /don’t have access/);
+    assert.equal(pastedMusic.length, 0);
+    canEnterMusic = true;
+    assert.match(await (await musicPage()).text(), /Bulk Add Music/);
+    assert.match(await (await rpc("submitMusicPaste", "2099-02-30\tOpening Hymn\tC20")).text(), /No valid rows/);
+    assert.match(await (await rpc("writeAdminGridRow", { workspace: "music", table: "people", action: "delete", id: editableId })).text(), /don’t have access/);
+    assert.match(await (await rpc("submitMusicPaste", musicText)).text(), /count/);
+    assert.equal(pastedMusic.length, 1);
+    assert.equal(pastedMusic[0].meeting_id, editableId);
+    assert.equal(pastedMusic[0].individual_id, "fixture-person");
+    assert.equal(pastedMusic[0].piece_name, "Fixture children’s hymn");
+    canEnterMusic = false;
+
     const announcementForm = (fields = {}, filename) => {
       const form = new FormData();
       for (const [key, value] of Object.entries({

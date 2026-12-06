@@ -22,7 +22,7 @@ export const getAdminTableIndex = createServerFn({ method: "GET" }).handler(asyn
   return { status: "ready", tables } as const;
 });
 
-export type AdminGridRequest = { table: string; workspace: "admin" | "announcements" };
+export type AdminGridRequest = { table: string; workspace: "admin" | "announcements" | "music" };
 type AdminWrite = AdminGridRequest & (
   { action: "insert"; patch: Record<string, unknown> } |
   { action: "update"; id: string; patch: Record<string, unknown> } |
@@ -30,7 +30,7 @@ type AdminWrite = AdminGridRequest & (
 );
 
 function validateGridRequest(input: AdminGridRequest) {
-  if (typeof input?.table !== "string" || (input.workspace !== "admin" && input.workspace !== "announcements")) {
+  if (typeof input?.table !== "string" || !["admin", "announcements", "music"].includes(input.workspace)) {
     throw new Error("Invalid table request.");
   }
   return input;
@@ -40,10 +40,12 @@ async function adminGridAccess(input: AdminGridRequest) {
   const { supabase, user, profile } = await adminSession();
   if (!user) return { status: "signed-out" } as const;
   const config = getAdminTableConfig(input.table);
-  if (!config || (input.workspace === "announcements" && config.table !== "announcements")) {
+  if (!config || (input.workspace === "announcements" && config.table !== "announcements")
+    || (input.workspace === "music" && config.table !== "sacrament_music")) {
     return { status: "missing" } as const;
   }
-  const feature = input.workspace === "announcements" ? "announcement_management" : config.requiredFeature as Feature;
+  const feature = input.workspace === "music" ? "sacrament_music"
+    : input.workspace === "announcements" ? "announcement_management" : config.requiredFeature as Feature;
   if (!hasFeature(profile, feature)) return { status: "denied" } as const;
   return { status: "ready", supabase, config, userId: user.id } as const;
 }

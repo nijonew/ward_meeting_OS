@@ -25,7 +25,8 @@ function parseDateLoose(text: string): string | null {
 
   // yyyy-mm-dd, already ISO
   if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
-    return trimmed;
+    const date = new Date(`${trimmed}T00:00:00Z`);
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === trimmed ? trimmed : null;
   }
 
   const parsed = new Date(trimmed);
@@ -59,10 +60,9 @@ export function parseBulkMusicText(text: string, people: PersonOption[]): Parsed
 
   if (lines.length === 0) return [];
 
-  // If the first cell of the first row isn't a parseable date, treat that
-  // row as a header and skip it.
+  // Recognize a date column header without silently skipping an invalid first row.
   const firstCells = splitRow(lines[0]);
-  const startIndex = parseDateLoose(firstCells[0] ?? "") ? 0 : 1;
+  const startIndex = /^(?:meeting )?date$/i.test(firstCells[0]?.trim() ?? "") ? 1 : 0;
 
   return lines.slice(startIndex).map((line) => {
     const cells = splitRow(line).map((c) => c.trim());

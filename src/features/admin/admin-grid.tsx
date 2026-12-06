@@ -41,7 +41,7 @@ export function AdminGrid({ table, workspace }: AdminGridRequest) {
           void client.invalidateQueries({ queryKey: meetingDashboardKey });
         }
         if (table === "reminders") void client.invalidateQueries({ queryKey: reminderKey });
-        if (table === "meetings") {
+        if (table === "meetings" || table === "sacrament_music") {
           for (const queryKey of [meetingDashboardKey, ["calendar"], ["meetings"], ["home", "public-program"]]) {
             void client.invalidateQueries({ queryKey });
           }
@@ -55,12 +55,14 @@ export function AdminGrid({ table, workspace }: AdminGridRequest) {
 
   return (
     <section className="grid gap-4">
-      <Link to={workspace === "admin" ? "/admin" : "/announcements"} className="w-fit underline">
-        {workspace === "admin" ? "All tables" : "Manage announcements"}
-      </Link>
+      {workspace !== "music" && (
+        <Link to={workspace === "admin" ? "/admin" : "/announcements"} className="w-fit underline">
+          {workspace === "admin" ? "All tables" : "Manage announcements"}
+        </Link>
+      )}
       {data.status === "ready" ? (
         <>
-          <h1 className="font-display text-3xl">{data.label}</h1>
+          <h1 className="font-display text-3xl">{workspace === "music" ? "Sacrament meeting music planning" : data.label}</h1>
           <AdminTableEditor key={`${workspace}:${table}`} table={table} cacheScope={workspace} userId={data.userId}
             columns={data.columns} fkOptions={data.fkOptions} rows={data.grid.rows}
             scopedFkOptions={data.grid.scopedFkOptions} reverseLookupValues={data.grid.reverseLookupValues}

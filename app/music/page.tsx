@@ -12,7 +12,7 @@ import {
   resolveForeignKeyOptions,
 } from "@/lib/admin/table-data";
 import { AdminTableEditor } from "@/components/admin/AdminTableEditor";
-import { updateMusicRow, insertMusicRow, deleteMusicRow } from "@/app/music/actions";
+import { submitBulkMusicRows, updateMusicRow, insertMusicRow, deleteMusicRow } from "@/app/music/actions";
 import { fetchMusicGridData } from "@/app/music/query-actions";
 
 /**
@@ -128,7 +128,10 @@ export default async function MusicPage() {
         userId={user?.id ?? null}
       />
 
-      <BulkMusicEntry people={people} />
+      <BulkMusicEntry people={people} submit={async (_text, rows) => {
+        "use server";
+        return submitBulkMusicRows(rows);
+      }} />
 
       <footer className="mt-auto pt-16 text-xs text-ink-muted">
         Ward Meeting OS
