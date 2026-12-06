@@ -8,6 +8,17 @@ export const meetingsKey = ["meetings"] as const;
 export const meetingKey = (id: string) => [...meetingsKey, id] as const;
 
 export const homePageKey = ["home"] as const;
+export const agendaSubmissionOptionsKey = ["agenda-submission-options"] as const;
+
+export async function invalidateMeetingAccessViews(client: QueryClient) {
+  await Promise.all([
+    client.invalidateQueries({ queryKey: homePageKey }),
+    client.invalidateQueries({ queryKey: meetingDashboardKey }),
+    client.invalidateQueries({ queryKey: agendaSubmissionOptionsKey }),
+    client.invalidateQueries({ queryKey: ["meeting-tools"] }),
+    client.invalidateQueries({ queryKey: meetingsKey }),
+  ]);
+}
 
 export async function invalidateMeetingSchedule(client: QueryClient, meetingId?: string) {
   await Promise.all([

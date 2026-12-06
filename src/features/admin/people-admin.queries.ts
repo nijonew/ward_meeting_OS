@@ -2,7 +2,7 @@ import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { redirect } from "@tanstack/react-router";
 import { refreshCallingPlanning } from "@/src/features/callings/planning.queries";
 import { refreshRotations } from "@/src/features/rotations/rotations.queries";
-import { meetingDashboardKey } from "@/src/features/meetings/meeting.queries";
+import { invalidateMeetingAccessViews } from "@/src/features/meetings/meeting-cache";
 import { getPeopleAdminData, getPeopleMergeComparison } from "./people-admin.functions";
 import type { PeopleAdminTool } from "./people-admin.shared";
 
@@ -26,8 +26,9 @@ export async function refreshPeopleAdmin(client: QueryClient) {
   await Promise.all([
     refreshCallingPlanning(client),
     refreshRotations(client),
-    ...[peopleAdminKey, ["session"], ["admin-tables"], ["admin-grid"], ["admin-grid-page"], meetingDashboardKey,
-      ["meeting-tools"], ["home"], ["submit"], ["rabnm-planning"], ["reminders"]].map((queryKey) =>
+    invalidateMeetingAccessViews(client),
+    ...[peopleAdminKey, ["session"], ["admin-tables"], ["admin-grid"], ["admin-grid-page"],
+      ["rabnm-planning"], ["reminders"]].map((queryKey) =>
       client.invalidateQueries({ queryKey })),
   ]);
 }

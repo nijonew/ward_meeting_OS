@@ -2,7 +2,7 @@ import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { AdminTableEditor } from "@/components/admin/AdminTableEditor";
 import { invalidateAnnouncementViews } from "@/src/features/announcements/announcement-cache";
-import { homePageKey, invalidateAgendaViews, invalidateMeetingSchedule } from "@/src/features/meetings/meeting-cache";
+import { invalidateAgendaViews, invalidateMeetingAccessViews, invalidateMeetingSchedule } from "@/src/features/meetings/meeting-cache";
 import { reminderKey } from "@/src/features/reminders/reminder-cache";
 import { readAdminGridRows, writeAdminGridRow, type AdminGridRequest } from "./admin-grid.functions";
 import { invalidateAdminTableViews } from "./admin-grid-cache";
@@ -28,10 +28,12 @@ export function AdminGrid({ table, workspace }: AdminGridRequest) {
         void client.invalidateQueries({ queryKey: ["admin-grid", table], predicate: ({ queryKey }) => queryKey[2] !== workspace });
         if (table === "announcements") void invalidateAnnouncementViews(client);
         if (table === "agenda_items") void invalidateAgendaViews(client, "all");
-        if (table === "people" || table === "callings") void client.invalidateQueries({ queryKey: peopleAdminKey });
+        if (table === "people" || table === "callings") {
+          void client.invalidateQueries({ queryKey: peopleAdminKey });
+          void invalidateMeetingAccessViews(client);
+        }
         if (table === "calling_features") void client.invalidateQueries();
         if (table === "callings") void client.invalidateQueries({ queryKey: callingGrantKey });
-        if (table === "people" || table === "callings") void client.invalidateQueries({ queryKey: homePageKey });
         if (table === "reminders" || table === "callings") void client.invalidateQueries({ queryKey: reminderKey });
         if (table === "meetings") void invalidateMeetingSchedule(client);
         if (table === "youth_activities") void invalidateYouthActivitySchedule(client);

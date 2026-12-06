@@ -9,10 +9,28 @@ import nodemailer from "nodemailer";
 import { buildAgendaPatch } from "../lib/data/agenda-form-fields.ts";
 import { invalidateAdminTableViews } from "../src/features/admin/admin-grid-cache.ts";
 import { invalidateAnnouncementGrids, invalidateAnnouncementViews } from "../src/features/announcements/announcement-cache.ts";
-import { invalidateAgendaGrids, invalidateAgendaViews, invalidateMeetingCancellationTargets, invalidateMeetingSchedule } from "../src/features/meetings/meeting-cache.ts";
+import { invalidateAgendaGrids, invalidateAgendaViews, invalidateMeetingAccessViews, invalidateMeetingCancellationTargets, invalidateMeetingSchedule } from "../src/features/meetings/meeting-cache.ts";
 import { invalidateReminderViews } from "../src/features/reminders/reminder-cache.ts";
 import { invalidateTeachingChanges } from "../src/features/teaching/teaching-cache.ts";
 import { invalidateYouthActivitySchedule } from "../src/features/youth-activities/youth-activity-cache.ts";
+
+test("calling changes make the next agenda form read fresh options", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+  const options = {
+    queryKey: ["agenda-submission-options"],
+    queryFn: async () => ["ward-council"],
+  };
+  client.setQueryData(options.queryKey, ["youth-council"]);
+  client.setQueryData(["home"], "old meeting shortcuts");
+  client.setQueryData(["meeting-dashboard", { type: "youth-council" }], "old dashboard");
+
+  await invalidateMeetingAccessViews(client);
+
+  assert.deepEqual(await client.fetchQuery(options), ["ward-council"]);
+  assert.equal(client.getQueryState(["home"])?.isInvalidated, true);
+  assert.equal(client.getQueryState(["meeting-dashboard", { type: "youth-council" }])?.isInvalidated, true);
+  client.clear();
+});
 
 test("teaching changes refresh all date ranges for the edited class and the admin grid", async () => {
   const client = new QueryClient();
