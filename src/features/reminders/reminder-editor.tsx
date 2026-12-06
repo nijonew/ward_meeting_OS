@@ -13,8 +13,7 @@ export function ReminderEditor({ id }: { id?: string }) {
 function ReminderEditorScreen({ id }: { id?: string }) {
   const { data, refetch } = useSuspenseQuery(reminderFormQuery(id));
   const [initial, setInitial] = useState(() => data.status === "ready" ? data.reminder : null);
-  const [reloading, setReloading] = useState(false);
-  const [reloadFailed, setReloadFailed] = useState(false);
+  const [reloadCount, setReloadCount] = useState(0);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const save = useMutation({
@@ -26,27 +25,25 @@ function ReminderEditorScreen({ id }: { id?: string }) {
     },
   });
 
-  async function reloadReminder() {
-    setReloading(true);
-    setReloadFailed(false);
-    try {
-      const { data: latest } = await refetch({ throwOnError: true });
+  const reload = useMutation({
+    mutationFn: async () => (await refetch({ throwOnError: true })).data,
+    onSuccess: (latest) => {
       setInitial(latest?.status === "ready" ? latest.reminder : null);
+      setReloadCount((count) => count + 1);
       save.reset();
-    } catch {
-      setReloadFailed(true);
-    } finally {
-      setReloading(false);
-    }
-  }
+    },
+  });
+  const busy = save.isPending || reload.isPending;
 
   return (
     <section className="grid gap-3">
       <Link to="/reminders" className="w-fit underline">My reminders</Link>
       <h1 className="font-display text-3xl">{id ? "Edit reminder" : "Add reminder"}</h1>
       {data.status === "ready" ? (
-        <ReminderForm key={initial?.revision ?? "new"} mode={id ? "edit" : "create"} callings={data.callings} initial={initial ?? undefined}
-          pending={save.isPending || reloading} onSubmit={async (form) => {
+        <ReminderForm key={reloadCount} mode={id ? "edit" : "create"} callings={data.callings} initial={initial ?? undefined}
+          pending={busy} onSubmit={async (form) => {
+            if (busy) return;
+            reload.reset();
             if (id) form.set("reminder_id", id);
             if (initial) form.set("reminder_revision", initial.revision);
             save.mutate(form);
@@ -56,11 +53,11 @@ function ReminderEditorScreen({ id }: { id?: string }) {
       )}
       {(save.isError || save.data?.error) && <p role="alert">{save.data?.error ?? "Could not save your reminder."}</p>}
       {save.data?.conflict && (
-        <button type="button" className="w-fit underline" disabled={reloading} onClick={() => void reloadReminder()}>
-          Discard draft and reload
+        <button type="button" className="w-fit underline" disabled={busy} onClick={() => reload.mutate()}>
+          {reload.isPending ? "Reloading…" : "Discard draft and reload"}
         </button>
       )}
-      {reloadFailed && <p role="alert">Could not load the latest reminder. Your draft is still here.</p>}
+      {reload.isError && save.data?.conflict && <p role="alert">Could not load the latest reminder. Your draft is still here.</p>}
     </section>
   );
 }
