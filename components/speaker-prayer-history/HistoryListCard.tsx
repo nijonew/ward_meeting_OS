@@ -1,6 +1,5 @@
+import type { ReactNode } from "react";
 import type { HistoryEntry, SpeakingPrayingNote, DueCategory } from "@/lib/data/speaker-prayer-history";
-import { DueCheckbox } from "@/components/speaker-prayer-history/DueCheckbox";
-import { DeleteEntryButton } from "@/components/speaker-prayer-history/DeleteEntryButton";
 
 export function formatHistoryDate(iso: string) {
   if (!iso) return "";
@@ -55,12 +54,16 @@ export function HistoryListCard({
   notesByPerson,
   noteKey,
   dueFlags,
+  renderDue,
+  renderRemove,
 }: {
   category: DueCategory;
   entries: HistoryEntry[];
   notesByPerson: Map<string, SpeakingPrayingNote>;
   noteKey: "speaking_note" | "praying_note";
   dueFlags: Set<string>;
+  renderDue: (personId: string, checked: boolean) => ReactNode;
+  renderRemove: (entryId: string) => ReactNode;
 }) {
   const nameByPersonId = new Map<string, string>();
   for (const e of entries) {
@@ -82,7 +85,7 @@ export function HistoryListCard({
           <ul className="mt-1.5 flex flex-col gap-1">
             {duePeople.map(([personId, name]) => (
               <li key={personId} className="flex items-center gap-2 text-sm">
-                <DueCheckbox personId={personId} category={category} checked />
+                {renderDue(personId, true)}
                 <span className="text-ink">{name}</span>
               </li>
             ))}
@@ -102,7 +105,7 @@ export function HistoryListCard({
             >
               <span className="flex items-center gap-2">
                 {e.person_id && isFirstForPerson ? (
-                  <DueCheckbox personId={e.person_id} category={category} checked={dueFlags.has(`${e.person_id}::${category}`)} />
+                  renderDue(e.person_id, dueFlags.has(`${e.person_id}::${category}`))
                 ) : (
                   <span className="inline-block w-3.5" />
                 )}
@@ -117,7 +120,7 @@ export function HistoryListCard({
               </span>
               <span className="flex shrink-0 items-center gap-2">
                 <span className="text-xs text-ink-muted">{formatHistoryDate(e.date)}</span>
-                {e.historyImportId && <DeleteEntryButton entryId={e.historyImportId} />}
+                {e.historyImportId && renderRemove(e.historyImportId)}
               </span>
             </li>
           );

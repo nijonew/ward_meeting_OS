@@ -1,3 +1,5 @@
+import { DueCheckbox } from "./DueCheckbox";
+import { DeleteEntryButton } from "./DeleteEntryButton";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppHeader } from "@/components/AppHeader";
@@ -85,7 +87,9 @@ export async function SpeakerPrayerCategoryPage({
       )}
 
       {entries.length > 0 && (
-        <HistoryListCard category={category} entries={entries} notesByPerson={notesByPerson} noteKey={noteKey} dueFlags={dueFlags} />
+        <HistoryListCard category={category} entries={entries} notesByPerson={notesByPerson} noteKey={noteKey} dueFlags={dueFlags}
+          renderDue={(personId, checked) => <DueCheckbox personId={personId} category={category} checked={checked} />}
+          renderRemove={(entryId) => <DeleteEntryButton entryId={entryId} />} />
       )}
 
       <div className="rounded border border-rule bg-surface p-6">

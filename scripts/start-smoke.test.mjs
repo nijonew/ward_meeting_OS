@@ -8,6 +8,8 @@ import { toJSON } from "seroval";
 const programId = "9ac06f74-5280-42a8-8fdb-aac325bbbc20";
 const bishopricId = "9ac06f74-5280-42a8-8fdb-aac325bbbc24";
 const newCouncilId = "9ac06f74-5280-42a8-8fdb-aac325bbbc25";
+const historyPersonId = "9ac06f74-5280-42a8-8fdb-aac325bbbc34";
+const historyEntryId = "9ac06f74-5280-42a8-8fdb-aac325bbbc35";
 const reminderId = "9ac06f74-5280-42a8-8fdb-aac325bbbc30";
 const privateReminderId = "9ac06f74-5280-42a8-8fdb-aac325bbbc31";
 const reminderCallingId = "9ac06f74-5280-42a8-8fdb-aac325bbbc32";
@@ -40,6 +42,10 @@ test("Start serves public announcements and account routes", async () => {
   let canManageAnnouncements = false;
   let canAdminAnnouncements = false;
   let canEnterMusic = false;
+  let canSeeHistory = false;
+  let includeArchivedHistory = false;
+  let historyRow = null;
+  let dueFlag = null;
   const pastedMusic = [];
   let lastAnnouncementPatch;
   let rejectAnnouncementWrite = false;
@@ -193,6 +199,11 @@ test("Start serves public announcements and account routes", async () => {
       return;
     }
     if (url.pathname === "/rest/v1/meetings") {
+      if (url.searchParams.get("meeting_type_id") === "eq.fixture-history-type") {
+        res.end(JSON.stringify(includeArchivedHistory ? [{ id: programId, date: "2026-12-06" }] : []));
+        return;
+      }
+
       if (req.method === "PATCH" && url.searchParams.get("id") === `eq.${councilId}`) {
         const chunks = [];
         for await (const chunk of req) chunks.push(chunk);
@@ -385,6 +396,10 @@ test("Start serves public announcements and account routes", async () => {
       res.end(JSON.stringify([{ id: "fixture-hymn", type: "opening_hymn", piece_name: "Fixture Opening Hymn" }]));
       return;
     }
+    if (includeArchivedHistory && url.pathname === "/rest/v1/sacrament_speakers_adults" && url.searchParams.has("confirmed")) {
+      res.end(JSON.stringify([{ meeting_id: programId, speaker_id: historyPersonId, confirmed: true, topic: "Fixture archived assignment" }]));
+      return;
+    }
     if (url.pathname.startsWith("/rest/v1/sacrament_") || url.pathname === "/rest/v1/hymnal_songs" ||
         url.pathname === "/rest/v1/rpc/get_public_people_names") {
       res.end("[]");
@@ -402,8 +417,37 @@ test("Start serves public announcements and account routes", async () => {
       res.end(JSON.stringify([{ display_name: "Fixture Member" }]));
       return;
     }
+    if (url.pathname === "/rest/v1/meeting_types" && url.searchParams.get("slug") === "eq.sacrament-meeting") {
+      res.end(JSON.stringify([{ id: "fixture-history-type" }]));
+      return;
+    }
+    if (url.pathname === "/rest/v1/speaker_prayer_history_import" || url.pathname === "/rest/v1/speaker_prayer_due_list") {
+      const imports = url.pathname.endsWith("_import");
+      if (req.method === "POST") {
+        const chunks = [];
+        for await (const chunk of req) chunks.push(chunk);
+        const row = JSON.parse(Buffer.concat(chunks).toString());
+        if (imports) historyRow = { ...row, id: historyEntryId };
+        else dueFlag = row;
+        res.writeHead(201).end();
+        return;
+      }
+      if (req.method === "DELETE") {
+        if (imports) historyRow = null;
+        else dueFlag = null;
+        res.writeHead(204).end();
+        return;
+      }
+      const row = imports ? historyRow : dueFlag;
+      res.end(JSON.stringify(row ? [row] : []));
+      return;
+    }
     if (url.pathname === "/rest/v1/people") {
-      const featureKeys = [canPlan ? "sacrament_planning" : null, canConduct ? "sacrament_conducting" : null, canManageSchedule ? "meeting_schedule" : null, canManageCancellations ? "meeting_cancellations" : null, canAddAnnouncement ? "announcement_adding" : null, canManageAnnouncements ? "announcement_management" : null, canAdminAnnouncements ? "table_admin_announcements" : null, canEnterMusic ? "sacrament_music" : null, councilFeature].filter(Boolean);
+      if (["id,name,age_group", "id,speaking_note,praying_note"].includes(url.searchParams.get("select"))) {
+        res.end(JSON.stringify([{ id: historyPersonId, name: "Fixture history speaker", age_group: "adult", speaking_note: "Fixture note" }]));
+        return;
+      }
+      const featureKeys = [canPlan ? "sacrament_planning" : null, canConduct ? "sacrament_conducting" : null, canManageSchedule ? "meeting_schedule" : null, canManageCancellations ? "meeting_cancellations" : null, canAddAnnouncement ? "announcement_adding" : null, canManageAnnouncements ? "announcement_management" : null, canAdminAnnouncements ? "table_admin_announcements" : null, canEnterMusic ? "sacrament_music" : null, canSeeHistory ? "speaker_prayer_history" : null, councilFeature].filter(Boolean);
       res.end(JSON.stringify([{ id: "fixture-person", name: "Fixture Member",
         callings: [{ active: true, calling_features: featureKeys.map((feature_key) => ({ feature_key })) }],
       }]));
@@ -618,6 +662,36 @@ test("Start serves public announcements and account routes", async () => {
         method: "POST", headers, body: body instanceof FormData ? body : JSON.stringify(toJSON({ data: body })),
       }));
     };
+    const historyPage = (suffix = "") => app.fetch(new Request(`http://localhost/speaker-prayer-history${suffix}`, { headers: { Cookie: cookie } }));
+    const historyChange = (fields) => rpc("changeAssignmentHistory", fields);
+    const addHistory = (date) => historyChange({ action: "add", personId: historyPersonId, role: "speaker", date, notes: "Fixture assignment" });
+    assert.match(await (await historyPage("/adults")).text(), /doesn’t have access/);
+    assert.match(await (await addHistory("2026-12-06")).text(), /don’t have access/);
+    assert.equal(historyRow, null);
+    canSeeHistory = true;
+    const historyHubStart = requests.length;
+    assert.match(await (await historyPage()).text(), /Speakers \(adults\)/);
+    assert.ok(!requests.slice(historyHubStart).some(({ url }) => url.pathname === "/rest/v1/speaker_prayer_history_import"));
+    assert.match(await (await addHistory("2026-02-30")).text(), /valid date/);
+    assert.match(await (await addHistory("2026-12-06")).text(), /success/);
+    assert.match(await (await historyPage("/adults")).text(), /Fixture history speaker/);
+    includeArchivedHistory = true;
+    const archivedHistory = await (await historyPage("/adults")).text();
+    assert.match(archivedHistory, /Fixture archived assignment/);
+    assert.doesNotMatch(archivedHistory, /Fixture assignment/);
+    assert.ok(requests.some(({ url }) => url.searchParams.get("meeting_type_id") === "eq.fixture-history-type" &&
+      url.searchParams.get("cancelled") === "eq.false"));
+    includeArchivedHistory = false;
+    assert.doesNotMatch(await (await historyPage("/prayers")).text(), /<[^>]+>Fixture history speaker<\//);
+    assert.equal((await historyPage("/invalid")).status, 404);
+    assert.match(await (await historyChange({ action: "due", personId: historyPersonId, category: "speaker_adult", checked: true })).text(), /success/);
+    assert.deepEqual(dueFlag, { person_id: historyPersonId, category: "speaker_adult" });
+    assert.match(await (await historyChange({ action: "due", personId: historyPersonId, category: "speaker_adult", checked: false })).text(), /success/);
+    assert.equal(dueFlag, null);
+    assert.match(await (await historyChange({ action: "remove", entryId: historyEntryId })).text(), /success/);
+    assert.equal(historyRow, null);
+    canSeeHistory = false;
+
     const musicPage = () => app.fetch(new Request("http://localhost/music", { headers: { Cookie: cookie } }));
     assert.match(await (await musicPage()).text(), /doesn’t have access/);
     const musicText = "Date\tType\tHymn Number\tPiece Name\tPerformer\n2099-12-06\tOpening Hymn\tC20\t\tFixture Member";

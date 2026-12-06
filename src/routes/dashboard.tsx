@@ -1,3 +1,4 @@
+import { historyQuery } from "@/src/features/speaker-prayer-history/history.queries";
 import { queryOptions, useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
@@ -61,6 +62,7 @@ function MeetingDashboard() {
         queryClient.invalidateQueries({ queryKey: ["calendar"] }),
         queryClient.invalidateQueries({ queryKey: meetingKey(id) }),
         queryClient.invalidateQueries({ queryKey: ["home", "public-program"] }),
+        queryClient.invalidateQueries(historyQuery),
       ]);
     },
   });
@@ -86,6 +88,7 @@ function MeetingDashboard() {
       ) : (
         <>
           <div className="flex flex-wrap gap-4">
+            {data.canViewAssignmentHistory && <Link to="/speaker-prayer-history" className="underline">Speaker and prayer history</Link>}
             {data.canPlanMusic && <Link to="/music" className="underline">Music planning</Link>}
             {data.canAccessAdminTables && <Link to="/admin" className="underline">Table admin</Link>}
             {data.canAddAnnouncement && <Link to="/submit/announcement" className="underline">Submit announcement</Link>}

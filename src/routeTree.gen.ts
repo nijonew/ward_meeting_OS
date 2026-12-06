@@ -28,6 +28,8 @@ import { Route as AuthRequestAccessRouteImport } from './routes/auth.request-acc
 import { Route as AuthResetPasswordRouteImport } from './routes/auth.reset-password'
 import { Route as AuthUpdatePasswordRouteImport } from './routes/auth.update-password'
 import { Route as MeetingsNewRouteImport } from './routes/meetings.new'
+import { Route as SpeakerPrayerHistoryIndexRouteImport } from './routes/speaker-prayer-history.index'
+import { Route as SpeakerPrayerHistoryCategoryRouteImport } from './routes/speaker-prayer-history.$category'
 import { Route as SubmitIndexRouteImport } from './routes/submit.index'
 import { Route as SubmitAgendaItemRouteImport } from './routes/submit.agenda-item'
 import { Route as SubmitAnnouncementRouteImport } from './routes/submit.announcement'
@@ -136,6 +138,18 @@ const MeetingsNewRoute = MeetingsNewRouteImport.update({
   path: '/meetings/new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SpeakerPrayerHistoryIndexRoute =
+  SpeakerPrayerHistoryIndexRouteImport.update({
+    id: '/speaker-prayer-history/',
+    path: '/speaker-prayer-history/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const SpeakerPrayerHistoryCategoryRoute =
+  SpeakerPrayerHistoryCategoryRouteImport.update({
+    id: '/speaker-prayer-history/$category',
+    path: '/speaker-prayer-history/$category',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const SubmitIndexRoute = SubmitIndexRouteImport.update({
   id: '/submit/',
   path: '/submit/',
@@ -216,11 +230,13 @@ export interface FileRoutesByFullPath {
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/update-password': typeof AuthUpdatePasswordRoute
   '/meetings/new': typeof MeetingsNewRoute
+  '/speaker-prayer-history/$category': typeof SpeakerPrayerHistoryCategoryRoute
   '/submit/agenda-item': typeof SubmitAgendaItemRoute
   '/submit/announcement': typeof SubmitAnnouncementRoute
   '/submit/reminder': typeof SubmitReminderRoute
   '/admin/': typeof AdminIndexRoute
   '/announcements/': typeof AnnouncementsIndexRoute
+  '/speaker-prayer-history/': typeof SpeakerPrayerHistoryIndexRoute
   '/submit/': typeof SubmitIndexRoute
   '/announcements/$id/edit': typeof AnnouncementsIdEditRoute
   '/api/cron/sweep-announcements': typeof ApiCronSweepAnnouncementsRoute
@@ -249,11 +265,13 @@ export interface FileRoutesByTo {
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/update-password': typeof AuthUpdatePasswordRoute
   '/meetings/new': typeof MeetingsNewRoute
+  '/speaker-prayer-history/$category': typeof SpeakerPrayerHistoryCategoryRoute
   '/submit/agenda-item': typeof SubmitAgendaItemRoute
   '/submit/announcement': typeof SubmitAnnouncementRoute
   '/submit/reminder': typeof SubmitReminderRoute
   '/admin': typeof AdminIndexRoute
   '/announcements': typeof AnnouncementsIndexRoute
+  '/speaker-prayer-history': typeof SpeakerPrayerHistoryIndexRoute
   '/submit': typeof SubmitIndexRoute
   '/announcements/$id/edit': typeof AnnouncementsIdEditRoute
   '/api/cron/sweep-announcements': typeof ApiCronSweepAnnouncementsRoute
@@ -283,11 +301,13 @@ export interface FileRoutesById {
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/update-password': typeof AuthUpdatePasswordRoute
   '/meetings/new': typeof MeetingsNewRoute
+  '/speaker-prayer-history/$category': typeof SpeakerPrayerHistoryCategoryRoute
   '/submit/agenda-item': typeof SubmitAgendaItemRoute
   '/submit/announcement': typeof SubmitAnnouncementRoute
   '/submit/reminder': typeof SubmitReminderRoute
   '/admin/': typeof AdminIndexRoute
   '/announcements/': typeof AnnouncementsIndexRoute
+  '/speaker-prayer-history/': typeof SpeakerPrayerHistoryIndexRoute
   '/submit/': typeof SubmitIndexRoute
   '/announcements_/$id/edit': typeof AnnouncementsIdEditRoute
   '/api/cron/sweep-announcements': typeof ApiCronSweepAnnouncementsRoute
@@ -318,11 +338,13 @@ export interface FileRouteTypes {
     | '/auth/reset-password'
     | '/auth/update-password'
     | '/meetings/new'
+    | '/speaker-prayer-history/$category'
     | '/submit/agenda-item'
     | '/submit/announcement'
     | '/submit/reminder'
     | '/admin/'
     | '/announcements/'
+    | '/speaker-prayer-history/'
     | '/submit/'
     | '/announcements/$id/edit'
     | '/api/cron/sweep-announcements'
@@ -351,11 +373,13 @@ export interface FileRouteTypes {
     | '/auth/reset-password'
     | '/auth/update-password'
     | '/meetings/new'
+    | '/speaker-prayer-history/$category'
     | '/submit/agenda-item'
     | '/submit/announcement'
     | '/submit/reminder'
     | '/admin'
     | '/announcements'
+    | '/speaker-prayer-history'
     | '/submit'
     | '/announcements/$id/edit'
     | '/api/cron/sweep-announcements'
@@ -384,11 +408,13 @@ export interface FileRouteTypes {
     | '/auth/reset-password'
     | '/auth/update-password'
     | '/meetings/new'
+    | '/speaker-prayer-history/$category'
     | '/submit/agenda-item'
     | '/submit/announcement'
     | '/submit/reminder'
     | '/admin/'
     | '/announcements/'
+    | '/speaker-prayer-history/'
     | '/submit/'
     | '/announcements_/$id/edit'
     | '/api/cron/sweep-announcements'
@@ -418,11 +444,13 @@ export interface RootRouteChildren {
   AuthResetPasswordRoute: typeof AuthResetPasswordRoute
   AuthUpdatePasswordRoute: typeof AuthUpdatePasswordRoute
   MeetingsNewRoute: typeof MeetingsNewRoute
+  SpeakerPrayerHistoryCategoryRoute: typeof SpeakerPrayerHistoryCategoryRoute
   SubmitAgendaItemRoute: typeof SubmitAgendaItemRoute
   SubmitAnnouncementRoute: typeof SubmitAnnouncementRoute
   SubmitReminderRoute: typeof SubmitReminderRoute
   AdminIndexRoute: typeof AdminIndexRoute
   AnnouncementsIndexRoute: typeof AnnouncementsIndexRoute
+  SpeakerPrayerHistoryIndexRoute: typeof SpeakerPrayerHistoryIndexRoute
   SubmitIndexRoute: typeof SubmitIndexRoute
   AnnouncementsIdEditRoute: typeof AnnouncementsIdEditRoute
   ApiCronSweepAnnouncementsRoute: typeof ApiCronSweepAnnouncementsRoute
@@ -569,6 +597,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MeetingsNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/speaker-prayer-history/': {
+      id: '/speaker-prayer-history/'
+      path: '/speaker-prayer-history'
+      fullPath: '/speaker-prayer-history/'
+      preLoaderRoute: typeof SpeakerPrayerHistoryIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/speaker-prayer-history/$category': {
+      id: '/speaker-prayer-history/$category'
+      path: '/speaker-prayer-history/$category'
+      fullPath: '/speaker-prayer-history/$category'
+      preLoaderRoute: typeof SpeakerPrayerHistoryCategoryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/submit/': {
       id: '/submit/'
       path: '/submit'
@@ -674,11 +716,13 @@ const rootRouteChildren: RootRouteChildren = {
   AuthResetPasswordRoute: AuthResetPasswordRoute,
   AuthUpdatePasswordRoute: AuthUpdatePasswordRoute,
   MeetingsNewRoute: MeetingsNewRoute,
+  SpeakerPrayerHistoryCategoryRoute: SpeakerPrayerHistoryCategoryRoute,
   SubmitAgendaItemRoute: SubmitAgendaItemRoute,
   SubmitAnnouncementRoute: SubmitAnnouncementRoute,
   SubmitReminderRoute: SubmitReminderRoute,
   AdminIndexRoute: AdminIndexRoute,
   AnnouncementsIndexRoute: AnnouncementsIndexRoute,
+  SpeakerPrayerHistoryIndexRoute: SpeakerPrayerHistoryIndexRoute,
   SubmitIndexRoute: SubmitIndexRoute,
   AnnouncementsIdEditRoute: AnnouncementsIdEditRoute,
   ApiCronSweepAnnouncementsRoute: ApiCronSweepAnnouncementsRoute,
