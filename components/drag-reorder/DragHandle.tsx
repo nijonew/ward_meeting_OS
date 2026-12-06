@@ -12,8 +12,8 @@ export function DragHandle(props: ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button
       type="button"
-      {...props}
       aria-label="Drag to reorder"
+      {...props}
       className="flex-none cursor-grab touch-none rounded p-1 text-ink-muted hover:text-ink active:cursor-grabbing"
     >
       <svg width="10" height="16" viewBox="0 0 10 16" fill="currentColor" aria-hidden="true">

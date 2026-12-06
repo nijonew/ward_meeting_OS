@@ -110,6 +110,7 @@ test("Start serves public announcements and account routes", async (t) => {
   const wardCallingPlanId = "4010f5d4-e3d4-4ab2-9c15-e10b57255990";
   const wardCallingItemId = "3e8e3fb9-5d49-423a-9761-e8db99e82254";
   let wardCallingPlaced = false;
+  let savedWardBusinessOrder = ["new_calling", "rabnm", "release"];
   const callingChanges = [];
   const callingPatches = [];
   const callingId = "4d1858d3-4b63-45b8-9854-ef1dfdd983e4";
@@ -192,7 +193,20 @@ test("Start serves public announcements and account routes", async (t) => {
       res.end(JSON.stringify(matches ? [rabnmPlan] : []));
       return;
     }
+    if (url.pathname === "/rest/v1/rpc/save_ward_business_section_order") {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const edit = JSON.parse(Buffer.concat(chunks).toString());
+      assert.deepEqual(edit.p_expected, savedWardBusinessOrder);
+      savedWardBusinessOrder = edit.p_order;
+      res.end("null");
+      return;
+    }
     if (url.pathname === "/rest/v1/ward_settings") {
+      if (url.searchParams.get("select") === "ward_business_section_order") {
+        res.end(JSON.stringify([{ ward_business_section_order: savedWardBusinessOrder }]));
+        return;
+      }
       res.end(JSON.stringify([{ ward_name: "Fixture" }]));
       return;
     }
@@ -1511,6 +1525,16 @@ test("Start serves public announcements and account routes", async (t) => {
     assert.match(await (await openRabnmMeeting()).text(), /Return to calling planning/);
     assert.match(await (await editWardCalling("return", editableId)).text(), /success/);
     assert.doesNotMatch(await (await openRabnmMeeting()).text(), /Return to calling planning/);
+    const beforeReorder = await (await openRabnmMeeting()).text();
+    assert.match(beforeReorder, /Reorder Callings[\s\S]*Reorder Releases/);
+    const order = ["release", "new_calling", "recognition", "advancement", "baptism", "new_member", "baby_blessing"];
+    const reorderWardBusiness = (meetingId, requested = order) => rpc("editWardBusinessSectionOrder", {
+      meetingId, expected: savedWardBusinessOrder, order: requested,
+    });
+    assert.match(await (await reorderWardBusiness(programId)).text(), /can’t reorder Ward Business/);
+    assert.match(await (await reorderWardBusiness(editableId, Array(7).fill("release"))).text(), /Choose an order/);
+    assert.match(await (await reorderWardBusiness(editableId)).text(), /success/);
+    assert.match(await (await openRabnmMeeting()).text(), /Reorder Releases[\s\S]*Reorder Callings/);
     canManageRabnm = false;
 
     const openRoster = (suffix = "", signedIn = true) => app.fetch(new Request(`http://localhost/callings${suffix}`, {

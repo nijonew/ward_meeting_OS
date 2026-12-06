@@ -96,3 +96,5 @@ Apply `137_schedule_ready_calling_changes.sql` before switching the daily job. T
 The feedback widget uses the existing `feedback` table and screenshot bucket from migration 098. Apply `138_feedback_upload_cleanup.sql` so a failed report can remove the screenshot it just uploaded. Run `psql -X -d <disposable-empty-database> -f tests/sql/feedback-upload-cleanup.sql` to check that cleanup is scoped to the submitter and bucket.
 
 Apply `139_collaborative_agenda_fields.sql` to enable assignment and note editing from collaborative meeting templates. Run `psql -X -d <disposable-empty-database> -f tests/sql/collaborative-agenda-fields.sql` to verify field scope, permissions, retries, and stale edits.
+
+Apply `140_ward_business_section_order.sql` to enable reordering Ward Business sections in meeting planning. The saved order applies across meetings. Older settings that used a single recognition and advancement group expand into its current sections. Run `psql -X -d <disposable-empty-database> -f tests/sql/ward-business-section-order.sql` to check permissions, retries, and stale edits.
