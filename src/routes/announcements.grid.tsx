@@ -1,5 +1,6 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { AdminGrid, loadAdminGrid } from "@/src/features/admin/admin-grid";
+import { AdminGrid } from "@/src/features/admin/admin-grid";
+import { loadAdminGrid } from "@/src/features/admin/admin-grid.queries";
 
 const table = "announcements";
 const workspace = "announcements";

@@ -1,6 +1,6 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
-import { activityPages, youthActivityAccessQuery } from "@/src/features/youth-activities/youth-activities-page";
+import { activityPages, youthActivityAccessQuery } from "@/src/features/youth-activities/youth-activity-view.queries";
 import { youthActivitySearch } from "@/src/features/youth-activities/youth-activities.functions";
 
 export const Route = createFileRoute("/youth-activities/")({

@@ -1,7 +1,8 @@
 import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { BulkMusicEntry } from "@/components/music/BulkMusicEntry";
-import { AdminGrid, adminGridQuery, loadAdminGrid } from "@/src/features/admin/admin-grid";
+import { AdminGrid } from "@/src/features/admin/admin-grid";
+import { adminGridQuery, loadAdminGrid } from "@/src/features/admin/admin-grid.queries";
 import { meetingDashboardKey } from "@/src/features/meetings/meeting.queries";
 import { getMusicPeople, submitMusicPaste } from "@/src/features/music/music.functions";
 

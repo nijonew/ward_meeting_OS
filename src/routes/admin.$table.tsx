@@ -1,5 +1,6 @@
 import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
-import { AdminGrid, loadAdminGrid } from "@/src/features/admin/admin-grid";
+import { AdminGrid } from "@/src/features/admin/admin-grid";
+import { loadAdminGrid } from "@/src/features/admin/admin-grid.queries";
 
 export const Route = createFileRoute("/admin/$table")({
   loader: async ({ context, params }) => {

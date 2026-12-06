@@ -1,26 +1,14 @@
-import { queryOptions, useQueryClient, useSuspenseQuery, type QueryClient } from "@tanstack/react-query";
+import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { AdminTableEditor } from "@/components/admin/AdminTableEditor";
 import { announcementInboxQuery, announcementsKey } from "@/src/features/announcements/announcement.queries";
 import { meetingDashboardKey } from "@/src/features/meetings/meeting.queries";
 import { reminderKey } from "@/src/features/reminders/reminders.queries";
-import { getAdminGrid, readAdminGridRows, writeAdminGridRow, type AdminGridRequest } from "./admin-grid.functions";
+import { readAdminGridRows, writeAdminGridRow, type AdminGridRequest } from "./admin-grid.functions";
 
+import { adminGridQuery } from "./admin-grid.queries";
 import { callingGrantKey } from "./calling-grants.queries";
 import { peopleAdminKey } from "./people-admin.queries";
-
-export function adminGridQuery(input: AdminGridRequest) {
-  return queryOptions({
-    queryKey: ["admin-grid-page", input.table, input.workspace],
-    queryFn: () => getAdminGrid({ data: input }),
-  });
-}
-
-export async function loadAdminGrid(client: QueryClient, input: AdminGridRequest) {
-  const data = await client.fetchQuery(adminGridQuery(input));
-  if (data.status === "ready") client.setQueryData(["admin-grid", input.table, input.workspace], data.grid);
-  return data;
-}
 
 type Write = Parameters<typeof writeAdminGridRow>[0]["data"];
 

@@ -1,5 +1,6 @@
 import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
-import { activityPages, loadYouthActivityView, YouthActivitiesPage } from "@/src/features/youth-activities/youth-activities-page";
+import { YouthActivitiesPage } from "@/src/features/youth-activities/youth-activities-page";
+import { activityPages, loadYouthActivityView } from "@/src/features/youth-activities/youth-activity-view.queries";
 import { youthActivitySearch } from "@/src/features/youth-activities/youth-activities.functions";
 import type { ActivityView } from "@/lib/data/activity-view-data";
 
