@@ -131,6 +131,7 @@ test("Start serves public announcements and account routes", async (t) => {
   const feedbackReports = [];
   const feedbackImages = new Set();
   let failFeedbackInsert = false;
+  let failProgramMusic = false;
   let placementRuns = 0;
   let failPlacement = false;
   let archiveRows = [];
@@ -956,6 +957,10 @@ test("Start serves public announcements and account routes", async (t) => {
       return;
     }
     if (url.pathname === "/rest/v1/sacrament_music") {
+      if (failProgramMusic && req.method === "GET") {
+        res.writeHead(500).end(JSON.stringify({ code: "XX000", message: "Fixture program music failure" }));
+        return;
+      }
       if (req.method === "POST") {
         const chunks = [];
         for await (const chunk of req) chunks.push(chunk);
@@ -1307,6 +1312,17 @@ test("Start serves public announcements and account routes", async (t) => {
     assert.match(await preview.text(), /Fixture Sacrament Meeting/);
     const musicRequest = requests.find(({ url }) => url.pathname === "/rest/v1/sacrament_music");
     assert.equal(musicRequest?.url.searchParams.get("status"), "eq.published");
+
+    failProgramMusic = true;
+    const failedProgram = await app.fetch(new Request(archivedProgramUrl, { headers: { Cookie: cookie } }));
+    assert.equal(failedProgram.status, 500);
+    const failedProgramHtml = await failedProgram.text();
+    assert.match(failedProgramHtml, /role="alert"><p>Could not load the Sacrament Meeting program\./);
+    assert.match(failedProgramHtml, />Try again<\/button>/);
+    failProgramMusic = false;
+    const recoveredProgram = await app.fetch(new Request(archivedProgramUrl, { headers: { Cookie: cookie } }));
+    assert.equal(recoveredProgram.status, 200);
+    assert.match(await recoveredProgram.text(), /Fixture Opening Hymn/);
 
     const conductingUrl = `http://localhost/meetings/${programId}/conducting`;
     const anonymousConducting = await app.fetch(new Request(conductingUrl));

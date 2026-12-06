@@ -91,6 +91,10 @@ export async function fetchRawSacramentData(
     supabase.from("sacrament_rabnm").select("id, detail").eq("meeting_id", meetingId).eq("type", "baby_blessing"),
   ]);
 
+  if ([formatRes, assignmentsRes, adultsRes, youthRes, musicRes, rabnmRes].some(({ error }) => error)) {
+    throw new Error("Could not load the Sacrament Meeting program.");
+  }
+
   const assignments = (assignmentsRes.data ?? []) as RawAssignment[];
   const adults = (adultsRes.data ?? []) as RawSpeaker[];
   const youth = (youthRes.data ?? []) as RawSpeaker[];
@@ -100,14 +104,14 @@ export async function fetchRawSacramentData(
   // Baby Blessing items can name more than one child -- fetch the
   // linked people separately, keyed by rabnm_id.
   const rabnmIds = rabnm.map((r) => r.id);
-  const rabnmPeopleRows =
+  const rabnmPeopleResult =
     rabnmIds.length > 0
-      ? ((await supabase.from("sacrament_rabnm_people").select("rabnm_id, person_id").in("rabnm_id", rabnmIds)).data ??
-        [])
-      : [];
+      ? await supabase.from("sacrament_rabnm_people").select("rabnm_id, person_id").in("rabnm_id", rabnmIds)
+      : null;
+  if (rabnmPeopleResult?.error) throw new Error("Could not load names for the baby blessings.");
 
   const rabnmPeopleByRabnmId = new Map<string, string[]>();
-  for (const row of rabnmPeopleRows as { rabnm_id: string; person_id: string }[]) {
+  for (const row of rabnmPeopleResult?.data ?? []) {
     const list = rabnmPeopleByRabnmId.get(row.rabnm_id) ?? [];
     list.push(row.person_id);
     rabnmPeopleByRabnmId.set(row.rabnm_id, list);
@@ -124,10 +128,12 @@ export async function fetchRawSacramentData(
   });
   rabnmPeopleByRabnmId.forEach((ids) => ids.forEach((id) => idSet.add(id)));
 
-  const { data: peopleRows } = await supabase.rpc("get_public_people_names", {
-    p_ids: Array.from(idSet),
-  });
-  const nameById = new Map(((peopleRows ?? []) as { id: string; name: string }[]).map((p) => [p.id, p.name]));
+  const peopleResult = idSet.size > 0
+    ? await supabase.rpc("get_public_people_names", { p_ids: Array.from(idSet) })
+    : null;
+  if (peopleResult?.error) throw new Error("Could not load names for the Sacrament Meeting program.");
+  const peopleRows = (peopleResult?.data ?? []) as { id: string; name: string }[];
+  const nameById = new Map(peopleRows.map((person) => [person.id, person.name]));
 
   return {
     specialFormat: (formatRes.data as string | null) ?? "standard",

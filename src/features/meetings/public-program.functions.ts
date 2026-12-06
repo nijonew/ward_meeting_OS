@@ -52,6 +52,7 @@ export const getPublicProgram = createServerFn({ method: "GET" })
           .gte("date", dateIso).eq("cancelled", false).neq("stage", "archived")
           .order("date").limit(2),
       ]);
+      if (planning.error || upcoming.error) throw new Error("Could not check program availability.");
       if (!planning.data?.ready_for_public && !upcoming.data?.some((row) => row.id === meetingId)) {
         return { status: "unavailable" } as const;
       }
@@ -65,6 +66,7 @@ export const getPublicProgram = createServerFn({ method: "GET" })
         .eq("meeting_id", meetingId).order("sort_order"),
       publicClient.from("hymnal_songs").select("songbook, number, title, url"),
     ]);
+    if (items.error || hymns.error) throw new Error("Could not load the Sacrament Meeting program.");
 
     const titlePairs = raw.assignments.flatMap((assignment) => assignment.assigned_to_id
       ? [{ elementKey: assignment.role, personId: assignment.assigned_to_id }] : []);
