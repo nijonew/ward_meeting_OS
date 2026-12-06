@@ -1,3 +1,4 @@
+import { ConductingRowList } from "@/components/planning/ConductingRowList";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, Navigate } from "@tanstack/react-router";
 import { formatAnnouncementDate } from "@/lib/data/announcement-schedule";
@@ -61,6 +62,16 @@ export function CollaborativeMeeting({ id, planning = false }: { id: string; pla
   });
 
   if (data.status === "signed-out") return <Navigate to="/login" search={{ error: undefined }} />;
+  if (data.status === "sacrament-open") return <Link to="/meetings/$id/planning" params={{ id }}>Meeting planning</Link>;
+  if (data.status === "sacrament-archive") return (
+    <section className="grid gap-4">
+      <header>
+        <h1 className="font-display text-3xl">{data.script.meetingTitle}</h1>
+        <p>{formatAnnouncementDate(data.script.meetingDate)}. {data.cancelled ? "Cancelled" : "Archived"}</p>
+      </header>
+      <ConductingRowList rows={data.script.rows} />
+    </section>
+  );
   if (data.status === "sacrament") return <Link to="/meetings/$id/public" params={{ id }}>Public program</Link>;
   if (data.status !== "ready") return <p>This meeting isn’t available to view.</p>;
 

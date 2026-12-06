@@ -107,6 +107,7 @@ export async function readConductingRows(
   supabase: SupabaseClient,
   meetingId: string,
   reference?: { getWardName: () => Promise<string>; getHymnalIndex: () => Promise<HymnalIndexEntry[]> },
+  options: { includeArchivedAnnouncements?: boolean } = {},
 ): Promise<ConductingScript | null> {
   const { data: meeting } = await supabase.from("meetings")
     .select("date, meeting_type_id, meeting_types!inner(name)")
@@ -124,7 +125,7 @@ export async function readConductingRows(
       readActivePeople(supabase),
       readSacramentProgramItems(supabase, meetingId),
       readVisitingAuthorities(supabase, meetingId),
-      readAnnouncementsByPlannedElement(supabase, meetingId),
+      readAnnouncementsByPlannedElement(supabase, meetingId, { includeArchived: options.includeArchivedAnnouncements }),
       reference?.getWardName() ?? supabase.from("ward_settings").select("ward_name").limit(1).maybeSingle()
         .then(({ data }) => data?.ward_name?.trim() || "Ward"),
       // Music Reference's own index, 2026-11-28 -- for turning every

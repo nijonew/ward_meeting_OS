@@ -1,3 +1,4 @@
+import { readConductingRows } from "@/lib/data/conducting-read";
 import { createServerFn } from "@tanstack/react-start";
 import { collaborativeAccess } from "@/lib/data/collaborative-access";
 import { meetingFeature } from "@/lib/data/meeting-features";
@@ -11,7 +12,7 @@ async function readCollaborativeAccess(id: string) {
 
   const { meeting, user, profile, supabase } = context;
   const canPlan = hasFeature(profile, meetingFeature(meeting.slug, "planning"));
-  if (meeting.slug === "sacrament-meeting") return { status: "sacrament" } as const;
+  if (meeting.slug === "sacrament-meeting") return { ...context, status: "sacrament", canPlan } as const;
 
   const canView = !canPlan && (await readVisibleMeetingTypesForUser(supabase, user.id, profile?.features, profile?.personId))
     .includes(meeting.slug);
@@ -38,6 +39,13 @@ export const getCollaborativeMeeting = createServerFn({ method: "GET" })
   .handler(async ({ data: id }) => {
     if (!id) return { status: "missing" } as const;
     const access = await readCollaborativeAccess(id);
+    if (access.status === "sacrament") {
+      if (!access.canPlan) return { status: "sacrament" } as const;
+      if (access.meeting.stage !== "archived") return { status: "sacrament-open" } as const;
+      const script = await readConductingRows(access.supabase, id, undefined, { includeArchivedAnnouncements: true });
+      return script ? { status: "sacrament-archive", script, cancelled: access.meeting.cancelled } as const
+        : { status: "missing" } as const;
+    }
     if (access.status !== "ready") return access;
 
     const { supabase, meeting, canEditNotes, canReadNotes, canPlan, canChangeAgendaStatus, bishopric } = access;

@@ -198,6 +198,18 @@ test("Start serves public announcements and account routes", async (t) => {
         return;
       }
     }
+    if (url.searchParams.get("meeting_id") === `eq.${programId}`) {
+      if (url.pathname === "/rest/v1/meeting_planned_elements") {
+        res.end(JSON.stringify([{ id: announcementBlockId, element_id: "fixture-announcement", sort_order: 0, slot_count: null,
+          meeting_elements: { key: "announcements", label: "Announcements", resolution_kind: "none" } }]));
+        return;
+      }
+      if (url.pathname === "/rest/v1/sacrament_announcement_pulls") {
+        res.end(JSON.stringify([{ announcement_id: pullableId, planned_element_id: announcementBlockId, sort_order: 10,
+          announcements: { ...pullableNotice, title: "Archived fixture notice", status: "archived" } }]));
+        return;
+      }
+    }
     if (url.pathname === "/rest/v1/sacrament_announcement_pulls") {
       const rows = placedBlock && url.searchParams.get("meeting_id") === `eq.${editableId}`
         ? [{ announcement_id: pullableId, planned_element_id: placedBlock, sort_order: 10, announcements: pullableNotice }]
@@ -1564,6 +1576,15 @@ test("Start serves public announcements and account routes", async (t) => {
     assert.deepEqual(meetingPullEdits[1].p_expected, [pullableId]);
     await editMeetingPull(editableId, anotherAnnouncementBlockId, { action: "remove", announcementId: pullableId });
     assert.doesNotMatch(await (await loadPullPlanning()).text(), /Fixture announcement details/);
+
+    canPlan = false;
+    assert.doesNotMatch(await (await openMeetingTool(`meetings/${programId}/archived`)).text(), /Archived fixture notice/);
+    canPlan = true;
+    const sacramentArchive = await openMeetingTool(`meetings/${programId}/archived`);
+    assert.equal(sacramentArchive.status, 200);
+    assert.match(sacramentArchive.headers.get("Cache-Control"), /private, no-store/);
+    assert.match(await sacramentArchive.text(), /Archived fixture notice/);
+    assert.doesNotMatch(await (await openMeetingTool(`meetings/${editableId}/archived`)).text(), /Archived fixture notice/);
 
     const historyPage = (suffix = "") => app.fetch(new Request(`http://localhost/speaker-prayer-history${suffix}`, { headers: { Cookie: cookie } }));
     const historyChange = (fields) => rpc("changeAssignmentHistory", fields);
