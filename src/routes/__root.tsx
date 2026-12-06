@@ -28,13 +28,18 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   shellComponent: Document,
   component: SiteLayout,
   notFoundComponent: () => <p>Page not found.</p>,
-  errorComponent: ({ reset }) => (
+  errorComponent: PageLoadError,
+});
+
+function PageLoadError() {
+  const router = useRouter();
+  return (
     <div role="alert">
       <p>Ward OS could not load this page.</p>
-      <button type="button" onClick={reset}>Try again</button>
+      <button type="button" onClick={() => void router.invalidate()}>Try again</button>
     </div>
-  ),
-});
+  );
+}
 
 function Document({ children }: { children: ReactNode }) {
   const { data: details } = useQuery(siteDetailsQuery);
