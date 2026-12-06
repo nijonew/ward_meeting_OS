@@ -93,18 +93,19 @@ function nextWeeklyReminder(r: Reminder, windowStartIso: string): string | null 
   return r.expiration_date && occurrence > r.expiration_date ? null : occurrence;
 }
 
-function subtractLeadTime(dueIso: string, value: number, unit: LeadTimeUnit): string {
-  const d = new Date(`${dueIso}T00:00:00`);
-  if (unit === "days") d.setDate(d.getDate() - value);
-  else if (unit === "weeks") d.setDate(d.getDate() - value * 7);
-  else {
-    const dueDay = d.getDate();
-    d.setDate(1);
-    d.setMonth(d.getMonth() - value);
-    const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
-    d.setDate(Math.min(dueDay, lastDay));
-  }
-  return toISODate(d);
+function subtractLeadTime(dueIso: string, value: number, unit: LeadTimeUnit): number {
+  const due = Date.parse(dueIso);
+  if (unit === "days") return due - value * DAY_MS;
+  if (unit === "weeks") return due - value * 7 * DAY_MS;
+
+  const date = new Date(due);
+  const dueDay = date.getUTCDate();
+  date.setUTCMonth(date.getUTCMonth() - value, 1);
+  if (!Number.isFinite(date.getTime())) return -Infinity;
+
+  const endOfMonth = new Date(date);
+  endOfMonth.setUTCMonth(date.getUTCMonth() + 1, 0);
+  return date.setUTCDate(Math.min(dueDay, endOfMonth.getUTCDate()));
 }
 
 /** The next real occurrence on/after `todayIso`, bounded by the
@@ -161,9 +162,10 @@ export function reminderDisplayStatus(r: Reminder, todayIso: string): { nextOccu
     return { nextOccurrence: null, displayStatus: r.is_recurring ? "expired" : "overdue" };
   }
 
-  const leadWindowStart =
-    r.lead_time_value && r.lead_time_unit ? subtractLeadTime(nextOccurrence, r.lead_time_value, r.lead_time_unit) : nextOccurrence;
-  return { nextOccurrence, displayStatus: todayIso >= leadWindowStart ? "due_soon" : "upcoming" };
+  const leadWindowStart = r.lead_time_value && r.lead_time_unit
+    ? subtractLeadTime(nextOccurrence, r.lead_time_value, r.lead_time_unit)
+    : Date.parse(nextOccurrence);
+  return { nextOccurrence, displayStatus: Date.parse(todayIso) >= leadWindowStart ? "due_soon" : "upcoming" };
 }
 
 /** "Weekly on Mondays, Wednesdays" / "Every 2 weeks on Fridays" /

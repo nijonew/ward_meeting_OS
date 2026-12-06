@@ -515,3 +515,25 @@ oracleProperty({
   },
   check: (_input, trace, expected) => differs("accepted", "real annual date", trace[0]?.value, expected) ?? pass,
 });
+
+oracleProperty({
+  id: "reminder-long-lead-times",
+  owns: ["lib/data/reminder-rules.ts#reminderDisplayStatus"],
+  law: {
+    statement: "A pending reminder is due soon once its lead window begins, including when the beginning is earlier than the application's date range.",
+    authority: "The reminder form accepts positive whole lead times in days, weeks, or months.",
+    limits: "Uses valid positive lead times and one-time due dates.",
+  },
+  histories: [
+    ...(["days", "weeks", "months"] as const).map((unit) => ({ unit, lead: 2147483647, today: "2026-01-01", due: "2026-03-31" })),
+    { unit: "months" as const, lead: 1, today: "0100-01-01", due: "0100-01-31" },
+    { unit: "days" as const, lead: 1, today: "0100-01-01", due: "0100-01-01" },
+  ],
+  model: ({ due }) => ({ nextOccurrence: due, displayStatus: "due_soon" }),
+  driver: ({ unit, lead, today, due }, observe) => {
+    observe("status", reminderDisplayStatus({
+      ...reminder, due_date: due, lead_time_unit: unit, lead_time_value: lead,
+    }, today));
+  },
+  check: (_input, trace, expected) => differs("status", "lead window begins by today", trace[0]?.value, expected) ?? pass,
+});
