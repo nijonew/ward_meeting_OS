@@ -143,7 +143,7 @@ oracleProperty({
   id: "agenda-hymn-field-patch",
   owns: ["lib/data/agenda-grid-write.ts#writeAgendaGrid"],
   law: {
-    statement: "Editing one hymn field preserves the other saved fields.",
+    statement: "Editing one hymn field preserves the other saved fields, including changes saved after the read.",
     authority: "An agenda patch changes the submitted fields and leaves omitted fields alone.",
     limits: "Uses an existing singleton hymn and a PostgREST fixture.",
   },
@@ -151,9 +151,12 @@ oracleProperty({
     { field: "number", value: "C20", expected: { hymn_number: "C20", piece_name: "Saved title" } },
     { field: "title", value: "New title", expected: { hymn_number: "42", piece_name: "New title" } },
     { field: "number", value: "", expected: { hymn_number: null, piece_name: "Saved title" } },
-  ],
-  model: ({ expected }) => expected,
-  driver: async ({ field, value }, observe) => {
+  ].flatMap((edit) => [false, true].map((concurrent) => ({ ...edit, concurrent }))),
+  model: ({ field, expected, concurrent }) => ({
+    hymn_number: concurrent && field === "title" ? "99" : expected.hymn_number,
+    piece_name: concurrent && field === "number" ? "Newer saved title" : expected.piece_name,
+  }),
+  driver: async ({ field, value, concurrent }, observe) => {
     let row: { hymn_number: string | null; piece_name: string | null } = { hymn_number: "42", piece_name: "Saved title" };
     const supabase = createClient("http://127.0.0.1:6543", "fixture-key", {
       auth: { persistSession: false },
@@ -162,6 +165,8 @@ oracleProperty({
           if (options?.method === "GET") return Response.json([{ id: "hymn", type: "opening_hymn", slot: null, group_name: null, ...row }]);
           if (options?.method === "DELETE") row = { hymn_number: null, piece_name: null };
           if (options?.method === "PATCH") {
+            if (concurrent && field === "title") row.hymn_number = "99";
+            if (concurrent && field === "number") row.piece_name = "Newer saved title";
             const { hymn_number = row.hymn_number, piece_name = row.piece_name } = JSON.parse(String(options.body));
             row = { hymn_number, piece_name };
           }

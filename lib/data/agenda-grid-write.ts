@@ -271,8 +271,9 @@ export async function writeAgendaGrid(
       const existing = patch.slot === null ? candidates[0] : candidates.find((r) => r.slot === patch.slot);
 
       const hymnNumber = patch.number === undefined ? existing?.hymn_number ?? null : patch.number || null;
-      const title = patch.title === undefined ? existing?.piece_name : patch.title;
-      const pieceName = title || (hymnNumber ? titleByNumber.get(hymnNumber) ?? null : null);
+      const pieceName = existing && patch.title === undefined
+        ? existing.piece_name
+        : patch.title || (hymnNumber ? titleByNumber.get(hymnNumber) ?? null : null);
       const performer = patch.performer === undefined ? existing?.group_name ?? null : patch.performer || null;
       const isEmpty = hymnNumber == null && !pieceName && !performer;
 
@@ -285,7 +286,15 @@ export async function writeAgendaGrid(
         if (existing.hymn_number === hymnNumber && existing.piece_name === pieceName && existing.group_name === performer) {
           continue; // already correct -- nothing to write
         }
-        actions.push({ kind: "update", id: existing.id, payload: { hymn_number: hymnNumber, piece_name: pieceName, group_name: performer } });
+        actions.push({
+          kind: "update",
+          id: existing.id,
+          payload: {
+            ...(patch.number !== undefined && { hymn_number: hymnNumber }),
+            ...(patch.title !== undefined && { piece_name: pieceName }),
+            ...(patch.performer !== undefined && { group_name: performer }),
+          },
+        });
       } else {
         actions.push({
           kind: "insert",
