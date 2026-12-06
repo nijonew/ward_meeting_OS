@@ -48,7 +48,7 @@ oracleProperty({
     }
     form.append("planning::hidden_notes", "Outside this form");
     const result = await writeAgendaGrid(supabase, "fixture-meeting", "fixture-user", form,
-      async () => new Map());
+      async () => new Map(), new Map());
     observe("writes", result.error ? { error: result.error, writes } : writes);
   },
   check: (_input, trace, expected) => differs("writes", "agenda checkbox patch", trace[0]?.value, expected) ?? pass,
@@ -94,7 +94,7 @@ oracleProperty({
     });
     const form = new FormData();
     form.set(`note::devotional::${field}`, clear ? "" : field === "person" ? "new-person" : "new note");
-    const result = await writeAgendaGrid(supabase, "fixture-meeting", "fixture-user", form, async () => new Map());
+    const result = await writeAgendaGrid(supabase, "fixture-meeting", "fixture-user", form, async () => new Map(), new Map());
     observe("note", result.error ?? saved);
   },
   check: (_input, trace, expected) => differs("note", "saved agenda note", trace[0]?.value, expected) ?? pass,
@@ -108,14 +108,14 @@ oracleProperty({
     authority: "Saving an agenda assignment updates that assignment as one operation.",
     limits: "Checks the agenda writer request with a Supabase fixture. The database transaction has a separate PostgreSQL regression test.",
   },
-  histories: ["opening_prayer", "closing_prayer"].flatMap((role) => ["failure", "conflict", "success"].map((outcome) => ({ role, outcome }))),
+  histories: ["opening_prayer", "closing_prayer"].flatMap((role) => ["failure", "conflict", "success", "changed-before-write"].map((outcome) => ({ role, outcome }))),
   model: ({ outcome }) => ({
-    person: outcome === "success" ? "replacement-person" : "existing-person",
+    person: outcome === "success" ? "replacement-person" : outcome === "changed-before-write" ? "newer-person" : "existing-person",
     rejected: outcome !== "success",
-    conflict: outcome === "conflict",
+    conflict: outcome === "conflict" || outcome === "changed-before-write",
   }),
   driver: async ({ role, outcome }, observe) => {
-    let person: string | null = "existing-person";
+    let person: string | null = outcome === "changed-before-write" ? "newer-person" : "existing-person";
     const failedWrite = () => Response.json({ code: outcome === "conflict" ? "40001" : "23503", message: "Assignment could not be saved." }, { status: 409 });
     const supabase = createClient("http://127.0.0.1:6543", "fixture-key", {
       auth: { persistSession: false },
@@ -124,7 +124,7 @@ oracleProperty({
           if (options?.method === "GET") return Response.json([{ role, assigned_to_id: person, guest_name: null }]);
           if (options?.method === "DELETE") {
             person = null;
-          } else if (outcome !== "success") {
+          } else if (outcome === "conflict" || outcome === "failure") {
             return failedWrite();
           } else {
             const body = JSON.parse(String(options?.body));
@@ -137,7 +137,7 @@ oracleProperty({
     });
     const form = new FormData();
     form.set(`role::${role}`, "replacement-person");
-    const result = await writeAgendaGrid(supabase, "fixture-meeting", "fixture-user", form, async () => new Map());
+    const result = await writeAgendaGrid(supabase, "fixture-meeting", "fixture-user", form, async () => new Map(), new Map([[`role::${role}`, "existing-person"]]));
     observe("role", { person, rejected: Boolean(result.error), conflict: result.conflict === true });
   },
   check: (_input, trace, expected) => differs("role", "saved assignment", trace[0]?.value, expected) ?? pass,
@@ -180,7 +180,7 @@ oracleProperty({
     });
     const form = new FormData();
     form.set(`music::opening_hymn::-::${field}`, value);
-    const result = await writeAgendaGrid(supabase, "fixture-meeting", "fixture-user", form, async () => new Map([["C20", "Looked-up title"]]));
+    const result = await writeAgendaGrid(supabase, "fixture-meeting", "fixture-user", form, async () => new Map([["C20", "Looked-up title"]]), new Map());
     observe("hymn", result.error ?? row);
   },
   check: (_input, trace, expected) => differs("hymn", "saved hymn", trace[0]?.value, expected) ?? pass,
@@ -231,7 +231,7 @@ oracleProperty({
     } else {
       form.set(`${field}::topic`, edit === "change-topic" ? "New topic" : "");
     }
-    const result = await writeAgendaGrid(supabase, "fixture-meeting", "fixture-user", form, async () => new Map());
+    const result = await writeAgendaGrid(supabase, "fixture-meeting", "fixture-user", form, async () => new Map(), new Map());
     observe("speaker", result.error ?? saved);
   },
   check: (_input, trace, expected) => differs("speaker", "saved speaker", trace[0]?.value, expected) ?? pass,

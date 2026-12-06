@@ -80,6 +80,7 @@ export async function writeAgendaGrid(
   userId: string,
   formData: FormData,
   lookupTitles: (numbers: string[]) => Promise<Map<string, string>>,
+  baseline: ReadonlyMap<string, string>,
 ): Promise<SaveGridActionResult> {
   const roles = new Map<string, { personId: string; guestName: string }>();
   const notes = new Map<string, { person?: string; text?: string }>();
@@ -160,6 +161,16 @@ export async function writeAgendaGrid(
       .eq("meeting_id", meetingId).in("role", Array.from(roles.keys())).order("id");
     if (error) return { error: error.message };
     const existing = new Map(data.map((assignment) => [assignment.role, assignment]));
+    for (const role of roles.keys()) {
+      const prefix = `role${FIELD_SEPARATOR}${role}`;
+      const expectedPerson = baseline.get(prefix) ?? baseline.get(`${prefix}${FIELD_SEPARATOR}person_id`);
+      const expectedGuest = baseline.get(`${prefix}${FIELD_SEPARATOR}guest_name`);
+      const assignment = existing.get(role);
+      if ((expectedPerson !== undefined && expectedPerson !== (assignment?.assigned_to_id ?? "")) ||
+          (expectedGuest !== undefined && expectedGuest !== (assignment?.guest_name ?? ""))) {
+        return { error: "An assignment changed. Reload the agenda before saving.", conflict: true };
+      }
+    }
     const changes = Array.from(roles).flatMap(([role, entry]) => {
       const assigned_to_id = entry.personId || null;
       const guest_name = entry.guestName || null;

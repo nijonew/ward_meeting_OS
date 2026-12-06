@@ -280,5 +280,5 @@ export const saveMeetingAgenda = createServerFn({ method: "POST" })
         if (title) titles.set(number, title);
       }
       return titles;
-    });
+    }, baseline);
   });
