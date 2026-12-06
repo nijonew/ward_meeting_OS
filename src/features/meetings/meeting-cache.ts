@@ -54,3 +54,18 @@ export async function invalidateAgendaViews(client: QueryClient, meetingIds: rea
 export function invalidateAgendaGrids(client: QueryClient) {
   return invalidateAdminGrid(client, "agenda_items");
 }
+
+export async function invalidateSacramentPlanning(
+  client: QueryClient,
+  meetingId: string,
+  tables: readonly string[] = [],
+) {
+  const changesAssignments = tables.some((table) =>
+    table === "sacrament_assignments" || table === "sacrament_speakers_adults" || table === "sacrament_speakers_youth"
+  );
+  await Promise.all([
+    client.invalidateQueries({ queryKey: meetingKey(meetingId) }),
+    ...tables.map((table) => invalidateAdminGrid(client, table)),
+    ...(changesAssignments ? [client.invalidateQueries({ queryKey: ["speaker-prayer-history"] })] : []),
+  ]);
+}

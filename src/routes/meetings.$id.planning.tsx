@@ -17,6 +17,7 @@ import { allProgramItemOptions } from "@/lib/data/sacrament-program-shared";
 import { formatAnnouncementDate } from "@/lib/data/announcement-schedule";
 import { addMeetingProgramItem, removeMeetingProgramItem, reorderMeetingProgram, saveMeetingAgenda, saveMeetingMusic, saveMeetingPublication, saveMeetingSpeaker, saveSacramentMeetingFormat } from "../features/meetings/planning.functions";
 import { CollaborativeMeeting } from "../features/meetings/collaborative-meeting";
+import { invalidateSacramentPlanning } from "../features/meetings/meeting-cache";
 import { collaborativeQuery, meetingKey, planningQuery } from "../features/meetings/meeting.queries";
 import { reorderProgram } from "../features/meetings/optimistic-program-order";
 
@@ -38,17 +39,20 @@ export const Route = createFileRoute("/meetings/$id/planning")({
   component: PlanningPage,
 });
 
+const speakerTables = ["sacrament_speakers_adults", "sacrament_speakers_youth"];
+const agendaTables = ["sacrament_assignments", "meeting_element_notes", "sacrament_planning", "sacrament_music", ...speakerTables];
+
 type Save = (form: FormData) => Promise<{ error?: string; success?: boolean }>;
 
-function PlanningForm({ id, save, children, submitLabel = "Save", onChange, onSaved }: {
-  id: string; save: Save; children: ReactNode; submitLabel?: string; onChange?: () => void; onSaved?: () => void;
+function PlanningForm({ id, save, children, submitLabel = "Save", tables, onChange, onSaved }: {
+  id: string; save: Save; children: ReactNode; submitLabel?: string; tables?: readonly string[]; onChange?: () => void; onSaved?: () => void;
 }) {
   const queryClient = useQueryClient();
   const mutation = useMutation({
     mutationFn: save,
     onSuccess: async (result) => {
       if (!result.success) return;
-      await queryClient.invalidateQueries({ queryKey: meetingKey(id) });
+      await invalidateSacramentPlanning(queryClient, id, tables);
       onSaved?.();
     },
   });
@@ -77,6 +81,7 @@ function AgendaPlanningForm({ id, rows, people }: { id: string; rows: AgendaRow[
   return (
     <PlanningForm
       id={id}
+      tables={agendaTables}
       onChange={() => setDraft((previous) => previous ?? rows)}
       onSaved={() => setDraft(null)}
       save={(form) => saveMeetingAgenda({ data: buildAgendaPatch(form, groups) })}
@@ -146,7 +151,7 @@ function ProgramEntry({ itemId, meetingId, busy, children }: {
       <DragHandle {...handleProps} disabled={busy} />
       <div className="min-w-0 space-y-2">
         {children}
-        <PlanningForm id={meetingId} save={(form) => removeMeetingProgramItem({ data: form })} submitLabel="Remove item">
+        <PlanningForm id={meetingId} tables={[...speakerTables, "sacrament_music"]} save={(form) => removeMeetingProgramItem({ data: form })} submitLabel="Remove item">
           <input type="hidden" name="item_id" value={itemId} />
         </PlanningForm>
       </div>
@@ -196,7 +201,7 @@ function PlanningPage() {
           <AgendaPlanningForm id={id} rows={data.agenda.opening} people={data.people} />
         </section>
       )}
-      <PlanningForm id={id} save={(form) => saveMeetingPublication({ data: form })}>
+      <PlanningForm id={id} tables={["sacrament_planning"]} save={(form) => saveMeetingPublication({ data: form })}>
         <label className="flex items-center gap-2">
           <input type="checkbox" name="ready_for_public" defaultChecked={data.readyForPublic} />
           Ready for public viewing
@@ -225,7 +230,7 @@ function PlanningPage() {
             const item = data.program.find(({ id }) => id === itemId);
             if (!item) return null;
             return item.kind === "speaker" || item.kind === "youth_speaker" ? (
-          <PlanningForm key={item.id} id={id} save={(form) => saveMeetingSpeaker({ data: form })}>
+          <PlanningForm key={item.id} id={id} tables={[item.kind === "youth_speaker" ? speakerTables[1] : speakerTables[0]]} save={(form) => saveMeetingSpeaker({ data: form })}>
             <input type="hidden" name="slot" value={item.itemKey} />
             <label className="flex w-full flex-col gap-1">
               {item.label}
@@ -242,7 +247,7 @@ function PlanningPage() {
             </label>
           </PlanningForm>
         ) : item.kind === "musical_number" || item.kind === "intermediate_hymn" ? (
-          <PlanningForm key={item.id} id={id} save={(form) => saveMeetingMusic({ data: form })}>
+          <PlanningForm key={item.id} id={id} tables={["sacrament_music"]} save={(form) => saveMeetingMusic({ data: form })}>
             <input type="hidden" name="slot" value={item.itemKey} />
             <h3 className="font-semibold">{item.label}</h3>
             {item.kind === "intermediate_hymn" && (
