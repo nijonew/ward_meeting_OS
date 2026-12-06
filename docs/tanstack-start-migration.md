@@ -26,14 +26,16 @@ For a browser walkthrough, put the URL and anon key for a **test Supabase projec
 
 The repository builds TanStack Start for both Node and Vercel. Use the following checks before promoting the first Start deployment.
 
-1. **Database setup.** Capture and review the Supabase schema before migration 022, including roles, policies, functions and triggers. Rebuild the project in CI using fictional ward data. Check the current installed schema before applying the later SQL files to any test copy.
+1. **Database setup.** The checked-in history starts at migration 022. Rehearse against a test project with a schema-only copy of the existing Ward OS database, including its policies, functions, and triggers. Seed it with fictional ward data. Compare the installed schema with the migration files and apply only the missing migrations in order. The PostgreSQL fixtures in CI exercise individual workflows using their own schemas.
 2. **Auth parity.** Verify access requests, email confirmation and callback routes, and password recovery. Prove cookies and redirects against real test Supabase accounts, including expired sessions and unverified members.
 3. **Meetings and publication.** The public program is available in Start. Verify agenda structure, visiting authorities, announcement pulls, and archived Sacrament access on staging. Assert public program access for anonymous, early-preview and planner roles before and after the Mountain Time cutoff. Check cancelled and archived programs against both route behavior and database policies.
 4. **Calendar and workspaces.** Verify the Start calendar against real verified and unverified test accounts. Preserve drafts, keyboard navigation, selection and scroll behavior in the existing Table and Virtual grids. Put shared read/write state in Query and keep unfinished form edits local until save.
 5. **Scheduled work.** Verify youth scheduling and generation against staging data. Verify `/api/cron/sweep-announcements` with the Start deployment's `CRON_SECRET` and `SUPABASE_SERVICE_ROLE_KEY`. Keep one scheduler during rollout.
 6. **Deployment.** Preview against test Supabase, check deep links and email URLs, and smoke-test the supported Vercel Start adapter. Switch the hosting entry point after route, permission and job parity. Keep the old deployment available for rollback.
 
-Run `npm run build:vercel` to package the Start app with Nitro. The build writes `.vercel/output`, including the announcement sweep schedule from `vercel.json`. Run `npm exec --no -- vite preview --mode vercel` with the test environment variables to serve that build locally.
+Run `npm run test:vercel` to package the Start app with Nitro and run the generated Vercel function against a local fixture. The test checks the rendered announcements page, static assets, recovery cookie and password page, and the cron endpoint. Run `npm exec --no -- vite preview --mode vercel` with the test environment variables to serve the build locally.
+
+For the hosted preview, set `SUPABASE_URL` and `SUPABASE_ANON_KEY` to the test project and `APP_URL` to the preview origin. Allow the preview's `/auth/callback` URL in that Supabase project. Use the test project's `SUPABASE_SERVICE_ROLE_KEY` for any job checks. Set `CRON_SECRET` for the job and the SMTP values from `.env.example` if you are testing reminder email. After the preview builds, verify sign-in, recovery, and one signed-in meeting edit before promoting it.
 
 ## Critical workflow checks
 
