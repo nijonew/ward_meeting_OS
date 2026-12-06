@@ -1,17 +1,8 @@
-import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
+import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link, Navigate, createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { ConductingRowList } from "@/components/planning/ConductingRowList";
 import { formatAnnouncementDate } from "@/lib/data/announcement-schedule";
-import { getConductingScript } from "../features/meetings/conducting.functions";
-
-function conductingQuery(id: string) {
-  return queryOptions({
-    queryKey: ["meetings", id, "conducting"],
-    queryFn: () => getConductingScript({ data: id }),
-    staleTime: 0,
-    refetchInterval: 8_000,
-  });
-}
+import { conductingQuery } from "../features/meetings/meeting.queries";
 
 export const Route = createFileRoute("/meetings/$id/conducting")({
   loader: async ({ context, params }) => {

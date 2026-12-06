@@ -1,14 +1,16 @@
 import { useMutation } from "@tanstack/react-query";
 import { Link, createFileRoute, redirect, useRouter } from "@tanstack/react-router";
-import { getSessionStatus, signIn } from "../features/auth/session.functions";
+import { signIn } from "../features/auth/session.functions";
+
+import { sessionQuery } from "../features/auth/session.queries";
 
 export const Route = createFileRoute("/login")({
   validateSearch: (search: Record<string, unknown>) => ({
     error: search.error === "invalid_link" ? "invalid_link" as const : undefined,
   }),
-  beforeLoad: async ({ search }) => {
+  beforeLoad: async ({ search, context }) => {
     if (search.error) return;
-    const { signedIn } = await getSessionStatus();
+    const { signedIn } = await context.queryClient.fetchQuery(sessionQuery);
     if (signedIn) throw redirect({ to: "/" });
   },
   headers: () => ({ "Cache-Control": "private, no-store" }),

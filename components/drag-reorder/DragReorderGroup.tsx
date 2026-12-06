@@ -28,17 +28,20 @@ export function DragReorderGroup({
   ids,
   onReorder,
   children,
+  optimistic = true,
 }: {
   ids: string[];
   onReorder: (orderedIds: string[]) => void;
   children: (orderedIds: string[]) => ReactNode;
+  optimistic?: boolean;
 }) {
-  const [order, setOrder] = useState(ids);
+  const [localOrder, setLocalOrder] = useState(ids);
+  const order = optimistic ? localOrder : ids;
   const joined = ids.join(",");
   const [lastSynced, setLastSynced] = useState(joined);
   if (joined !== lastSynced) {
     setLastSynced(joined);
-    setOrder(ids);
+    setLocalOrder(ids);
   }
 
   const sensors = useSensors(
@@ -53,7 +56,7 @@ export function DragReorderGroup({
     const newIndex = order.indexOf(String(over.id));
     if (oldIndex === -1 || newIndex === -1) return;
     const next = arrayMove(order, oldIndex, newIndex);
-    setOrder(next);
+    if (optimistic) setLocalOrder(next);
     onReorder(next);
   }
 

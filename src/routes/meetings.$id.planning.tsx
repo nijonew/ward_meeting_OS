@@ -1,6 +1,6 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link, createFileRoute, notFound, redirect, useRouter } from "@tanstack/react-router";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { Link, createFileRoute, notFound, redirect, Navigate } from "@tanstack/react-router";
+import type { FormEvent, ReactNode } from "react";
 import { DragHandle } from "@/components/drag-reorder/DragHandle";
 import { DragReorderGroup } from "@/components/drag-reorder/DragReorderGroup";
 import { useSortableRow } from "@/lib/hooks/use-sortable-row";
@@ -8,16 +8,17 @@ import { StartAgendaFields } from "@/components/planning/StartAgendaFields";
 import { editableAgendaFields } from "@/lib/data/agenda-form-fields";
 import { allProgramItemOptions } from "@/lib/data/sacrament-program-shared";
 import { formatAnnouncementDate } from "@/lib/data/announcement-schedule";
-import { addMeetingProgramItem, getMeetingPlanning, removeMeetingProgramItem, reorderMeetingProgram, saveMeetingAgenda, saveMeetingMusic, saveMeetingPublication, saveMeetingSpeaker } from "../features/meetings/planning.functions";
+import { addMeetingProgramItem, removeMeetingProgramItem, reorderMeetingProgram, saveMeetingAgenda, saveMeetingMusic, saveMeetingPublication, saveMeetingSpeaker } from "../features/meetings/planning.functions";
+import { meetingKey, planningQuery } from "../features/meetings/meeting.queries";
+import { reorderProgram } from "../features/meetings/optimistic-program-order";
 
 export const Route = createFileRoute("/meetings/$id/planning")({
-  loader: async ({ params }) => {
-    const result = await getMeetingPlanning({ data: params.id });
+  loader: async ({ params, context }) => {
+    const result = await context.queryClient.fetchQuery(planningQuery(params.id));
     if (result.status === "signed-out") throw redirect({ to: "/login", search: { error: undefined } });
     if (result.status === "missing") throw notFound();
     if (result.status === "public") throw redirect({ to: "/meetings/$id/public", params });
     if (result.status === "conducting") throw redirect({ to: "/meetings/$id/conducting", params });
-    return result;
   },
   headers: () => ({ "Cache-Control": "private, no-store" }),
   head: () => ({ meta: [{ title: "Meeting planning" }] }),
@@ -27,14 +28,12 @@ export const Route = createFileRoute("/meetings/$id/planning")({
 type Save = (form: FormData) => Promise<{ error?: string; success?: boolean }>;
 
 function PlanningForm({ id, save, children, submitLabel = "Save" }: { id: string; save: Save; children: ReactNode; submitLabel?: string }) {
-  const router = useRouter();
   const queryClient = useQueryClient();
   const mutation = useMutation({
     mutationFn: save,
     onSuccess: async (result) => {
       if (!result.success) return;
-      await queryClient.invalidateQueries({ queryKey: ["meetings", id] });
-      await router.invalidate();
+      await queryClient.invalidateQueries({ queryKey: meetingKey(id) });
     },
   });
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -60,25 +59,39 @@ function ProgramOrder({ id, itemIds, children }: {
   itemIds: string[];
   children: (itemId: string) => ReactNode;
 }) {
-  const router = useRouter();
   const queryClient = useQueryClient();
-  const [revision, setRevision] = useState(0);
+  const { queryKey } = planningQuery(id);
   const reorder = useMutation({
-    mutationFn: (newOrder: string[]) => reorderMeetingProgram({ data: { id, expectedOrder: itemIds, newOrder } }),
-    onSettled: async () => {
-      try {
-        await queryClient.invalidateQueries({ queryKey: ["meetings", id] });
-        await router.invalidate();
-      } finally {
-        setRevision((current) => current + 1);
+    mutationFn: (data: { id: string; expectedOrder: string[]; newOrder: string[] }) => reorderMeetingProgram({ data }),
+    onMutate: async ({ newOrder }) => {
+      await queryClient.cancelQueries({ queryKey, exact: true });
+      const previous = queryClient.getQueryData(queryKey);
+      if (previous?.status !== "ready") return;
+      const updated = queryClient.setQueryData<typeof previous>(queryKey, {
+        ...previous,
+        program: reorderProgram(previous.program, newOrder),
+      });
+      return { previous, updated };
+    },
+    onSettled: async (result, error, _variables, snapshot) => {
+      // Skip rollback if a session change or a newer response replaced this snapshot.
+      if ((error || result?.error) && snapshot && queryClient.getQueryData(queryKey) === snapshot.updated) {
+        queryClient.setQueryData(queryKey, snapshot.previous);
       }
+      await queryClient.invalidateQueries({ queryKey: meetingKey(id) });
     },
   });
 
   return (
     <>
       {(reorder.data?.error || reorder.isError) && <p role="alert">{reorder.data?.error ?? "Could not reorder the program."}</p>}
-      <DragReorderGroup key={revision} ids={itemIds} onReorder={(order) => reorder.mutate(order)}>
+      <DragReorderGroup
+        ids={itemIds}
+        optimistic={false}
+        onReorder={(newOrder) => {
+          if (!reorder.isPending) reorder.mutate({ id, expectedOrder: itemIds, newOrder });
+        }}
+      >
         {(order) => order.map((itemId) => (
           <ProgramEntry key={itemId} itemId={itemId} meetingId={id} busy={reorder.isPending}>
             {children(itemId)}
@@ -111,7 +124,10 @@ function ProgramEntry({ itemId, meetingId, busy, children }: {
 
 function PlanningPage() {
   const { id } = Route.useParams();
-  const data = Route.useLoaderData();
+  const { data } = useSuspenseQuery(planningQuery(id));
+  if (data.status === "signed-out") return <Navigate to="/login" search={{ error: undefined }} />;
+  if (data.status === "public") return <Navigate to="/meetings/$id/public" params={{ id }} />;
+  if (data.status === "conducting") return <Navigate to="/meetings/$id/conducting" params={{ id }} />;
   if (data.status === "unavailable") return <p>Planning is unavailable for this meeting.</p>;
   if (data.status === "archived") return (
     <section className="flex flex-col gap-3">

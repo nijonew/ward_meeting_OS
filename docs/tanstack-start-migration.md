@@ -53,3 +53,9 @@ Run `npm run test:oracles` for logic checks and `npm run test:oracle-gaps` to se
 Apply `122_atomic_teaching_program.sql` before deploying the editor. Both apps call this database function for adding, removing, and reordering items. Reordering checks the order the planner started from so a stale edit can’t silently replace someone else’s work. The function requires an active Sacrament planning grant and refuses edits to archived meetings.
 
 Run `psql -X -d <disposable-empty-database> -f tests/sql/teaching-program.sql` for the standalone PostgreSQL checks. The fixture rolls back. Validate the same paths with staging Supabase roles and policies before applying the migration to production.
+
+## Cutover requirements
+
+The migration ends with TanStack Start as the app runtime. Remove the Next.js dependency, scripts, configuration, App Router tree, proxy, Next cache and navigation calls, and server-action directives after their callers have moved. Use Start routes, middleware, and server functions for request handling and typed navigation.
+
+Use TanStack Query or TanStack DB for app data synchronization. A Router loader may warm a Query, and the route reads the same Query key. Planning writes invalidate the affected meeting's Query keys. Teaching-program reorder updates the Query cache immediately and rolls back on failure. TanStack DB is an option for collections that need reactive local queries or coordinated optimistic writes. Keep Supabase as the persistence and authorization boundary.

@@ -1,13 +1,14 @@
+import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { getHomePublicProgram } from "../features/meetings/public-program.functions";
+import { homeProgramQuery } from "../features/meetings/meeting.queries";
 
 export const Route = createFileRoute("/")({
-  loader: () => getHomePublicProgram(),
+  loader: async ({ context }) => { await context.queryClient.fetchQuery(homeProgramQuery); },
   component: Home,
 });
 
 function Home() {
-  const programId = Route.useLoaderData();
+  const { data: programId } = useSuspenseQuery(homeProgramQuery);
   return (
     <>
       {programId ? (

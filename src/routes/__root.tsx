@@ -1,14 +1,16 @@
-import { useMutation, type QueryClient } from "@tanstack/react-query";
+import { useMutation, useSuspenseQuery, type QueryClient } from "@tanstack/react-query";
 import { HeadContent, Link, Outlet, Scripts, useRouter, createRootRouteWithContext } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import styles from "../styles.css?url";
 import { getSiteDetails } from "../site.functions";
-import { getSessionStatus, signOut } from "../features/auth/session.functions";
+import { signOut } from "../features/auth/session.functions";
+
+import { sessionQuery } from "../features/auth/session.queries";
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  loader: async () => {
-    const [details, session] = await Promise.all([getSiteDetails(), getSessionStatus()]);
-    return { ...details, ...session };
+  loader: async ({ context }) => {
+    const [details] = await Promise.all([getSiteDetails(), context.queryClient.fetchQuery(sessionQuery)]);
+    return details;
   },
   headers: () => ({ "Cache-Control": "private, no-store" }),
   head: ({ loaderData }) => ({
@@ -41,7 +43,8 @@ function Document({ children }: { children: ReactNode }) {
 }
 
 function SiteLayout() {
-  const { wardName, signedIn } = Route.useLoaderData();
+  const { wardName } = Route.useLoaderData();
+  const { data: { signedIn } } = useSuspenseQuery(sessionQuery);
   const router = useRouter();
   const logout = useMutation({
     mutationFn: () => signOut(),
