@@ -33,6 +33,8 @@ The existing deployment still builds the Next.js app. The Start preview is an in
 5. **Scheduled work.** Move youth scheduling writes out of page loads. Make generation safe under retries and parallel calls before giving the job an independent trigger. Verify `/api/cron/sweep-announcements` with the Start deployment's `CRON_SECRET` and `SUPABASE_SERVICE_ROLE_KEY`. Keep one scheduler during rollout.
 6. **Deployment.** Preview against test Supabase, check deep links and email URLs, and smoke-test the supported Vercel Start adapter. Switch the hosting entry point after route, permission and job parity. Keep the old deployment available for rollback.
 
+Run `npm run build:vercel` to package the Start app with Nitro. The build writes `.vercel/output`, including the announcement sweep schedule from `vercel.json`. Run `npm exec --no -- vite preview --mode vercel` with the test environment variables to serve that build locally.
+
 ## Critical workflow checks
 
 Run `npm run test:oracles` for logic checks and `npm run test:oracle-gaps` to see which changes those checks would miss. Run `npm run test:start` for the built-server fixtures.

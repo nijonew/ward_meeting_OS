@@ -1,9 +1,11 @@
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import react from "@vitejs/plugin-react";
+import { nitro } from "nitro/vite";
 import { fileURLToPath } from "node:url";
 import { defineConfig, loadEnv } from "vite";
 import { runtimeEnvironmentKeys } from "./lib/runtime-config.server";
+import vercel from "./vercel.json";
 
 export default defineConfig(({ command, mode }) => {
   if (command === "serve") {
@@ -17,6 +19,11 @@ export default defineConfig(({ command, mode }) => {
     resolve: {
       alias: { "@": fileURLToPath(new URL(".", import.meta.url)) },
     },
-    plugins: [tanstackStart(), react(), tailwindcss()],
+    plugins: [
+      tanstackStart(),
+      mode === "vercel" && nitro({ preset: "vercel", vercel: { config: { crons: vercel.crons } } }),
+      react(),
+      tailwindcss(),
+    ],
   };
 });
