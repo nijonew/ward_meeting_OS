@@ -2,7 +2,8 @@ import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-q
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ReminderForm } from "@/components/reminders/ReminderForm";
 import { saveReminder } from "./reminders.functions";
-import { reminderFormQuery, reminderKey } from "./reminders.queries";
+import { reminderFormQuery } from "./reminders.queries";
+import { invalidateReminderViews } from "./reminder-cache";
 
 export function ReminderEditor({ id }: { id?: string }) {
   const { data } = useSuspenseQuery(reminderFormQuery(id));
@@ -12,7 +13,7 @@ export function ReminderEditor({ id }: { id?: string }) {
     mutationFn: (form: FormData) => saveReminder({ data: form }),
     onSuccess: async (result) => {
       if (!result.success) return;
-      await queryClient.invalidateQueries({ queryKey: reminderKey });
+      await invalidateReminderViews(queryClient);
       await navigate({ to: "/reminders" });
     },
   });

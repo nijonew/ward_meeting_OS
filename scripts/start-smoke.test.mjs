@@ -9,6 +9,23 @@ import nodemailer from "nodemailer";
 import { buildAgendaPatch } from "../lib/data/agenda-form-fields.ts";
 import { invalidateAnnouncementGrids, invalidateAnnouncementViews } from "../src/features/announcements/announcement-cache.ts";
 import { invalidateAgendaGrids, invalidateAgendaViews } from "../src/features/meetings/meeting-cache.ts";
+import { invalidateReminderViews } from "../src/features/reminders/reminder-cache.ts";
+
+test("reminder writes invalidate the list, editor, and admin grid", async () => {
+  const client = new QueryClient();
+  const affected = [
+    ["reminders"], ["reminders", "form", "edited-reminder"],
+    ["admin-grid-page", "reminders", "admin"], ["admin-grid", "reminders", "admin"],
+  ];
+  const unrelated = ["admin-grid", "agenda_items", "admin"];
+  for (const key of [...affected, unrelated]) client.setQueryData(key, "before the write");
+
+  await invalidateReminderViews(client);
+
+  for (const key of affected) assert.equal(client.getQueryState(key)?.isInvalidated, true, key.join("/"));
+  assert.equal(client.getQueryState(unrelated)?.isInvalidated, false);
+  client.clear();
+});
 
 test("announcement writes invalidate public, planner, and grid caches", async () => {
   const client = new QueryClient();

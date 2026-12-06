@@ -4,7 +4,7 @@ import { AdminTableEditor } from "@/components/admin/AdminTableEditor";
 import { invalidateAnnouncementViews } from "@/src/features/announcements/announcement-cache";
 import { invalidateAgendaViews } from "@/src/features/meetings/meeting-cache";
 import { meetingDashboardKey } from "@/src/features/meetings/meeting.queries";
-import { reminderKey } from "@/src/features/reminders/reminders.queries";
+import { reminderKey } from "@/src/features/reminders/reminder-cache";
 import { readAdminGridRows, writeAdminGridRow, type AdminGridRequest } from "./admin-grid.functions";
 
 import { adminGridQuery } from "./admin-grid.queries";
@@ -30,7 +30,7 @@ export function AdminGrid({ table, workspace }: AdminGridRequest) {
         if (table === "people" || table === "callings") void client.invalidateQueries({ queryKey: peopleAdminKey });
         if (table === "calling_features") void client.invalidateQueries();
         if (table === "callings") void client.invalidateQueries({ queryKey: callingGrantKey });
-        if (table === "reminders") void client.invalidateQueries({ queryKey: reminderKey });
+        if (table === "reminders" || table === "callings") void client.invalidateQueries({ queryKey: reminderKey });
         if (table === "meetings" || table === "sacrament_music") {
           for (const queryKey of [meetingDashboardKey, ["calendar"], ["meetings"], ["home", "public-program"]]) {
             void client.invalidateQueries({ queryKey });

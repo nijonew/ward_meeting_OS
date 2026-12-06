@@ -1,4 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
+import { invalidateAdminGrid } from "../admin/admin-grid-cache.ts";
 import { announcementInboxKey } from "../announcements/announcement-cache.ts";
 
 export const meetingDashboardKey = ["meeting-dashboard"] as const;
@@ -14,9 +15,6 @@ export async function invalidateAgendaViews(client: QueryClient, meetingIds: rea
   ]);
 }
 
-export async function invalidateAgendaGrids(client: QueryClient) {
-  await Promise.all([
-    client.invalidateQueries({ queryKey: ["admin-grid-page", "agenda_items"] }),
-    client.invalidateQueries({ queryKey: ["admin-grid", "agenda_items"] }),
-  ]);
+export function invalidateAgendaGrids(client: QueryClient) {
+  return invalidateAdminGrid(client, "agenda_items");
 }

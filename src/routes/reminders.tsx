@@ -5,6 +5,8 @@ import { formatReminderRecurrencePhrase, reminderDisplayStatus, type ReminderDis
 import { setReminderStatus } from "@/src/features/reminders/reminders.functions";
 import { reminderKey, remindersQuery } from "@/src/features/reminders/reminders.queries";
 
+import { invalidateReminderViews } from "@/src/features/reminders/reminder-cache";
+
 const labels: Record<ReminderDisplayStatus, string> = {
   overdue: "Overdue", due_soon: "Due soon", upcoming: "Upcoming", expired: "Expired", archived: "Archived",
 };
@@ -37,7 +39,7 @@ function Reminders() {
       if ((error || result?.error) && snapshot && client.getQueryData(remindersQuery.queryKey) === snapshot.optimistic) {
         client.setQueryData(remindersQuery.queryKey, snapshot.previous);
       }
-      await client.invalidateQueries({ queryKey: reminderKey });
+      await invalidateReminderViews(client);
     },
   });
 
