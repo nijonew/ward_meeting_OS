@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { isAnnouncementExpired } from "@/lib/data/announcement-expiry";
 import { readCalendarItems } from "@/lib/data/calendar-data";
-import { calendarMonth } from "@/lib/data/calendar-month";
+import { calendarMonth, isCalendarYear } from "@/lib/data/calendar-month";
 import { getMountainTimeNow } from "@/lib/data/timezone";
 import { readSessionUser } from "@/lib/supabase/session-user";
 import { createSessionClient } from "@/src/supabase.server";
@@ -11,7 +11,7 @@ export function calendarSearch(search: Record<string, unknown>) {
   const year = typeof search.y === "string" || typeof search.y === "number" ? Number(search.y) : NaN;
   const month = typeof search.m === "string" || typeof search.m === "number" ? Number(search.m) : NaN;
   return {
-    y: Number.isInteger(year) && year >= 100 && year <= 9998 ? year : undefined,
+    y: isCalendarYear(year) ? year : undefined,
     m: Number.isInteger(month) && month >= 1 && month <= 12 ? month : undefined,
   };
 }

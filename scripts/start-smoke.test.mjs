@@ -1470,6 +1470,16 @@ test("Start serves public announcements and account routes", async (t) => {
     assert.match(calendarHtml, /Fixture ward event/);
     assert.match(calendarHtml, /href="\/events\?view=ward"/);
     assert.ok(calendarHtml.includes(`href="/meetings/${cancelledId}/public"`));
+    const firstCalendar = await app.fetch(new Request("http://localhost/calendar?y=100&m=1"));
+    assert.equal(firstCalendar.status, 200);
+    const firstCalendarHtml = await firstCalendar.text();
+    assert.doesNotMatch(firstCalendarHtml, /href="\/calendar\?y=99(?:&|&amp;)/);
+    assert.match(firstCalendarHtml, /href="\/calendar\?y=100(?:&|&amp;)m=2"/);
+    const lastCalendar = await app.fetch(new Request("http://localhost/calendar?y=9998&m=12"));
+    assert.equal(lastCalendar.status, 200);
+    const lastCalendarHtml = await lastCalendar.text();
+    assert.doesNotMatch(lastCalendarHtml, /href="\/calendar\?y=9999(?:&|&amp;)/);
+    assert.match(lastCalendarHtml, /href="\/calendar\?y=9998(?:&|&amp;)m=11"/);
     failCalendarMeetings = true;
     const failedCalendar = await app.fetch(new Request("http://localhost/calendar?y=2026&m=12"));
     assert.equal(failedCalendar.status, 500);

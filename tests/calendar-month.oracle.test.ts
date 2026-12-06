@@ -43,3 +43,28 @@ oracleProperty({
   },
   check: (_input, trace, expected) => differs("grid", "calendar dates and query range", trace[0]?.value, expected) ?? pass,
 });
+
+oracleProperty({
+  id: "calendar-month-neighbors",
+  owns: ["lib/data/calendar-month.ts#calendarMonth", "lib/data/calendar-month.ts#isCalendarYear"],
+  law: {
+    statement: "Previous and next move exactly one month. An edge with no supported month has no destination.",
+    authority: "The calendar route accepts years 100 through 9998, and its previous and next controls navigate within that range.",
+    limits: "Covers the first and last months and year transitions within the supported range.",
+  },
+  histories: [100, 2026, 9998].flatMap((year) =>
+    Array.from({ length: 12 }, (_, offset) => ({ year, month: offset + 1 }))),
+  model: ({ year, month }) => {
+    const neighbor = (delta: number) => {
+      const date = new Date(Date.UTC(year, month - 1 + delta, 1));
+      const y = date.getUTCFullYear();
+      return y < 100 || y > 9998 ? null : { y, m: date.getUTCMonth() + 1 };
+    };
+    return { previous: neighbor(-1), next: neighbor(1) };
+  },
+  driver: ({ year, month }, observe) => {
+    const { previous, next } = calendarMonth(today, year, month);
+    observe("neighbors", { previous, next });
+  },
+  check: (_input, trace, expected) => differs("neighbors", "valid adjacent months", trace[0]?.value, expected) ?? pass,
+});
