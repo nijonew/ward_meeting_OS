@@ -1,17 +1,20 @@
-import { useMutation, useSuspenseQuery, type QueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useSuspenseQuery, type QueryClient } from "@tanstack/react-query";
 import { HeadContent, Link, Outlet, Scripts, useRouter, createRootRouteWithContext } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { FeedbackWidget } from "../features/feedback/feedback-widget";
 import styles from "../styles.css?url";
-import { getSiteDetails } from "../site.functions";
+import { siteDetailsQuery } from "../site.queries";
 import { signOut } from "../features/auth/session.functions";
 
 import { sessionQuery } from "../features/auth/session.queries";
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   loader: async ({ context }) => {
-    const [details] = await Promise.all([getSiteDetails(), context.queryClient.fetchQuery(sessionQuery)]);
-    return details;
+    const [{ wardName }] = await Promise.all([
+      context.queryClient.ensureQueryData(siteDetailsQuery),
+      context.queryClient.fetchQuery(sessionQuery),
+    ]);
+    return { wardName };
   },
   headers: () => ({ "Cache-Control": "private, no-store" }),
   head: ({ loaderData }) => ({
@@ -34,7 +37,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 });
 
 function Document({ children }: { children: ReactNode }) {
-  const details = Route.useLoaderData();
+  const { data: details } = useQuery(siteDetailsQuery);
   return (
     <html lang="en" data-season={details?.season}>
       <head><HeadContent /></head>
@@ -44,7 +47,7 @@ function Document({ children }: { children: ReactNode }) {
 }
 
 function SiteLayout() {
-  const { wardName } = Route.useLoaderData();
+  const { data: { wardName } } = useSuspenseQuery(siteDetailsQuery);
   const { data: { signedIn } } = useSuspenseQuery(sessionQuery);
   const router = useRouter();
   const logout = useMutation({

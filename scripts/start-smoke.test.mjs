@@ -1229,7 +1229,9 @@ test("Start serves public announcements and account routes", async (t) => {
 
     assert.equal(response.status, 200);
     assert.equal(response.headers.get("Cache-Control"), "private, no-store");
-    assert.match(html, /Fixture Ward/);
+    assert.match(html, /<title>Announcements<\/title>/);
+    assert.match(html, />Fixture Ward<\/a>/);
+    assert.match(html, /<html[^>]*data-season="[^"]+"/);
     assert.match(html, /Fixture announcement/);
     assert.match(html, /Ongoing notice/);
     assert.doesNotMatch(html, /Expired notice/);
