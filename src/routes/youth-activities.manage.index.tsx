@@ -1,4 +1,5 @@
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { invalidateYouthActivitySchedule } from "@/src/features/youth-activities/youth-activity-cache";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { GenerateForm } from "@/components/schedule/GenerateForm";
 import { YouthActivityScheduleManager } from "@/components/schedule/YouthActivityScheduleManager";
@@ -32,8 +33,7 @@ function ManageYouthActivities() {
           <AddActivityForm add={async (form) => {
             form.set("action", "add");
             const result = await changeYouthActivity({ data: form });
-            await Promise.all([["youth-activities"], ["youth-activity-view"], ["scheduled-events"], ["calendar"]]
-              .map((queryKey) => client.invalidateQueries({ queryKey })));
+            await invalidateYouthActivitySchedule(client);
             return "error" in result && result.error ? { error: result.error } : { success: true };
           }} />
           <fieldset disabled={mutation.isPending} className="grid gap-4">

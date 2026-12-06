@@ -1,4 +1,5 @@
 import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { invalidateYouthActivitySchedule } from "@/src/features/youth-activities/youth-activity-cache";
 import { createFileRoute, Link, notFound, redirect, useNavigate } from "@tanstack/react-router";
 import { ClassActivityGridForm } from "@/components/youth-activities/ClassActivityGridForm";
 import { ACTIVITY_CLASSES } from "@/lib/data/class-activities-shared";
@@ -35,8 +36,7 @@ function ClassActivities() {
     try {
       const result = await changeClassActivityPlan({ data: form });
       if (result.success) {
-        await Promise.all([["class-activity-page"], ["class-activity-grid"], ["youth-activities"], ["youth-activity-view"], ["calendar"], ["scheduled-events"]]
-          .map((queryKey) => client.invalidateQueries({ queryKey })));
+        await invalidateYouthActivitySchedule(client);
       }
       return result;
     } catch {

@@ -1,4 +1,5 @@
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
+import { invalidateYouthActivitySchedule } from "./youth-activity-cache";
 import { changeYouthActivitySchedule, getYouthActivityManagement } from "./youth-activities.functions";
 
 const managementKey = ["youth-activity-management"] as const;
@@ -14,9 +15,7 @@ export function useYouthScheduleChange() {
     onSettled: async (_result, _error, form) => {
       const queries = [client.invalidateQueries({ queryKey: managementKey })];
       if (String(form.get("action")).startsWith("generate-")) {
-        for (const queryKey of [["youth-activities"], ["youth-activity-view"], ["scheduled-events"], ["calendar"]]) {
-          queries.push(client.invalidateQueries({ queryKey }));
-        }
+        queries.push(invalidateYouthActivitySchedule(client));
       }
       await Promise.all(queries);
     },

@@ -1,4 +1,5 @@
 import { queryOptions, useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { invalidateYouthActivitySchedule } from "@/src/features/youth-activities/youth-activity-cache";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { formatAnnouncementDate } from "@/lib/data/announcement-schedule";
 import { ACTIVITY_CLASSES } from "@/lib/data/class-activities-shared";
@@ -21,8 +22,10 @@ function YouthCancellations() {
   const mutation = useMutation({
     mutationFn: (form: FormData) => changeYouthCancellationWindow({ data: form }),
     onSettled: async () => {
-      await Promise.all([windowsQuery.queryKey, ["youth-activities"], ["youth-activity-view"], ["calendar"], ["scheduled-events"]]
-        .map((queryKey) => client.invalidateQueries({ queryKey })));
+      await Promise.all([
+        client.invalidateQueries(windowsQuery),
+        invalidateYouthActivitySchedule(client),
+      ]);
     },
   });
   return (

@@ -10,6 +10,24 @@ import { buildAgendaPatch } from "../lib/data/agenda-form-fields.ts";
 import { invalidateAnnouncementGrids, invalidateAnnouncementViews } from "../src/features/announcements/announcement-cache.ts";
 import { invalidateAgendaGrids, invalidateAgendaViews } from "../src/features/meetings/meeting-cache.ts";
 import { invalidateReminderViews } from "../src/features/reminders/reminder-cache.ts";
+import { invalidateYouthActivitySchedule } from "../src/features/youth-activities/youth-activity-cache.ts";
+
+test("youth schedule writes invalidate class plans, combined activities, and calendar views", async () => {
+  const client = new QueryClient();
+  const affected = [
+    ["youth-activities", "combined-ym-yw", "planning"], ["youth-activity-view", "upcoming", true],
+    ["class-activity-page", { class: "Deacons" }], ["class-activity-grid", "Deacons", "2026-12-31"],
+    ["scheduled-events", "upcoming"], ["calendar", 2026, 12],
+  ];
+  const unrelated = ["reminders"];
+  for (const key of [...affected, unrelated]) client.setQueryData(key, "before the schedule change");
+
+  await invalidateYouthActivitySchedule(client);
+
+  for (const key of affected) assert.equal(client.getQueryState(key)?.isInvalidated, true, key.join("/"));
+  assert.equal(client.getQueryState(unrelated)?.isInvalidated, false);
+  client.clear();
+});
 
 test("reminder writes invalidate the list, editor, and admin grid", async () => {
   const client = new QueryClient();

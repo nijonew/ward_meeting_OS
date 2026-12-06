@@ -1,4 +1,5 @@
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { invalidateYouthActivitySchedule } from "./youth-activity-cache";
 import { Link } from "@tanstack/react-router";
 import { ActivitiesTable } from "@/components/youth-activities/ActivitiesTable";
 import { AddActivityForm } from "@/components/youth-activities/AddActivityForm";
@@ -17,14 +18,7 @@ export function YouthActivitiesPage({ view, readOnly }: { view: ActivityView; re
     if (id) form.set("id", id);
     try {
       const result = await changeYouthActivity({ data: form });
-      await Promise.all([
-        client.invalidateQueries({ queryKey: ["youth-activities"] }),
-        client.invalidateQueries({ queryKey: ["class-activity-grid"] }),
-        client.invalidateQueries({ queryKey: ["class-activity-page"], refetchType: "none" }),
-        client.invalidateQueries({ queryKey: ["youth-activity-view"], refetchType: "none" }),
-        client.invalidateQueries({ queryKey: ["scheduled-events"] }),
-        client.invalidateQueries({ queryKey: ["calendar"] }),
-      ]);
+      await invalidateYouthActivitySchedule(client, "none");
       return "error" in result && result.error ? { error: result.error } as const : { success: true } as const;
     } catch {
       return { error: "Could not save the activity." } as const;
