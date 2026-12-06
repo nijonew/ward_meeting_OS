@@ -32,6 +32,35 @@ test("Start serves public announcements and account routes", async () => {
       ]));
       return;
     }
+    if (url.pathname === "/rest/v1/ward_events") {
+      res.end(JSON.stringify([{ event_date: "2026-12-05", title: "Fixture ward event" }]));
+      return;
+    }
+    if (url.pathname === "/rest/v1/meetings") {
+      res.end("[]");
+      return;
+    }
+    if (url.pathname === "/auth/v1/user") {
+      res.end(JSON.stringify({ id: "9ac06f74-5280-42a8-8fdb-aac325bbbc19", aud: "authenticated" }));
+      return;
+    }
+    if (url.pathname === "/rest/v1/profiles") {
+      res.end(JSON.stringify([{ display_name: "Fixture Member" }]));
+      return;
+    }
+    if (url.pathname === "/rest/v1/people") {
+      res.end(JSON.stringify([{ id: "fixture-person", name: "Fixture Member", callings: [] }]));
+      return;
+    }
+    if (url.pathname === "/rest/v1/youth_activities") {
+      res.end(JSON.stringify([{ activity_date: "2026-12-09", title: "Fixture youth event", group_name: "Combined YM/YW" }]));
+      return;
+    }
+    if (url.pathname === "/rest/v1/youth_class_teachers" || url.pathname === "/rest/v1/meeting_type_members" ||
+        url.pathname === "/rest/v1/meeting_type_person_members") {
+      res.end("[]");
+      return;
+    }
     if (url.pathname === "/auth/v1/verify" && req.method === "POST") {
       const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
       const user = { id: "9ac06f74-5280-42a8-8fdb-aac325bbbc19", aud: "authenticated" };
@@ -68,6 +97,16 @@ test("Start serves public announcements and account routes", async () => {
     assert.equal(request.url.searchParams.get("status"), "eq.published");
     assert.doesNotMatch(request.url.searchParams.get("select"), /submitted_by/);
 
+    const calendar = await app.fetch(new Request("http://localhost/calendar?y=2026&m=12"));
+    assert.equal(calendar.status, 200);
+    const calendarHtml = await calendar.text();
+    assert.match(calendarHtml, /December 2026/);
+    assert.match(calendarHtml, /Fixture ward event/);
+    assert.doesNotMatch(calendarHtml, />Youth Activity</);
+    const wardEvents = requests.find(({ url }) => url.pathname === "/rest/v1/ward_events");
+    assert.deepEqual(wardEvents.url.searchParams.getAll("event_date"), ["gte.2026-11-29", "lte.2027-01-02"]);
+    assert.ok(!requests.some(({ url }) => url.pathname === "/rest/v1/youth_activities"));
+
     const login = await app.fetch(new Request("http://localhost/login"));
     assert.equal(login.status, 200);
     assert.match(await login.text(), /autocomplete="current-password"/i);
@@ -94,6 +133,17 @@ test("Start serves public announcements and account routes", async () => {
     assert.equal(confirmed.status, 303);
     assert.equal(new URL(confirmed.headers.get("Location")).pathname, "/auth/update-password");
     assert.ok(confirmed.headers.getSetCookie().some((cookie) => /HttpOnly/i.test(cookie)));
+
+    const cookie = confirmed.headers.getSetCookie().map((value) => value.split(";", 1)[0]).join("; ");
+    const privateCalendar = await app.fetch(new Request("http://localhost/calendar?y=2026&m=12", {
+      headers: { Cookie: cookie },
+    }));
+    assert.equal(privateCalendar.status, 200);
+    assert.equal(privateCalendar.headers.get("Cache-Control"), "private, no-store");
+    assert.match(await privateCalendar.text(), /Fixture youth event/);
+
+    const publicAgain = await app.fetch(new Request("http://localhost/calendar?y=2026&m=12"));
+    assert.doesNotMatch(await publicAgain.text(), /Fixture youth event/);
 
     const missing = await app.fetch(new Request("http://localhost/unknown-page"));
     assert.equal(missing.status, 404);

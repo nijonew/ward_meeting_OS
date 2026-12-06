@@ -23,7 +23,10 @@ export const WEEKDAY_PLURAL_NAMES = ["Sundays", "Mondays", "Tuesdays", "Wednesda
 export const NTH_OCCURRENCE_NAMES = ["1st", "2nd", "3rd", "4th", "5th"] as const;
 
 export function toISODate(d: Date): string {
-  return d.toISOString().slice(0, 10);
+  const year = String(d.getFullYear()).padStart(4, "0");
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
 }
 
 /** "1st"/"2nd"/"3rd"/"4th"/"11th"-"13th" -- promoted out of
@@ -184,9 +187,8 @@ export function annualDates(start: Date, end: Date, month: number, dayOfMonth: n
  * Dates computed as "offsetDays days after (or before, if negative) the
  * Nth occurrence of anchorDayOfWeek" in each month -- e.g. "2 days after
  * the 3rd Sunday" (the Tuesday that follows it, whichever numbered
- * Tuesday that happens to be that month). Iterates one month of padding
- * on each side of the range so an offset that crosses a month boundary
- * still gets caught.
+ * Tuesday that happens to be that month). Shift the range back by the
+ * offset to find the exact months that can supply an anchor.
  */
 export function relativeDates(
   start: Date,
@@ -196,8 +198,12 @@ export function relativeDates(
   offsetDays: number
 ): string[] {
   const dates: string[] = [];
-  const cursor = new Date(start.getFullYear(), start.getMonth() - 1, 1);
-  const last = new Date(end.getFullYear(), end.getMonth() + 1, 1);
+  const firstAnchor = new Date(start);
+  firstAnchor.setDate(firstAnchor.getDate() - offsetDays);
+  const lastAnchor = new Date(end);
+  lastAnchor.setDate(lastAnchor.getDate() - offsetDays);
+  const cursor = new Date(firstAnchor.getFullYear(), firstAnchor.getMonth(), 1);
+  const last = new Date(lastAnchor.getFullYear(), lastAnchor.getMonth(), 1);
 
   while (cursor <= last) {
     const anchor = nthOccurrenceInMonth(cursor.getFullYear(), cursor.getMonth(), anchorDayOfWeek, anchorNth);
