@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as CalendarRouteImport } from './routes/calendar'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AnnouncementsPublicRouteImport } from './routes/announcements.public'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
@@ -17,10 +18,16 @@ import { Route as AuthConfirmRouteImport } from './routes/auth.confirm'
 import { Route as AuthRequestAccessRouteImport } from './routes/auth.request-access'
 import { Route as AuthResetPasswordRouteImport } from './routes/auth.reset-password'
 import { Route as AuthUpdatePasswordRouteImport } from './routes/auth.update-password'
+import { Route as MeetingsIdPublicRouteImport } from './routes/meetings.$id.public'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CalendarRoute = CalendarRouteImport.update({
+  id: '/calendar',
+  path: '/calendar',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -58,9 +65,15 @@ const AuthUpdatePasswordRoute = AuthUpdatePasswordRouteImport.update({
   path: '/auth/update-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MeetingsIdPublicRoute = MeetingsIdPublicRouteImport.update({
+  id: '/meetings/$id/public',
+  path: '/meetings/$id/public',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/calendar': typeof CalendarRoute
   '/login': typeof LoginRoute
   '/announcements/public': typeof AnnouncementsPublicRoute
   '/auth/callback': typeof AuthCallbackRoute
@@ -68,9 +81,11 @@ export interface FileRoutesByFullPath {
   '/auth/request-access': typeof AuthRequestAccessRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/update-password': typeof AuthUpdatePasswordRoute
+  '/meetings/$id/public': typeof MeetingsIdPublicRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/calendar': typeof CalendarRoute
   '/login': typeof LoginRoute
   '/announcements/public': typeof AnnouncementsPublicRoute
   '/auth/callback': typeof AuthCallbackRoute
@@ -78,10 +93,12 @@ export interface FileRoutesByTo {
   '/auth/request-access': typeof AuthRequestAccessRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/update-password': typeof AuthUpdatePasswordRoute
+  '/meetings/$id/public': typeof MeetingsIdPublicRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/calendar': typeof CalendarRoute
   '/login': typeof LoginRoute
   '/announcements/public': typeof AnnouncementsPublicRoute
   '/auth/callback': typeof AuthCallbackRoute
@@ -89,11 +106,13 @@ export interface FileRoutesById {
   '/auth/request-access': typeof AuthRequestAccessRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/update-password': typeof AuthUpdatePasswordRoute
+  '/meetings/$id/public': typeof MeetingsIdPublicRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/calendar'
     | '/login'
     | '/announcements/public'
     | '/auth/callback'
@@ -101,9 +120,11 @@ export interface FileRouteTypes {
     | '/auth/request-access'
     | '/auth/reset-password'
     | '/auth/update-password'
+    | '/meetings/$id/public'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/calendar'
     | '/login'
     | '/announcements/public'
     | '/auth/callback'
@@ -111,9 +132,11 @@ export interface FileRouteTypes {
     | '/auth/request-access'
     | '/auth/reset-password'
     | '/auth/update-password'
+    | '/meetings/$id/public'
   id:
     | '__root__'
     | '/'
+    | '/calendar'
     | '/login'
     | '/announcements/public'
     | '/auth/callback'
@@ -121,10 +144,12 @@ export interface FileRouteTypes {
     | '/auth/request-access'
     | '/auth/reset-password'
     | '/auth/update-password'
+    | '/meetings/$id/public'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  CalendarRoute: typeof CalendarRoute
   LoginRoute: typeof LoginRoute
   AnnouncementsPublicRoute: typeof AnnouncementsPublicRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
@@ -132,6 +157,7 @@ export interface RootRouteChildren {
   AuthRequestAccessRoute: typeof AuthRequestAccessRoute
   AuthResetPasswordRoute: typeof AuthResetPasswordRoute
   AuthUpdatePasswordRoute: typeof AuthUpdatePasswordRoute
+  MeetingsIdPublicRoute: typeof MeetingsIdPublicRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -141,6 +167,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/calendar': {
+      id: '/calendar'
+      path: '/calendar'
+      fullPath: '/calendar'
+      preLoaderRoute: typeof CalendarRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -192,11 +225,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthUpdatePasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/meetings/$id/public': {
+      id: '/meetings/$id/public'
+      path: '/meetings/$id/public'
+      fullPath: '/meetings/$id/public'
+      preLoaderRoute: typeof MeetingsIdPublicRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  CalendarRoute: CalendarRoute,
   LoginRoute: LoginRoute,
   AnnouncementsPublicRoute: AnnouncementsPublicRoute,
   AuthCallbackRoute: AuthCallbackRoute,
@@ -204,6 +245,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRequestAccessRoute: AuthRequestAccessRoute,
   AuthResetPasswordRoute: AuthResetPasswordRoute,
   AuthUpdatePasswordRoute: AuthUpdatePasswordRoute,
+  MeetingsIdPublicRoute: MeetingsIdPublicRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

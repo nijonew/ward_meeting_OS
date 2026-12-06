@@ -1,3 +1,4 @@
+import oracles from "@tanstack/eslint-plugin-oracles";
 import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
@@ -5,6 +6,13 @@ import nextTs from "eslint-config-next/typescript";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
+  oracles.configs.recommended,
+  oracles.configs.production,
+  {
+    files: ["lib/**/*.ts"],
+    plugins: { oracle: oracles },
+    rules: { "oracle/probe-form": "error" },
+  },
   {
     files: ["src/routes/__root.tsx"],
     rules: { "@next/next/no-head-element": "off" },

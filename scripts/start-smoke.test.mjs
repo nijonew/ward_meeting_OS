@@ -3,6 +3,9 @@ import { createServer } from "node:http";
 import { once } from "node:events";
 import test from "node:test";
 
+const programId = "9ac06f74-5280-42a8-8fdb-aac325bbbc20";
+const cancelledId = "9ac06f74-5280-42a8-8fdb-aac325bbbc21";
+
 const announcement = {
   id: "fixture-announcement",
   title: "Fixture announcement",
@@ -30,6 +33,54 @@ test("Start serves public announcements and account routes", async () => {
         { ...announcement, id: "expired", title: "Expired notice", start_date: "2000-01-01" },
         { ...announcement, id: "ongoing", title: "Ongoing notice", start_date: "2000-01-01", recurrence: "weekly" },
       ]));
+      return;
+    }
+    if (url.pathname === "/rest/v1/ward_events") {
+      res.end(JSON.stringify([{ event_date: "2026-12-05", title: "Fixture ward event" }]));
+      return;
+    }
+    if (url.pathname === "/rest/v1/meetings") {
+      const id = url.searchParams.get("id");
+      const cancelled = id === `eq.${cancelledId}`;
+      const inactive = id === `eq.${programId}`;
+      res.end(JSON.stringify(cancelled || inactive ? [{
+        date: "2020-01-05", stage: "archived", cancelled, cancellation_note: "snow",
+        meeting_types: { name: "Fixture Sacrament Meeting" },
+      }] : []));
+      return;
+    }
+    if (url.pathname === "/rest/v1/sacrament_music") {
+      res.end(JSON.stringify([{ id: "fixture-hymn", type: "opening_hymn", piece_name: "Fixture Opening Hymn" }]));
+      return;
+    }
+    if (url.pathname.startsWith("/rest/v1/sacrament_") || url.pathname === "/rest/v1/hymnal_songs" ||
+        url.pathname === "/rest/v1/rpc/get_public_people_names") {
+      res.end("[]");
+      return;
+    }
+    if (url.pathname === "/rest/v1/rpc/get_meeting_special_format") {
+      res.end(JSON.stringify("standard"));
+      return;
+    }
+    if (url.pathname === "/auth/v1/user") {
+      res.end(JSON.stringify({ id: "9ac06f74-5280-42a8-8fdb-aac325bbbc19", aud: "authenticated" }));
+      return;
+    }
+    if (url.pathname === "/rest/v1/profiles") {
+      res.end(JSON.stringify([{ display_name: "Fixture Member" }]));
+      return;
+    }
+    if (url.pathname === "/rest/v1/people") {
+      res.end(JSON.stringify([{ id: "fixture-person", name: "Fixture Member", callings: [{ active: true, calling_features: [{ feature_key: "sacrament_planning" }] }] }]));
+      return;
+    }
+    if (url.pathname === "/rest/v1/youth_activities") {
+      res.end(JSON.stringify([{ activity_date: "2026-12-09", title: "Fixture youth event", group_name: "Combined YM/YW" }]));
+      return;
+    }
+    if (url.pathname === "/rest/v1/youth_class_teachers" || url.pathname === "/rest/v1/meeting_type_members" ||
+        url.pathname === "/rest/v1/meeting_type_person_members") {
+      res.end("[]");
       return;
     }
     if (url.pathname === "/auth/v1/verify" && req.method === "POST") {
@@ -68,6 +119,16 @@ test("Start serves public announcements and account routes", async () => {
     assert.equal(request.url.searchParams.get("status"), "eq.published");
     assert.doesNotMatch(request.url.searchParams.get("select"), /submitted_by/);
 
+    const calendar = await app.fetch(new Request("http://localhost/calendar?y=2026&m=12"));
+    assert.equal(calendar.status, 200);
+    const calendarHtml = await calendar.text();
+    assert.match(calendarHtml, /December 2026/);
+    assert.match(calendarHtml, /Fixture ward event/);
+    assert.doesNotMatch(calendarHtml, />Youth Activity</);
+    const wardEvents = requests.find(({ url }) => url.pathname === "/rest/v1/ward_events");
+    assert.deepEqual(wardEvents.url.searchParams.getAll("event_date"), ["gte.2026-11-29", "lte.2027-01-02"]);
+    assert.ok(!requests.some(({ url }) => url.pathname === "/rest/v1/youth_activities"));
+
     const login = await app.fetch(new Request("http://localhost/login"));
     assert.equal(login.status, 200);
     assert.match(await login.text(), /autocomplete="current-password"/i);
@@ -94,6 +155,37 @@ test("Start serves public announcements and account routes", async () => {
     assert.equal(confirmed.status, 303);
     assert.equal(new URL(confirmed.headers.get("Location")).pathname, "/auth/update-password");
     assert.ok(confirmed.headers.getSetCookie().some((cookie) => /HttpOnly/i.test(cookie)));
+
+    const cookie = confirmed.headers.getSetCookie().map((value) => value.split(";", 1)[0]).join("; ");
+    const privateCalendar = await app.fetch(new Request("http://localhost/calendar?y=2026&m=12", {
+      headers: { Cookie: cookie },
+    }));
+    assert.equal(privateCalendar.status, 200);
+    assert.equal(privateCalendar.headers.get("Cache-Control"), "private, no-store");
+    assert.match(await privateCalendar.text(), /Fixture youth event/);
+
+    const publicAgain = await app.fetch(new Request("http://localhost/calendar?y=2026&m=12"));
+    assert.doesNotMatch(await publicAgain.text(), /Fixture youth event/);
+
+    const archivedProgramUrl = `http://localhost/meetings/${programId}/public`;
+    const archived = await app.fetch(new Request(archivedProgramUrl));
+    assert.equal(archived.status, 200);
+    assert.match(await archived.text(), /isn’t available right now/);
+    assert.ok(!requests.some(({ url }) => url.pathname === "/rest/v1/sacrament_music"));
+
+    const cancelled = await app.fetch(new Request(`http://localhost/meetings/${cancelledId}/public`));
+    assert.equal(cancelled.status, 200);
+    assert.match(await cancelled.text(), /cancelled for snow/);
+    assert.ok(!requests.some(({ url }) => url.pathname === "/rest/v1/sacrament_music"));
+
+    const preview = await app.fetch(new Request(archivedProgramUrl, { headers: { Cookie: cookie } }));
+    assert.equal(preview.status, 200);
+    assert.match(await preview.text(), /Fixture Sacrament Meeting/);
+    const musicRequest = requests.find(({ url }) => url.pathname === "/rest/v1/sacrament_music");
+    assert.equal(musicRequest?.url.searchParams.get("status"), "eq.published");
+
+    const invalidProgram = await app.fetch(new Request("http://localhost/meetings/not-an-id/public"));
+    assert.equal(invalidProgram.status, 404);
 
     const missing = await app.fetch(new Request("http://localhost/unknown-page"));
     assert.equal(missing.status, 404);
