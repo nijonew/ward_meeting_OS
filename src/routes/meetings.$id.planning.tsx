@@ -50,10 +50,10 @@ function PlanningForm({ id, save, children, submitLabel = "Save", tables, onChan
   const queryClient = useQueryClient();
   const mutation = useMutation({
     mutationFn: save,
-    onSuccess: async (result) => {
-      if (!result.success) return;
+    onSettled: async (result) => {
+      // A multi-field save or a lost response can leave committed changes even when the save reports an error.
       await invalidateSacramentPlanning(queryClient, id, tables);
-      onSaved?.();
+      if (result?.success) onSaved?.();
     },
   });
   const reload = useMutation({
@@ -63,7 +63,9 @@ function PlanningForm({ id, save, children, submitLabel = "Save", tables, onChan
   const busy = mutation.isPending || reload.isPending;
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!busy) mutation.mutate(new FormData(event.currentTarget));
+    if (busy) return;
+    reload.reset();
+    mutation.mutate(new FormData(event.currentTarget));
   }
 
   return (
