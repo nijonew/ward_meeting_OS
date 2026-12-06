@@ -6,7 +6,7 @@ import test from "node:test";
 import { QueryClient } from "@tanstack/react-query";
 import { toJSON } from "seroval";
 import nodemailer from "nodemailer";
-import { buildAgendaPatch } from "../lib/data/agenda-form-fields.ts";
+import { agendaFieldGroups, buildAgendaPatch } from "../lib/data/agenda-form-fields.ts";
 import { invalidateAdminTableViews } from "../src/features/admin/admin-grid-cache.ts";
 import { invalidateAnnouncementGrids, invalidateAnnouncementViews } from "../src/features/announcements/announcement-cache.ts";
 import { invalidateWardEventViews } from "../src/features/events/event-cache.ts";
@@ -30,6 +30,34 @@ test("agenda patches leave unchanged groups alone when a field is omitted", () =
   assert.equal(cleared.get("note::devotional::text"), "");
   assert.equal(cleared.has("note::devotional::person"), false);
   assert.deepEqual(JSON.parse(cleared.get("agenda_baseline")), { "note::devotional::text": "Original note" });
+});
+
+test("agenda note and speaker topic edits submit only the independently editable field", () => {
+  const cases = [
+    {
+      row: { kind: "person_text", personField: "note::devotional::person", personValue: "assigned",
+        textField: "note::devotional::text", textValue: "Original" },
+      field: "note::devotional::text",
+    },
+    {
+      row: { kind: "speaker", personField: "speaker::adults::speaker_1::person", personValue: "assigned",
+        guestField: "speaker::adults::speaker_1::guest", guestValue: "",
+        topicField: "speaker::adults::speaker_1::topic", topicValue: "Original" },
+      field: "speaker::adults::speaker_1::topic",
+    },
+  ];
+  for (const { row, field } of cases) {
+    const groups = agendaFieldGroups(row);
+    const form = new FormData();
+    for (const [key, value] of groups.flatMap(Object.entries)) form.set(key, value);
+    form.set(field, "Revised");
+
+    const patch = buildAgendaPatch(form, groups);
+
+    assert.deepEqual([...patch.keys()], ["meeting_id", field, "agenda_baseline"]);
+    assert.equal(patch.get(field), "Revised");
+    assert.deepEqual(JSON.parse(patch.get("agenda_baseline")), { [field]: "Original" });
+  }
 });
 
 test("Sacrament speaker edits refresh the meeting, history, and the edited admin table", async () => {

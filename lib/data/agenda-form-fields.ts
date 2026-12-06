@@ -6,9 +6,12 @@ export function agendaFieldGroups(row: AgendaRow): Record<string, string>[] {
     case "text":
       return [{ [row.field]: row.value }];
     case "person_text":
-      return [{ [row.personField]: row.personValue, [row.textField]: row.textValue }];
+      return [{ [row.personField]: row.personValue }, { [row.textField]: row.textValue }];
     case "speaker":
-      return [{ [row.personField]: row.personValue, [row.guestField]: row.guestValue, [row.topicField]: row.topicValue }];
+      return [
+        { [row.personField]: row.personValue, [row.guestField]: row.guestValue },
+        { [row.topicField]: row.topicValue },
+      ];
     case "music":
       return [{
         [row.numberField]: row.numberValue, [row.titleField]: row.titleValue,
