@@ -62,7 +62,7 @@ export const getReminderForm = createServerFn({ method: "GET" })
     return { status: "ready", reminder, callings: await readCallingOptions(access.supabase, current) } as const;
   });
 
-type ReminderWriteResult = { success?: true; error?: string };
+type ReminderWriteResult = { success?: true; error?: string; conflict?: true };
 
 export const saveReminder = createServerFn({ method: "POST" })
   .validator((form: FormData) => {
@@ -77,7 +77,7 @@ export const saveReminder = createServerFn({ method: "POST" })
     const current = id ? await readManagedReminder(access, id) : null;
     if (id && !current) return { error: "This reminder isn’t available to edit." };
     const revision = form.get("reminder_revision");
-    const stale = { error: "This reminder changed since you opened it. Reload it before saving." };
+    const stale = { error: "This reminder changed since you opened it.", conflict: true } as const;
     if (current && (!isMeetingId(revision) || current.revision !== revision)) return stale;
     const fields = parseReminderFormData(form);
     if ("error" in fields) return fields;

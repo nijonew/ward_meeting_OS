@@ -2538,7 +2538,9 @@ test("Start serves public announcements and account routes", async (t) => {
     const originalReminderRevision = reminder.revision;
     assert.match(await (await reminderForm({ reminder_id: reminderId, title: "Newer draft" })).text(), /success/);
     const staleReminder = await reminderForm({ reminder_id: reminderId, reminder_revision: originalReminderRevision, title: "Older draft" });
-    assert.match(await staleReminder.text(), /changed since you opened it/);
+    const conflict = await staleReminder.text();
+    assert.match(conflict, /changed since you opened it/);
+    assert.match(conflict, /conflict/);
     assert.equal(reminder.title, "Newer draft");
     assert.match(await (await reminderForm({ reminder_id: reminderId, scope: "calling", calling_id: reminderCallingId })).text(), /success/);
     assert.equal(reminder.person_id, null);
