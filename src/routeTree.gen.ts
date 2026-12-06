@@ -36,6 +36,7 @@ import { Route as AdminTableRouteImport } from './routes/admin.$table'
 import { Route as AdminArchivedPeopleRouteImport } from './routes/admin.archived-people'
 import { Route as AdminCallingFeaturesRouteImport } from './routes/admin.calling-features'
 import { Route as AdminFeatureCallingsRouteImport } from './routes/admin.feature-callings'
+import { Route as AdminMeetingTemplatesRouteImport } from './routes/admin.meeting-templates'
 import { Route as AdminMergePeopleRouteImport } from './routes/admin.merge-people'
 import { Route as AdminPersonCallingsRouteImport } from './routes/admin.person-callings'
 import { Route as AdminVerifyLoginsRouteImport } from './routes/admin.verify-logins'
@@ -65,6 +66,7 @@ import { Route as MeetingsIdArchivedRouteImport } from './routes/meetings.$id.ar
 import { Route as MeetingsIdConductingRouteImport } from './routes/meetings.$id.conducting'
 import { Route as MeetingsIdPlanningRouteImport } from './routes/meetings.$id.planning'
 import { Route as MeetingsIdPublicRouteImport } from './routes/meetings.$id.public'
+import { Route as MeetingsIdTemplateRouteImport } from './routes/meetings.$id.template'
 import { Route as RemindersIdEditRouteImport } from './routes/reminders_.$id.edit'
 import { Route as YouthActivitiesManageIndexRouteImport } from './routes/youth-activities.manage.index'
 import { Route as YouthActivitiesManageClassesRouteImport } from './routes/youth-activities.manage.classes'
@@ -204,6 +206,11 @@ const AdminCallingFeaturesRoute = AdminCallingFeaturesRouteImport.update({
 const AdminFeatureCallingsRoute = AdminFeatureCallingsRouteImport.update({
   id: '/admin/feature-callings',
   path: '/admin/feature-callings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminMeetingTemplatesRoute = AdminMeetingTemplatesRouteImport.update({
+  id: '/admin/meeting-templates',
+  path: '/admin/meeting-templates',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminMergePeopleRoute = AdminMergePeopleRouteImport.update({
@@ -354,6 +361,11 @@ const MeetingsIdPublicRoute = MeetingsIdPublicRouteImport.update({
   path: '/meetings/$id/public',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MeetingsIdTemplateRoute = MeetingsIdTemplateRouteImport.update({
+  id: '/meetings/$id/template',
+  path: '/meetings/$id/template',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RemindersIdEditRoute = RemindersIdEditRouteImport.update({
   id: '/reminders_/$id/edit',
   path: '/reminders/$id/edit',
@@ -405,6 +417,7 @@ export interface FileRoutesByFullPath {
   '/admin/archived-people': typeof AdminArchivedPeopleRoute
   '/admin/calling-features': typeof AdminCallingFeaturesRoute
   '/admin/feature-callings': typeof AdminFeatureCallingsRoute
+  '/admin/meeting-templates': typeof AdminMeetingTemplatesRoute
   '/admin/merge-people': typeof AdminMergePeopleRoute
   '/admin/person-callings': typeof AdminPersonCallingsRoute
   '/admin/verify-logins': typeof AdminVerifyLoginsRoute
@@ -434,6 +447,7 @@ export interface FileRoutesByFullPath {
   '/meetings/$id/conducting': typeof MeetingsIdConductingRoute
   '/meetings/$id/planning': typeof MeetingsIdPlanningRoute
   '/meetings/$id/public': typeof MeetingsIdPublicRoute
+  '/meetings/$id/template': typeof MeetingsIdTemplateRoute
   '/reminders/$id/edit': typeof RemindersIdEditRoute
   '/youth-activities/manage/classes': typeof YouthActivitiesManageClassesRoute
   '/youth-activities/manage/rotations': typeof YouthActivitiesManageRotationsRoute
@@ -467,6 +481,7 @@ export interface FileRoutesByTo {
   '/admin/archived-people': typeof AdminArchivedPeopleRoute
   '/admin/calling-features': typeof AdminCallingFeaturesRoute
   '/admin/feature-callings': typeof AdminFeatureCallingsRoute
+  '/admin/meeting-templates': typeof AdminMeetingTemplatesRoute
   '/admin/merge-people': typeof AdminMergePeopleRoute
   '/admin/person-callings': typeof AdminPersonCallingsRoute
   '/admin/verify-logins': typeof AdminVerifyLoginsRoute
@@ -496,6 +511,7 @@ export interface FileRoutesByTo {
   '/meetings/$id/conducting': typeof MeetingsIdConductingRoute
   '/meetings/$id/planning': typeof MeetingsIdPlanningRoute
   '/meetings/$id/public': typeof MeetingsIdPublicRoute
+  '/meetings/$id/template': typeof MeetingsIdTemplateRoute
   '/reminders/$id/edit': typeof RemindersIdEditRoute
   '/youth-activities/manage/classes': typeof YouthActivitiesManageClassesRoute
   '/youth-activities/manage/rotations': typeof YouthActivitiesManageRotationsRoute
@@ -530,6 +546,7 @@ export interface FileRoutesById {
   '/admin/archived-people': typeof AdminArchivedPeopleRoute
   '/admin/calling-features': typeof AdminCallingFeaturesRoute
   '/admin/feature-callings': typeof AdminFeatureCallingsRoute
+  '/admin/meeting-templates': typeof AdminMeetingTemplatesRoute
   '/admin/merge-people': typeof AdminMergePeopleRoute
   '/admin/person-callings': typeof AdminPersonCallingsRoute
   '/admin/verify-logins': typeof AdminVerifyLoginsRoute
@@ -559,6 +576,7 @@ export interface FileRoutesById {
   '/meetings/$id/conducting': typeof MeetingsIdConductingRoute
   '/meetings/$id/planning': typeof MeetingsIdPlanningRoute
   '/meetings/$id/public': typeof MeetingsIdPublicRoute
+  '/meetings/$id/template': typeof MeetingsIdTemplateRoute
   '/reminders_/$id/edit': typeof RemindersIdEditRoute
   '/youth-activities/manage/classes': typeof YouthActivitiesManageClassesRoute
   '/youth-activities/manage/rotations': typeof YouthActivitiesManageRotationsRoute
@@ -594,6 +612,7 @@ export interface FileRouteTypes {
     | '/admin/archived-people'
     | '/admin/calling-features'
     | '/admin/feature-callings'
+    | '/admin/meeting-templates'
     | '/admin/merge-people'
     | '/admin/person-callings'
     | '/admin/verify-logins'
@@ -623,6 +642,7 @@ export interface FileRouteTypes {
     | '/meetings/$id/conducting'
     | '/meetings/$id/planning'
     | '/meetings/$id/public'
+    | '/meetings/$id/template'
     | '/reminders/$id/edit'
     | '/youth-activities/manage/classes'
     | '/youth-activities/manage/rotations'
@@ -656,6 +676,7 @@ export interface FileRouteTypes {
     | '/admin/archived-people'
     | '/admin/calling-features'
     | '/admin/feature-callings'
+    | '/admin/meeting-templates'
     | '/admin/merge-people'
     | '/admin/person-callings'
     | '/admin/verify-logins'
@@ -685,6 +706,7 @@ export interface FileRouteTypes {
     | '/meetings/$id/conducting'
     | '/meetings/$id/planning'
     | '/meetings/$id/public'
+    | '/meetings/$id/template'
     | '/reminders/$id/edit'
     | '/youth-activities/manage/classes'
     | '/youth-activities/manage/rotations'
@@ -718,6 +740,7 @@ export interface FileRouteTypes {
     | '/admin/archived-people'
     | '/admin/calling-features'
     | '/admin/feature-callings'
+    | '/admin/meeting-templates'
     | '/admin/merge-people'
     | '/admin/person-callings'
     | '/admin/verify-logins'
@@ -747,6 +770,7 @@ export interface FileRouteTypes {
     | '/meetings/$id/conducting'
     | '/meetings/$id/planning'
     | '/meetings/$id/public'
+    | '/meetings/$id/template'
     | '/reminders_/$id/edit'
     | '/youth-activities/manage/classes'
     | '/youth-activities/manage/rotations'
@@ -781,6 +805,7 @@ export interface RootRouteChildren {
   AdminArchivedPeopleRoute: typeof AdminArchivedPeopleRoute
   AdminCallingFeaturesRoute: typeof AdminCallingFeaturesRoute
   AdminFeatureCallingsRoute: typeof AdminFeatureCallingsRoute
+  AdminMeetingTemplatesRoute: typeof AdminMeetingTemplatesRoute
   AdminMergePeopleRoute: typeof AdminMergePeopleRoute
   AdminPersonCallingsRoute: typeof AdminPersonCallingsRoute
   AdminVerifyLoginsRoute: typeof AdminVerifyLoginsRoute
@@ -810,6 +835,7 @@ export interface RootRouteChildren {
   MeetingsIdConductingRoute: typeof MeetingsIdConductingRoute
   MeetingsIdPlanningRoute: typeof MeetingsIdPlanningRoute
   MeetingsIdPublicRoute: typeof MeetingsIdPublicRoute
+  MeetingsIdTemplateRoute: typeof MeetingsIdTemplateRoute
   RemindersIdEditRoute: typeof RemindersIdEditRoute
   YouthActivitiesManageClassesRoute: typeof YouthActivitiesManageClassesRoute
   YouthActivitiesManageRotationsRoute: typeof YouthActivitiesManageRotationsRoute
@@ -1006,6 +1032,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/feature-callings'
       fullPath: '/admin/feature-callings'
       preLoaderRoute: typeof AdminFeatureCallingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/meeting-templates': {
+      id: '/admin/meeting-templates'
+      path: '/admin/meeting-templates'
+      fullPath: '/admin/meeting-templates'
+      preLoaderRoute: typeof AdminMeetingTemplatesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/merge-people': {
@@ -1211,6 +1244,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MeetingsIdPublicRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/meetings/$id/template': {
+      id: '/meetings/$id/template'
+      path: '/meetings/$id/template'
+      fullPath: '/meetings/$id/template'
+      preLoaderRoute: typeof MeetingsIdTemplateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reminders_/$id/edit': {
       id: '/reminders_/$id/edit'
       path: '/reminders/$id/edit'
@@ -1269,6 +1309,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminArchivedPeopleRoute: AdminArchivedPeopleRoute,
   AdminCallingFeaturesRoute: AdminCallingFeaturesRoute,
   AdminFeatureCallingsRoute: AdminFeatureCallingsRoute,
+  AdminMeetingTemplatesRoute: AdminMeetingTemplatesRoute,
   AdminMergePeopleRoute: AdminMergePeopleRoute,
   AdminPersonCallingsRoute: AdminPersonCallingsRoute,
   AdminVerifyLoginsRoute: AdminVerifyLoginsRoute,
@@ -1298,6 +1339,7 @@ const rootRouteChildren: RootRouteChildren = {
   MeetingsIdConductingRoute: MeetingsIdConductingRoute,
   MeetingsIdPlanningRoute: MeetingsIdPlanningRoute,
   MeetingsIdPublicRoute: MeetingsIdPublicRoute,
+  MeetingsIdTemplateRoute: MeetingsIdTemplateRoute,
   RemindersIdEditRoute: RemindersIdEditRoute,
   YouthActivitiesManageClassesRoute: YouthActivitiesManageClassesRoute,
   YouthActivitiesManageRotationsRoute: YouthActivitiesManageRotationsRoute,

@@ -1,0 +1,110 @@
+import { useMutation, useQueryClient, type QueryKey } from "@tanstack/react-query";
+import { DragHandle } from "@/components/drag-reorder/DragHandle";
+import { DragReorderGroup } from "@/components/drag-reorder/DragReorderGroup";
+import { useSortableRow } from "@/lib/hooks/use-sortable-row";
+import type { MeetingElement, TemplateElementRow } from "@/lib/data/meeting-elements";
+import { meetingKey } from "./meeting.queries";
+import { reorderProgram } from "./optimistic-program-order";
+import { defaultTemplateKey } from "./templates.queries";
+import { changeMeetingTemplate } from "./templates.functions";
+import type { TemplateEdit, TemplateScope } from "./template.shared";
+
+type AgendaCache = { status: string; included?: TemplateElementRow[] };
+
+export function TemplateEditor({ scope, queryKey, included, available }: {
+  scope: TemplateScope; queryKey: QueryKey; included: TemplateElementRow[]; available: MeetingElement[];
+}) {
+  const client = useQueryClient();
+  const edit = useMutation({
+    mutationFn: async (edit: TemplateEdit) => {
+      const result = await changeMeetingTemplate({ data: { scope, edit } });
+      if (result.error) throw new Error(result.error);
+    },
+    onMutate: async (operation) => {
+      if (operation.action !== "reorder") return;
+      await client.cancelQueries({ queryKey, exact: true });
+      const previous = client.getQueryData<AgendaCache>(queryKey);
+      if (previous?.status !== "ready" || !previous.included) return;
+      const updated = client.setQueryData<AgendaCache>(queryKey, {
+        ...previous, included: reorderProgram(previous.included, operation.order),
+      });
+      return { previous, updated };
+    },
+    onSettled: async (_, error, operation, snapshot) => {
+      if (error && snapshot && client.getQueryData(queryKey) === snapshot.updated) {
+        client.setQueryData(queryKey, snapshot.previous);
+      }
+      const keys: QueryKey[] = ["meetingId" in scope ? meetingKey(scope.meetingId) : defaultTemplateKey];
+      if (operation.action === "publish") keys.push(defaultTemplateKey);
+      await Promise.all(keys.map((key) => client.invalidateQueries({ queryKey: key })));
+    },
+  });
+  const existing = new Set(included.map(({ element_id }) => element_id));
+  const choices = available.filter(({ id, key }) => !existing.has(id) || key === "announcements");
+  const ids = included.map(({ id }) => id);
+  const byId = new Map(included.map((element) => [element.id, element]));
+
+  return (
+    <section className="grid gap-3">
+      {included.length ? (
+        <DragReorderGroup ids={ids} optimistic={false} onReorder={(order) => {
+          if (!edit.isPending) edit.mutate({ action: "reorder", expected: ids, order });
+        }}>
+          {(order) => <ul className="grid gap-2">{order.map((id) => {
+            const item = byId.get(id);
+            return item && <TemplateRow key={id} item={item} busy={edit.isPending} onEdit={edit.mutate} />;
+          })}</ul>}
+        </DragReorderGroup>
+      ) : <p>No agenda elements.</p>}
+      {choices.length > 0 && (
+        <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => {
+          event.preventDefault();
+          const elementId = new FormData(event.currentTarget).get("element");
+          if (typeof elementId === "string" && elementId && !edit.isPending) edit.mutate({ action: "add", elementId });
+        }}>
+          <label className="grid gap-1">Agenda element
+            <select name="element" required defaultValue="" className="rounded border border-rule bg-paper p-2">
+              <option value="" disabled>Choose an element</option>
+              {choices.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+            </select>
+          </label>
+          <button type="submit" disabled={edit.isPending} className="rounded border border-rule p-2">Add element</button>
+        </form>
+      )}
+      {"meetingId" in scope && (
+        <button type="button" disabled={edit.isPending} className="w-fit rounded border border-rule p-2" onClick={() => {
+          if (window.confirm("Replace the default agenda for this meeting type and format? This affects meetings created later.")) {
+            edit.mutate({ action: "publish" });
+          }
+        }}>Save as default template</button>
+      )}
+      {edit.isError && <p role="alert" className="text-danger">{edit.error.message}</p>}
+      {edit.isSuccess && <p role="status">{edit.variables?.action === "publish" ? "Default template saved." : "Agenda saved."}</p>}
+    </section>
+  );
+}
+
+function TemplateRow({ item, busy, onEdit }: { item: TemplateElementRow; busy: boolean; onEdit: (edit: TemplateEdit) => void }) {
+  const { rowProps, handleProps } = useSortableRow(item.id);
+  return (
+    <li {...rowProps} className="flex flex-wrap items-center gap-2 rounded border border-rule bg-surface p-3">
+      <DragHandle {...handleProps} disabled={busy} />
+      <span className="flex-1">{item.label}</span>
+      {item.repeatable && (
+        <form key={item.slot_count ?? 1} className="flex items-center gap-2" onSubmit={(event) => {
+          event.preventDefault();
+          const count = Number(new FormData(event.currentTarget).get("slots"));
+          if (!busy) onEdit({ action: "slots", rowId: item.id, count });
+        }}>
+          <label className="flex items-center gap-1 text-sm">Slots
+            <input type="number" name="slots" min={1} max={item.max_slots ?? 10} defaultValue={item.slot_count ?? 1}
+              required className="w-16 rounded border border-rule bg-paper p-1" />
+          </label>
+          <button type="submit" disabled={busy} className="text-sm underline">Save slots</button>
+        </form>
+      )}
+      <button type="button" disabled={busy} className="text-sm text-danger underline"
+        onClick={() => onEdit({ action: "remove", rowId: item.id })}>Remove</button>
+    </li>
+  );
+}

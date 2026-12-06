@@ -1,5 +1,6 @@
+import { missingTemplateElements } from "./template-element-merge";
 import { seedMeetingElements } from "./meeting-creation";
-import { readMeetingWithType, readTemplateElements, readPlannedElements, readRoleAssignments } from "./meeting-elements-read";
+import { readApplicableElements, readMeetingWithType, readTemplateElements, readPlannedElements, readRoleAssignments } from "./meeting-elements-read";
 import { createClient } from "@/lib/supabase/server";
 
 export interface MeetingElement {
@@ -38,17 +39,7 @@ export async function getMeetingWithType(meetingId: string): Promise<MeetingWith
 }
 
 export async function getApplicableElements(meetingTypeId: string): Promise<MeetingElement[]> {
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from("meeting_element_types")
-    .select("meeting_elements(id, key, label, resolution_kind, repeatable, max_slots, sort_order)")
-    .eq("meeting_type_id", meetingTypeId);
-
-  const elements = (data ?? [])
-    .map((row) => row.meeting_elements as unknown as (MeetingElement & { sort_order: number }) | null)
-    .filter((e): e is MeetingElement & { sort_order: number } => Boolean(e));
-
-  return elements.sort((a, b) => a.sort_order - b.sort_order);
+  return readApplicableElements(await createClient(), meetingTypeId);
 }
 
 
@@ -120,8 +111,7 @@ export async function mergeFormatTemplateIntoMeeting(
     getPlannedElements(meetingId),
   ]);
 
-  const currentElementIds = new Set(current.map((row) => row.element_id));
-  const missing = template.filter((row) => !currentElementIds.has(row.element_id));
+  const missing = missingTemplateElements(template, current);
   if (missing.length === 0) return;
 
   const { error } = await supabase.from("meeting_planned_elements").insert(

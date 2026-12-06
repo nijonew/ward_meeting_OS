@@ -58,6 +58,12 @@ test("Start serves public announcements and account routes", async (t) => {
   const requests = [];
   const submittedItems = [];
   let canManageRabnm = false;
+  let canAdminTemplates = false;
+  const agendaTypeId = "70000000-0000-0000-0000-000000000001";
+  const agendaElementId = "70000000-0000-0000-0000-000000000002";
+  const agendaEdits = [];
+  const agendaElement = { id: agendaElementId, key: "announcements", label: "Fixture announcement block",
+    resolution_kind: "text", sort_order: 10, repeatable: false, max_slots: null };
   let rabnmPlan = null;
   const rabnmActions = [];
   let managedAnnouncement = null;
@@ -404,7 +410,7 @@ test("Start serves public announcements and account routes", async (t) => {
       const inactive = id === `eq.${programId}`;
       const editable = id === `eq.${editableId}`;
       res.end(JSON.stringify(cancelled || inactive || editable ? [{
-        date: "2020-01-05", stage: editable ? "planning" : "archived", cancelled, cancellation_note: "snow", meeting_type_id: "sacrament-type",
+        date: "2020-01-05", stage: editable ? "planning" : "archived", cancelled, cancellation_note: "snow", meeting_type_id: agendaTypeId,
         meeting_types: { slug: "sacrament-meeting", name: "Fixture Sacrament Meeting" },
       }] : []));
       return;
@@ -559,6 +565,22 @@ test("Start serves public announcements and account routes", async (t) => {
         { id: "fixture-music-slot", item_key: "musical_number_1", sort_order: 10 },
         { id: "fixture-hymn-slot", item_key: "intermediate_hymn_1", sort_order: 20 },
       ]));
+      return;
+    }
+    if (url.pathname === "/rest/v1/meeting_types" && url.searchParams.get("select") === "id,name,slug") {
+      res.end(JSON.stringify([{ id: agendaTypeId, slug: "sacrament-meeting", name: "Fixture Sacrament Meeting" }]));
+      return;
+    }
+    if (url.pathname === "/rest/v1/meeting_element_types") {
+      res.end(JSON.stringify([{ meeting_elements: agendaElement }]));
+      return;
+    }
+    if (url.pathname === "/rest/v1/rpc/edit_meeting_template") {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const body = JSON.parse(Buffer.concat(chunks).toString());
+      agendaEdits.push(body);
+      res.end("null");
       return;
     }
     if (url.pathname === "/rest/v1/meeting_types" && url.searchParams.get("select") === "id,slug,name") {
@@ -768,7 +790,7 @@ test("Start serves public announcements and account routes", async (t) => {
         res.end(JSON.stringify([{ id: historyPersonId, name: "Fixture history speaker", age_group: "adult", speaking_note: "Fixture note" }]));
         return;
       }
-      const featureKeys = [canPlan ? "sacrament_planning" : null, canConduct ? "sacrament_conducting" : null, canManageSchedule ? "meeting_schedule" : null, canManageCancellations ? "meeting_cancellations" : null, canAddAnnouncement ? "announcement_adding" : null, canManageAnnouncements ? "announcement_management" : null, canAdminAnnouncements ? "table_admin_announcements" : null, canEnterMusic ? "sacrament_music" : null, canSeeHistory ? "speaker_prayer_history" : null, canSendMeetingReminders ? "meeting_reminder_email" : null, canManageCallings ? "callings_roster" : null, ...peopleAdminGrants, canManageRotations ? "rotations" : null, canPlanCallings ? "calling_planning" : null, canManageRabnm ? "sacrament_rabnm" : null, canTeachDeacons ? "teaching_schedule_deacons" : null, canManageWardEvents ? "ward_event_planning" : null, canManageYouthActivities ? "youth_activity_planning" : null, councilFeature].filter(Boolean);
+      const featureKeys = [canPlan ? "sacrament_planning" : null, canConduct ? "sacrament_conducting" : null, canManageSchedule ? "meeting_schedule" : null, canManageCancellations ? "meeting_cancellations" : null, canAddAnnouncement ? "announcement_adding" : null, canManageAnnouncements ? "announcement_management" : null, canAdminAnnouncements ? "table_admin_announcements" : null, canEnterMusic ? "sacrament_music" : null, canSeeHistory ? "speaker_prayer_history" : null, canSendMeetingReminders ? "meeting_reminder_email" : null, canManageCallings ? "callings_roster" : null, ...peopleAdminGrants, canManageRotations ? "rotations" : null, canPlanCallings ? "calling_planning" : null, canManageRabnm ? "sacrament_rabnm" : null, canAdminTemplates ? "meeting_templates_admin" : null, canTeachDeacons ? "teaching_schedule_deacons" : null, canManageWardEvents ? "ward_event_planning" : null, canManageYouthActivities ? "youth_activity_planning" : null, councilFeature].filter(Boolean);
       res.end(JSON.stringify([{ id: "fixture-person", name: "Fixture Member",
         callings: [{ active: true, calling_features: featureKeys.map((feature_key) => ({ feature_key })) }],
       }]));
@@ -1394,6 +1416,39 @@ test("Start serves public announcements and account routes", async (t) => {
     assert.deepEqual(peopleAdminWrites[2], { keep_id: keepPersonId, remove_id: duplicatePersonId });
     assert.match(await (await openMeetingTool(comparePeople)).text(), /no longer available/);
     peopleAdminGrants = [];
+
+    const changeAgenda = (scope, edit) => rpc("changeMeetingTemplate", { scope, edit });
+    const defaultAgenda = { typeId: agendaTypeId, format: "primary_program" };
+    const meetingAgenda = { meetingId: editableId };
+    const addAgendaBlock = { action: "add", elementId: agendaElementId };
+    assert.match(await (await openMeetingTool("admin/meeting-templates")).text(), /doesn’t have access/);
+    assert.match(await (await changeAgenda(defaultAgenda, addAgendaBlock)).text(), /can’t edit this agenda/);
+    canPlan = false;
+    assert.match(await (await openMeetingTool(`meetings/${editableId}/template`)).text(), /don’t have access/);
+    assert.match(await (await changeAgenda(meetingAgenda, addAgendaBlock)).text(), /can’t edit this agenda/);
+    canPlan = true;
+    const archivedTemplate = await openMeetingTool(`meetings/${programId}/template`);
+    assert.equal(new URL(archivedTemplate.headers.get("Location"), "http://localhost").pathname, `/meetings/${programId}/archived`);
+    assert.match(await (await changeAgenda({ meetingId: programId }, addAgendaBlock)).text(), /can’t edit this agenda/);
+    const ownAgenda = await openMeetingTool(`meetings/${editableId}/template`);
+    assert.match(ownAgenda.headers.get("Cache-Control"), /private, no-store/);
+    const ownAgendaHtml = await ownAgenda.text();
+    assert.match(ownAgendaHtml, /Fixture announcement block/);
+    assert.match(ownAgendaHtml, /Save as default template/);
+    await changeAgenda(meetingAgenda, addAgendaBlock);
+    await changeAgenda(meetingAgenda, { action: "publish" });
+
+    canAdminTemplates = true;
+    assert.match(await (await openMeetingTool("admin")).text(), /href="\/admin\/meeting-templates"/);
+    const templatesPage = await openMeetingTool("admin/meeting-templates?type=sacrament-meeting&format=primary_program");
+    assert.match(await templatesPage.text(), /aria-current="page"[^>]*>Primary Program/);
+    await changeAgenda(defaultAgenda, addAgendaBlock);
+    assert.deepEqual(agendaEdits, [
+      { p_action: "add", p_meeting_id: editableId, p_element_id: agendaElementId },
+      { p_action: "publish", p_meeting_id: editableId },
+      { p_action: "add", p_type_id: agendaTypeId, p_format: "primary_program", p_element_id: agendaElementId },
+    ]);
+    canAdminTemplates = false;
 
     const historyPage = (suffix = "") => app.fetch(new Request(`http://localhost/speaker-prayer-history${suffix}`, { headers: { Cookie: cookie } }));
     const historyChange = (fields) => rpc("changeAssignmentHistory", fields);

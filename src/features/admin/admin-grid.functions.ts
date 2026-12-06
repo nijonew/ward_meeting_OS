@@ -21,7 +21,7 @@ export const getAdminTableIndex = createServerFn({ method: "GET" }).handler(asyn
   const tables = Object.values(ADMIN_TABLES).filter(({ table, requiredFeature }) =>
     !hiddenTables.has(table) && hasFeature(profile, requiredFeature as Feature),
   ).map(({ table, label }) => ({ table, label }));
-  return { status: "ready", tables, callingGrantTools: hasFeature(profile, "table_admin_callings") ? callingGrantTools : [], peopleTools: peopleAdminTools.filter(({ feature }) => hasFeature(profile, feature)) } as const;
+  return { status: "ready", tables, canEditTemplates: hasFeature(profile, "meeting_templates_admin"), callingGrantTools: hasFeature(profile, "table_admin_callings") ? callingGrantTools : [], peopleTools: peopleAdminTools.filter(({ feature }) => hasFeature(profile, feature)) } as const;
 });
 
 export type AdminGridRequest = { table: string; workspace: "admin" | "announcements" | "music" };

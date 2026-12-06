@@ -76,3 +76,5 @@ Apply `128_atomic_rotation_grid.sql` before deploying assignment rotations. The 
 Apply `129_people_admin_writes.sql` before deploying the people admin tools. The database checks the merge grant, protects existing login links, and rejects stale calling edits as a batch. Run `psql -X -d <disposable-empty-database> -f tests/sql/people-admin.sql` to check those guarantees.
 
 Apply `130_calling_feature_permissions.sql` before deploying the two calling permission editors. Both views save only changed grants. The database rejects ordinary member writes and keeps hidden grants outside checklist edits. Run `psql -X -d <disposable-empty-database> -f tests/sql/calling-grants.sql` to check the policies and batch behavior.
+
+Apply `131_atomic_meeting_templates.sql` before deploying the agenda template editors. A meeting agenda stays separate from its reusable default until a planner saves it as that default. A Sacrament Meeting publish saves the agenda and the program for one format in the same transaction, with separate announcement blocks preserved. Run `psql -X -d <disposable-empty-database> -f tests/sql/meeting-templates.sql` to check isolation and rollback.

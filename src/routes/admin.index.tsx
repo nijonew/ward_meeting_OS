@@ -17,11 +17,14 @@ function AdminTables() {
   const tables = data.status === "ready" ? data.tables : [];
   const tools = data.status === "ready" ? data.peopleTools : [];
   const grants = data.status === "ready" ? data.callingGrantTools : [];
+  const templates = data.status === "ready" && data.canEditTemplates;
   return (
     <section className="grid gap-4">
       <h1 className="font-display text-3xl">Table admin</h1>
-      {tables.length || tools.length || grants.length ? (
+      {tables.length || tools.length || grants.length || templates ? (
         <ul className="grid gap-2 sm:grid-cols-2">
+          {templates && <li><Link to="/admin/meeting-templates" search={{ type: undefined, format: undefined }}
+            className="block rounded border border-rule bg-surface p-3">Default meeting templates</Link></li>}
           {grants.map(({ label, to }) => (
             <li key={to}><Link to={to} className="block rounded border border-rule bg-surface p-3">{label}</Link></li>
           ))}

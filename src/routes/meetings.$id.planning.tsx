@@ -172,6 +172,7 @@ function PlanningPage() {
           Ready for public viewing
         </label>
       </PlanningForm>
+      <Link to="/meetings/$id/template" params={{ id }} className="w-fit underline">Edit agenda elements</Link>
       {data.canManageRabnm && <MeetingRabnm id={id} />}
       <section className="flex flex-col gap-3">
         <h2 className="font-display text-xl">Teaching program</h2>

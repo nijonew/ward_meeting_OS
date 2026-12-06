@@ -5,7 +5,6 @@ import { createClient } from "@/lib/supabase/server";
 import { getSessionUser, hasFeature } from "@/lib/supabase/get-session-user";
 import { meetingFeature } from "@/lib/data/meeting-features";
 import { getMeetingById } from "@/lib/data/meetings";
-import { getMeetingWithType } from "@/lib/data/meeting-elements";
 import { writeSortOrder } from "@/lib/data/reorder";
 
 export type ActionResult = { success: true } | { error: string };
@@ -160,65 +159,8 @@ export async function saveMeetingAsTemplate(meetingId: string): Promise<ActionRe
   if (denied) return denied;
 
   const supabase = await createClient();
-  const [meeting, meetingWithType] = await Promise.all([getMeetingById(meetingId), getMeetingWithType(meetingId)]);
-  if (!meeting || !meetingWithType) return { error: "Could not load this meeting." };
-
-  const isSacrament = meeting.meetingType === "sacrament-meeting";
-  let formatKey: string | null = null;
-  if (isSacrament) {
-    const { data: planning } = await supabase
-      .from("sacrament_planning")
-      .select("special_format")
-      .eq("meeting_id", meetingId)
-      .maybeSingle();
-    formatKey = (planning as { special_format: string | null } | null)?.special_format ?? "standard";
-  }
-
-  const { data: currentElements } = await supabase
-    .from("meeting_planned_elements")
-    .select("element_id, sort_order, slot_count")
-    .eq("meeting_id", meetingId);
-
-  let deleteTemplates = supabase
-    .from("meeting_templates")
-    .delete()
-    .eq("meeting_type_id", meetingWithType.meetingTypeId);
-  deleteTemplates = formatKey ? deleteTemplates.eq("format_key", formatKey) : deleteTemplates.is("format_key", null);
-  const { error: deleteError } = await deleteTemplates;
-  if (deleteError) return { error: deleteError.message };
-
-  if (currentElements && currentElements.length > 0) {
-    const { error: insertError } = await supabase.from("meeting_templates").insert(
-      currentElements.map((row) => ({
-        meeting_type_id: meetingWithType.meetingTypeId,
-        format_key: formatKey,
-        element_id: row.element_id,
-        sort_order: row.sort_order,
-        slot_count: row.slot_count,
-      }))
-    );
-    if (insertError) return { error: insertError.message };
-  }
-
-  if (isSacrament && formatKey) {
-    const { data: currentItems } = await supabase
-      .from("sacrament_program_items")
-      .select("item_key, sort_order")
-      .eq("meeting_id", meetingId);
-
-    const { error: deleteItemsError } = await supabase
-      .from("sacrament_program_templates")
-      .delete()
-      .eq("format_key", formatKey);
-    if (deleteItemsError) return { error: deleteItemsError.message };
-
-    if (currentItems && currentItems.length > 0) {
-      const { error: insertItemsError } = await supabase
-        .from("sacrament_program_templates")
-        .insert(currentItems.map((row) => ({ format_key: formatKey, item_key: row.item_key, sort_order: row.sort_order })));
-      if (insertItemsError) return { error: insertItemsError.message };
-    }
-  }
+  const { error } = await supabase.rpc("edit_meeting_template", { p_action: "publish", p_meeting_id: meetingId });
+  if (error) return { error: error.message };
 
   revalidatePath(`/meetings/${meetingId}/template`);
   revalidatePath(`/meetings/${meetingId}/planning`);

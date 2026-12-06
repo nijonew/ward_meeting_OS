@@ -69,6 +69,7 @@ export function CollaborativeMeeting({ id, planning = false }: { id: string; pla
     <section className="flex flex-col gap-6">
       <div>
         <h1 className="font-display text-3xl">{meeting.title}</h1>
+        {planning && data.canPlan && meeting.stage !== "archived" && <Link to="/meetings/$id/template" params={{ id }} className="w-fit underline">Edit agenda elements</Link>}
         <p>{formatAnnouncementDate(meeting.date)}{meeting.cancelled && " · Cancelled"}</p>
       </div>
       {data.canPlan && meeting.stage !== "archived" && !planning && (
