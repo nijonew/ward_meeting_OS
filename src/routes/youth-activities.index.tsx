@@ -1,6 +1,7 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
-import { activityPages, youthActivityAccessQuery } from "@/src/features/youth-activities/youth-activity-view.queries";
+import { youthActivityAccessQuery } from "@/src/features/youth-activities/youth-activity-view.queries";
+import { YouthActivityLinks, youthActivityLinkClass } from "@/src/features/youth-activities/youth-activity-links";
 import { youthActivitySearch } from "@/src/features/youth-activities/youth-activities.functions";
 
 export const Route = createFileRoute("/youth-activities/")({
@@ -21,12 +22,9 @@ function YouthActivityIndex() {
       <h1 className="font-display text-3xl">Youth activities</h1>
       {data.status !== "ready" ? <p>An admin needs to verify your account before you can see youth activities.</p> : (
         <ul className="grid gap-2">
-          {Object.entries(activityPages).map(([view, { title }]) => (
-            <li key={view}><Link to="/youth-activities/$view" params={{ view }} search={search}
-              className="block rounded border border-rule bg-surface p-3">{title}</Link></li>
-          ))}
+          <YouthActivityLinks readonly={search.readonly} />
           {data.canManage && !search.readonly && (
-            <li><Link to="/youth-activities/manage" className="block rounded border border-rule bg-surface p-3">Manage youth activities</Link></li>
+            <li><Link to="/youth-activities/manage" className={youthActivityLinkClass}>Manage youth activities</Link></li>
           )}
         </ul>
       )}
