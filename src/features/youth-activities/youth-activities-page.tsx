@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { ActivitiesTable } from "@/components/youth-activities/ActivitiesTable";
 import { AddActivityForm } from "@/components/youth-activities/AddActivityForm";
 import type { ActivityView } from "@/lib/data/activity-view-data";
-import { changeYouthActivity } from "./youth-activities.functions";
+import { changeYouthActivity, getYouthActivityView } from "./youth-activities.functions";
 
 import { activityPages, viewQuery } from "./youth-activity-view.queries";
 
