@@ -1,4 +1,4 @@
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ColumnResizeHandle } from "@/components/ColumnResizeHandle";
 import { YOUTH_DEVELOPMENT_CATEGORIES } from "@/lib/data/youth-activity-constants";
@@ -36,18 +36,6 @@ const MIN_COLUMN_WIDTH = 72;
  *  trailing action column. */
 const DELETE_COLUMN_WIDTH = 110;
 
-/**
- * Delete this class's own individual activity row, 2026-10-16 (the
- * user's own report: "I am not seeing where I have the ability to
- * delete a youth activity whether it is combined or not"). Only ever
- * rendered for a row this class actually owns (`!row.isCombined` --
- * see `deleteClassActivity`'s own comment for why a Combined-sourced
- * line can't be deleted from here). A plain `type="button"` +
- * `useTransition` call, same reasoning as every other per-row action
- * button in this app's grids -- this sits inside the grid's own
- * wrapping `<form>`, and a real submit button would trigger Save All
- * Changes instead.
- */
 function DeleteClassActivityButton({
   activityId,
   label,
@@ -63,20 +51,14 @@ function DeleteClassActivityButton({
   onDeleted: () => void;
   remove: (id: string) => Promise<{ success?: true; error?: string }>;
 }) {
-  const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
+  const deletion = useMutation({
+    mutationFn: () => remove(activityId),
+    onSuccess: (result) => { if (result.success) onDeleted(); },
+  });
+  const error = deletion.data?.error ?? (deletion.isError ? "Could not delete the activity." : null);
 
   const onClick = () => {
-    if (!window.confirm(`Permanently delete "${label}"? This cannot be undone.`)) return;
-    setError(null);
-    startTransition(async () => {
-      const result = await remove(activityId);
-      if (result.error) {
-        setError(result.error);
-        return;
-      }
-      onDeleted();
-    });
+    if (window.confirm(`Permanently delete "${label}"? This cannot be undone.`)) deletion.mutate();
   };
 
   return (
@@ -84,10 +66,10 @@ function DeleteClassActivityButton({
       <button
         type="button"
         onClick={onClick}
-        disabled={pending}
+        disabled={deletion.isPending}
         className="text-xs text-danger/70 hover:text-danger disabled:opacity-50"
       >
-        {pending ? "Deleting..." : "Delete"}
+        {deletion.isPending ? "Deleting..." : "Delete"}
       </button>
       {error && <span className="text-[10px] text-danger">{error}</span>}
     </div>
