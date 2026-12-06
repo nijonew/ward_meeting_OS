@@ -149,6 +149,9 @@ test("Start serves public announcements and account routes", async (t) => {
   const cancellationWrites = [];
   let scheduleRule = null;
   const generatedMeetings = [];
+  const priorAgendaId = "e10ab5f0-a35f-4704-94bf-e00d200034fe";
+  const agendaStructureEdits = [];
+  let canEditCouncilAgenda = false;
   let councilFeature = "ward_council_viewing";
   let councilStage = "planning";
   const upstream = createServer(async (req, res) => {
@@ -677,7 +680,18 @@ test("Start serves public announcements and account routes", async (t) => {
       res.end(JSON.stringify([{ slug: "ward-council", name: "Fixture Ward Council" }]));
       return;
     }
+    if (url.pathname === "/rest/v1/rpc/edit_collaborative_agenda") {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      agendaStructureEdits.push(JSON.parse(Buffer.concat(chunks).toString()));
+      res.end("null");
+      return;
+    }
     if (url.pathname === "/rest/v1/agenda_items") {
+      if (url.searchParams.get("select") === "id,title,meetings!inner(date)") {
+        res.end(JSON.stringify([{ id: priorAgendaId, title: "Fixture earlier agenda", meetings: { date: "2026-11-29" } }]));
+        return;
+      }
       if (url.searchParams.get("meeting_id") === "is.null") {
         if (req.method === "PATCH" && !agendaAssignments.length) {
           const chunks = [];
@@ -870,7 +884,7 @@ test("Start serves public announcements and account routes", async (t) => {
         res.end(JSON.stringify([{ id: historyPersonId, name: "Fixture history speaker", age_group: "adult", speaking_note: "Fixture note" }]));
         return;
       }
-      const featureKeys = [canPlan ? "sacrament_planning" : null, canConduct ? "sacrament_conducting" : null, canManageSchedule ? "meeting_schedule" : null, canManageCancellations ? "meeting_cancellations" : null, canAddAnnouncement ? "announcement_adding" : null, canManageAnnouncements ? "announcement_management" : null, canAdminAnnouncements ? "table_admin_announcements" : null, canEnterMusic ? "sacrament_music" : null, canSeeHistory ? "speaker_prayer_history" : null, canSendMeetingReminders ? "meeting_reminder_email" : null, canManageCallings ? "callings_roster" : null, ...peopleAdminGrants, canManageRotations ? "rotations" : null, canPlanCallings ? "calling_planning" : null, canManageRabnm ? "sacrament_rabnm" : null, canAdminTemplates ? "meeting_templates_admin" : null, canTeachDeacons ? "teaching_schedule_deacons" : null, canManageWardEvents ? "ward_event_planning" : null, canManageYouthActivities ? "youth_activity_planning" : null, councilFeature].filter(Boolean);
+      const featureKeys = [canPlan ? "sacrament_planning" : null, canConduct ? "sacrament_conducting" : null, canManageSchedule ? "meeting_schedule" : null, canManageCancellations ? "meeting_cancellations" : null, canAddAnnouncement ? "announcement_adding" : null, canManageAnnouncements ? "announcement_management" : null, canAdminAnnouncements ? "table_admin_announcements" : null, canEnterMusic ? "sacrament_music" : null, canSeeHistory ? "speaker_prayer_history" : null, canSendMeetingReminders ? "meeting_reminder_email" : null, canManageCallings ? "callings_roster" : null, ...peopleAdminGrants, canManageRotations ? "rotations" : null, canPlanCallings ? "calling_planning" : null, canManageRabnm ? "sacrament_rabnm" : null, canAdminTemplates ? "meeting_templates_admin" : null, canTeachDeacons ? "teaching_schedule_deacons" : null, canManageWardEvents ? "ward_event_planning" : null, canManageYouthActivities ? "youth_activity_planning" : null, canEditCouncilAgenda ? "ward_council_agenda_items" : null, councilFeature].filter(Boolean);
       res.end(JSON.stringify([{ id: "fixture-person", name: "Fixture Member",
         callings: [{ active: true, calling_features: featureKeys.map((feature_key) => ({ feature_key })) }],
       }]));
@@ -1622,6 +1636,23 @@ test("Start serves public announcements and account routes", async (t) => {
     const reset = requests.find(({ url }) => url.pathname === "/auth/v1/recover");
     assert.equal(reset?.url.searchParams.get("redirect_to"),
       "https://ward-fixture.example/auth/callback?next=%2Fauth%2Fupdate-password");
+    const carryAgendaItem = () => rpc("editCollaborativeAgendaStructure", {
+      meetingId: councilId, action: "carry", sourceId: priorAgendaId,
+    });
+    councilFeature = "ward_council_planning";
+    assert.match(await (await carryAgendaItem()).text(), /edit this agenda/);
+    assert.deepEqual(agendaStructureEdits, []);
+    canEditCouncilAgenda = true;
+    const agendaPlanning = await (await openMeetingTool(`meetings/${councilId}/planning`)).text();
+    assert.match(agendaPlanning, /Fixture earlier agenda/);
+    assert.match(agendaPlanning, /Copy to this agenda/);
+    assert.equal((await carryAgendaItem()).status, 200);
+    assert.deepEqual(agendaStructureEdits, [{
+      p_meeting_id: councilId, p_action: "carry", p_source_id: priorAgendaId,
+    }]);
+    canEditCouncilAgenda = false;
+    councilFeature = "ward_council_viewing";
+
     const historyPage = (suffix = "") => app.fetch(new Request(`http://localhost/speaker-prayer-history${suffix}`, { headers: { Cookie: cookie } }));
     const historyChange = (fields) => rpc("changeAssignmentHistory", fields);
     const addHistory = (date) => historyChange({ action: "add", personId: historyPersonId, role: "speaker", date, notes: "Fixture assignment" });

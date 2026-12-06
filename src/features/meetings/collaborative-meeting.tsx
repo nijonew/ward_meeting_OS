@@ -1,8 +1,13 @@
+import type { ReactNode } from "react";
+import { DragReorderGroup } from "@/components/drag-reorder/DragReorderGroup";
+import { DragHandle } from "@/components/drag-reorder/DragHandle";
+import { useSortableRow } from "@/lib/hooks/use-sortable-row";
+import { reorderProgram } from "./optimistic-program-order";
 import { ConductingRowList } from "@/components/planning/ConductingRowList";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, Navigate } from "@tanstack/react-router";
 import { formatAnnouncementDate } from "@/lib/data/announcement-schedule";
-import { addCollaborativeActionItem, saveCollaborativeNotes, setCollaborativeActionItem, updateCollaborativeAgenda, type CollaborativeAgendaUpdate } from "./collaborative.functions";
+import { addCollaborativeActionItem, editCollaborativeAgendaStructure, saveCollaborativeNotes, setCollaborativeActionItem, updateCollaborativeAgenda, type CollaborativeAgendaUpdate } from "./collaborative.functions";
 import { collaborativeQuery, meetingKey } from "./meeting.queries";
 
 export function CollaborativeMeeting({ id, planning = false }: { id: string; planning?: boolean }) {
@@ -22,6 +27,27 @@ export function CollaborativeMeeting({ id, planning = false }: { id: string; pla
       if (result.error) throw new Error(result.error);
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: meetingKey(id) }),
+  });
+
+  const structure = useMutation({
+    mutationFn: (input: Parameters<typeof editCollaborativeAgendaStructure>[0]["data"]) =>
+      editCollaborativeAgendaStructure({ data: input }),
+    onMutate: async (input) => {
+      if (input.action !== "reorder") return;
+      await queryClient.cancelQueries({ queryKey: query.queryKey, exact: true });
+      const previous = queryClient.getQueryData(query.queryKey);
+      if (previous?.status !== "ready") return;
+      const updated = queryClient.setQueryData<typeof previous>(query.queryKey, {
+        ...previous, agenda: reorderProgram(previous.agenda, input.order),
+      });
+      return { previous, updated };
+    },
+    onSettled: async (result, error, _input, snapshot) => {
+      if ((error || result?.error) && snapshot && queryClient.getQueryData(query.queryKey) === snapshot.updated) {
+        queryClient.setQueryData(query.queryKey, snapshot.previous);
+      }
+      await queryClient.invalidateQueries({ queryKey: meetingKey(id) });
+    },
   });
 
   const toggle = useMutation({
@@ -84,6 +110,9 @@ export function CollaborativeMeeting({ id, planning = false }: { id: string; pla
   if (data.status !== "ready") return <p>This meeting isn’t available to view.</p>;
 
   const { meeting, notes } = data;
+  const canReorder = planning && data.canManageAgenda;
+  const agendaIds = data.agenda.map(({ id }) => id);
+  const items = new Map(data.agenda.map((item) => [item.id, item]));
   return (
     <section className="flex flex-col gap-6">
       <div>
@@ -97,44 +126,70 @@ export function CollaborativeMeeting({ id, planning = false }: { id: string; pla
       <section className="grid gap-2">
         <h2 className="font-display text-xl">Agenda items</h2>
         <Link className="w-fit underline" to="/submit/agenda-item">Submit an agenda item</Link>
-        {data.agenda.length === 0 ? <p>No agenda items.</p> : (
-          <ul className="grid gap-2">
-            {data.agenda.map((item) => (
-              <li key={item.id} className="rounded border border-rule bg-surface p-3">
-                <h3 className="font-semibold">{item.title}</h3>
-                {item.body && <p className="whitespace-pre-wrap">{item.body}</p>}
-                {planning && data.canChangeAgendaStatus && (
-                  <div className="flex flex-wrap gap-3">
-                    {(["published", "archived"] as const).map((status) => (
-                      <button key={status} className="underline" type="button"
-                        disabled={updateAgenda.isPending || item.status === status}
-                        onClick={() => updateAgenda.mutate({ meetingId: id, itemId: item.id, field: "status", value: status })}>
-                        {status === "published" ? "Publish" : "Archive"}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                {data.canEditNotes ? (
-                  <form className="grid gap-2" onSubmit={(event) => {
-                    event.preventDefault();
-                    const value = new FormData(event.currentTarget).get("notes");
-                    if (typeof value === "string") {
-                      updateAgenda.mutate({ meetingId: id, itemId: item.id, field: "notes", value });
-                    }
-                  }}>
-                    <label className="grid gap-1">
-                      Discussion notes
-                      <textarea name="notes" className="rounded border border-rule bg-surface p-2" defaultValue={item.notes ?? ""} />
-                    </label>
-                    <button className="justify-self-start underline" disabled={updateAgenda.isPending}>Save discussion notes</button>
-                  </form>
-                ) : item.notes && <p className="whitespace-pre-wrap">{item.notes}</p>}
-                {updateAgenda.variables?.itemId === item.id && (updateAgenda.data?.error || updateAgenda.isError) && (
-                  <p role="alert">{updateAgenda.data?.error ?? "Could not update this agenda item."}</p>
-                )}
-              </li>
-            ))}
-          </ul>
+        {canReorder && data.pastAgenda.length > 0 && (
+          <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => {
+            event.preventDefault();
+            const sourceId = new FormData(event.currentTarget).get("source");
+            if (typeof sourceId === "string" && sourceId && !structure.isPending) {
+              structure.mutate({ meetingId: id, action: "carry", sourceId });
+            }
+          }}>
+            <label className="grid gap-1">Past agenda item
+              <select name="source" required defaultValue="" className="rounded border border-rule bg-paper p-2">
+                <option value="">Choose an item</option>
+                {data.pastAgenda.map(({ id, title, date }) =>
+                  <option value={id} key={id}>{title}{date ? `, ${formatAnnouncementDate(date)}` : ""}</option>)}
+              </select>
+            </label>
+            <button type="submit" disabled={structure.isPending} className="rounded border border-rule p-2">Copy to this agenda</button>
+          </form>
+        )}
+        {(structure.data?.error || structure.isError) &&
+          <p role="alert" className="text-danger">{structure.data?.error ?? "Could not update the agenda."}</p>}
+        {!agendaIds.length ? <p>No agenda items.</p> : (
+          <DragReorderGroup ids={agendaIds} optimistic={false} onReorder={(order) => {
+            if (canReorder && !structure.isPending) structure.mutate({ meetingId: id, action: "reorder", expected: agendaIds, order });
+          }}>
+            {(order) => <ul className="grid gap-2">
+              {order.map((itemId) => {
+                const item = items.get(itemId);
+                if (!item) return null;
+                return <AgendaListItem key={item.id} id={item.id} canReorder={canReorder} busy={structure.isPending}>
+                  <h3 className="font-semibold">{item.title}</h3>
+                  {item.body && <p className="whitespace-pre-wrap">{item.body}</p>}
+                  {planning && data.canChangeAgendaStatus && (
+                    <div className="flex flex-wrap gap-3">
+                      {(["published", "archived"] as const).map((status) => (
+                        <button key={status} className="underline" type="button"
+                          disabled={updateAgenda.isPending || item.status === status}
+                          onClick={() => updateAgenda.mutate({ meetingId: id, itemId: item.id, field: "status", value: status })}>
+                          {status === "published" ? "Publish" : "Archive"}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {data.canEditNotes ? (
+                    <form className="grid gap-2" onSubmit={(event) => {
+                      event.preventDefault();
+                      const value = new FormData(event.currentTarget).get("notes");
+                      if (typeof value === "string") {
+                        updateAgenda.mutate({ meetingId: id, itemId: item.id, field: "notes", value });
+                      }
+                    }}>
+                      <label className="grid gap-1">
+                        Discussion notes
+                        <textarea name="notes" className="rounded border border-rule bg-surface p-2" defaultValue={item.notes ?? ""} />
+                      </label>
+                      <button className="justify-self-start underline" disabled={updateAgenda.isPending}>Save discussion notes</button>
+                    </form>
+                  ) : item.notes && <p className="whitespace-pre-wrap">{item.notes}</p>}
+                  {updateAgenda.variables?.itemId === item.id && (updateAgenda.data?.error || updateAgenda.isError) && (
+                    <p role="alert">{updateAgenda.data?.error ?? "Could not update this agenda item."}</p>
+                  )}
+                </AgendaListItem>;
+              })}
+            </ul>}
+          </DragReorderGroup>
         )}
       </section>
       {data.canReadNotes && (
@@ -212,5 +267,18 @@ export function CollaborativeMeeting({ id, planning = false }: { id: string; pla
         </section>
       )}
     </section>
+  );
+}
+
+
+function AgendaListItem({ id, canReorder, busy, children }: {
+  id: string; canReorder: boolean; busy: boolean; children: ReactNode;
+}) {
+  const { rowProps, handleProps } = useSortableRow(id);
+  return (
+    <li {...rowProps} className="flex items-start gap-2 rounded border border-rule bg-surface p-3">
+      {canReorder && <DragHandle {...handleProps} disabled={busy} />}
+      <div className="min-w-0 flex-1">{children}</div>
+    </li>
   );
 }

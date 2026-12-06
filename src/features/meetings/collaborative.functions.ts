@@ -29,6 +29,7 @@ async function readCollaborativeAccess(id: string) {
     ...context,
     canPlan,
     canChangeAgendaStatus,
+    canManageAgenda: meeting.stage !== "archived" && hasFeature(profile, meetingFeature(meeting.slug, "agenda_items")),
     canEditNotes,
     canReadNotes,
     bishopric: meeting.slug === "bishopric-meeting",
@@ -49,13 +50,13 @@ export const getCollaborativeMeeting = createServerFn({ method: "GET" })
     }
     if (access.status !== "ready") return access;
 
-    const { supabase, meeting, canEditNotes, canReadNotes, canPlan, canChangeAgendaStatus, bishopric } = access;
+    const { supabase, meeting, canEditNotes, canReadNotes, canPlan, canChangeAgendaStatus, canManageAgenda, bishopric } = access;
     const agendaTable = supabase.from("agenda_items");
     const agendaRequest = (canReadNotes
       ? agendaTable.select("id, title, body, status, notes")
       : agendaTable.select("id, title, body, status"))
-      .eq("meeting_id", id).order("sort_order").order("created_at");
-    const [agenda, notes, actionItems, assignees] = await Promise.all([
+      .eq("meeting_id", id).order("sort_order").order("created_at").order("id");
+    const [agenda, notes, actionItems, assignees, past] = await Promise.all([
       agendaRequest,
       !canReadNotes ? null : bishopric
         ? supabase.from("bishopric_minutes").select("notes:minutes_body, next_meeting_date").eq("meeting_id", id).maybeSingle()
@@ -65,8 +66,11 @@ export const getCollaborativeMeeting = createServerFn({ method: "GET" })
           .eq("meeting_id", id).order("completed").order("due_date")
         : null,
       canEditNotes && bishopric ? readMeetingAttendees(supabase, meeting.typeId) : [],
+      canManageAgenda ? supabase.from("agenda_items").select("id,title,meetings!inner(date)")
+        .eq("meetings.meeting_type_id", meeting.typeId).lt("meetings.date", meeting.date)
+        .order("meetings(date)", { ascending: false }).order("id").limit(30) : null,
     ]);
-    if (agenda.error || notes?.error || actionItems?.error) throw new Error("Could not load this meeting’s agenda.");
+    if (agenda.error || notes?.error || actionItems?.error || past?.error) throw new Error("Could not load this meeting’s agenda.");
 
     return {
       status: "ready",
@@ -75,6 +79,10 @@ export const getCollaborativeMeeting = createServerFn({ method: "GET" })
       canReadNotes,
       canPlan,
       canChangeAgendaStatus,
+      canManageAgenda,
+      pastAgenda: past?.data.map(({ id, title, meetings }) => ({
+        id, title, date: (Array.isArray(meetings) ? meetings[0]?.date : (meetings as { date?: string } | null)?.date) ?? null,
+      })) ?? [],
       bishopric,
       agenda: agenda.data.map((item) => ({ ...item, notes: canReadNotes && "notes" in item ? item.notes : null })),
       notes: notes?.data ?? null,
@@ -173,4 +181,29 @@ export const addCollaborativeActionItem = createServerFn({ method: "POST" })
     const { error } = await access.supabase.from("meeting_action_items")
       .insert({ meeting_id: meetingId, description, assigned_to_id: person, due_date: date });
     return error ? { error: "Could not add this action item." } : { success: true };
+  });
+
+
+type AgendaStructureEdit = { meetingId: string } & (
+  { action: "carry"; sourceId: string } |
+  { action: "reorder"; expected: string[]; order: string[] }
+);
+
+export const editCollaborativeAgendaStructure = createServerFn({ method: "POST" })
+  .validator((input: AgendaStructureEdit) => {
+    if (!isMeetingId(input?.meetingId)) throw new Error("Invalid meeting.");
+    if (input.action === "carry" && isMeetingId(input.sourceId)) return input;
+    if (input.action === "reorder" && Array.isArray(input.expected) && Array.isArray(input.order) &&
+      input.expected.every(isMeetingId) && input.order.every(isMeetingId)) return input;
+    throw new Error("Invalid agenda change.");
+  })
+  .handler(async ({ data: edit }) => {
+    const access = await readCollaborativeAccess(edit.meetingId);
+    if (access.status !== "ready" || !access.canManageAgenda) return { error: "You can’t edit this agenda." };
+
+    const { error } = await access.supabase.rpc("edit_collaborative_agenda", {
+      p_meeting_id: edit.meetingId, p_action: edit.action,
+      ...(edit.action === "carry" ? { p_source_id: edit.sourceId } : { p_expected: edit.expected, p_order: edit.order }),
+    });
+    return error ? { error: error.message } : { success: true };
   });
