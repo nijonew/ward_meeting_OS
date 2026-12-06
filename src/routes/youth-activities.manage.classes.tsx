@@ -14,9 +14,9 @@ function classQuery(search: ReturnType<typeof classActivitySearch>) {
 export const Route = createFileRoute("/youth-activities/manage/classes")({
   validateSearch: classActivitySearch,
   loaderDeps: ({ search }) => search,
-  loader: async ({ deps, context }) => {
+  loader: async ({ location, deps, context }) => {
     const data = await context.queryClient.fetchQuery(classQuery(deps));
-    if (data.status === "signed-out") throw redirect({ to: "/login", search: { error: undefined } });
+    if (data.status === "signed-out") throw redirect({ to: "/login", search: { next: location.href } });
     if (data.status === "missing") throw notFound();
     if (data.status === "ready") context.queryClient.setQueryData(["class-activity-grid", deps.class, data.through], data.rows);
   },

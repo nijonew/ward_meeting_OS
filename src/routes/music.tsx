@@ -10,9 +10,9 @@ const grid = { workspace: "music", table: "sacrament_music" } as const;
 const peopleQuery = queryOptions({ queryKey: ["music-people"], queryFn: () => getMusicPeople() });
 
 export const Route = createFileRoute("/music")({
-  loader: async ({ context }) => {
+  loader: async ({ location, context }) => {
     const data = await loadAdminGrid(context.queryClient, grid);
-    if (data.status === "signed-out") throw redirect({ to: "/login", search: { error: undefined } });
+    if (data.status === "signed-out") throw redirect({ to: "/login", search: { next: location.href } });
     if (data.status === "ready") await context.queryClient.fetchQuery(peopleQuery);
   },
   component: MusicWorkspace,

@@ -21,9 +21,9 @@ import { collaborativeQuery, meetingKey, planningQuery } from "../features/meeti
 import { reorderProgram } from "../features/meetings/optimistic-program-order";
 
 export const Route = createFileRoute("/meetings/$id/planning")({
-  loader: async ({ params, context }) => {
+  loader: async ({ location, params, context }) => {
     const result = await context.queryClient.fetchQuery(planningQuery(params.id));
-    if (result.status === "signed-out") throw redirect({ to: "/login", search: { error: undefined } });
+    if (result.status === "signed-out") throw redirect({ to: "/login", search: { next: location.href } });
     if (result.status === "missing") throw notFound();
     if (result.status === "public") throw redirect({ to: "/meetings/$id/public", params });
     if (result.status === "conducting") throw redirect({ to: "/meetings/$id/conducting", params });

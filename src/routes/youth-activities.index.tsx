@@ -5,9 +5,9 @@ import { youthActivitySearch } from "@/src/features/youth-activities/youth-activ
 
 export const Route = createFileRoute("/youth-activities/")({
   validateSearch: youthActivitySearch,
-  loader: async ({ context }) => {
+  loader: async ({ location, context }) => {
     const data = await context.queryClient.fetchQuery(youthActivityAccessQuery);
-    if (data.status === "signed-out") throw redirect({ to: "/login", search: { error: undefined } });
+    if (data.status === "signed-out") throw redirect({ to: "/login", search: { next: location.href } });
   },
   component: YouthActivityIndex,
 });

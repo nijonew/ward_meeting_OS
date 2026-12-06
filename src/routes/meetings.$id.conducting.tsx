@@ -5,9 +5,9 @@ import { formatAnnouncementDate } from "@/lib/data/announcement-schedule";
 import { conductingQuery } from "../features/meetings/meeting.queries";
 
 export const Route = createFileRoute("/meetings/$id/conducting")({
-  loader: async ({ context, params }) => {
+  loader: async ({ location, context, params }) => {
     const result = await context.queryClient.fetchQuery(conductingQuery(params.id));
-    if (result.status === "signed-out") throw redirect({ to: "/login", search: { error: undefined } });
+    if (result.status === "signed-out") throw redirect({ to: "/login", search: { next: location.href } });
     if (result.status === "denied") throw redirect({ to: "/meetings/$id/public", params });
     if (result.status === "missing") throw notFound();
   },

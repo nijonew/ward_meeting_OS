@@ -7,9 +7,9 @@ import { useYouthScheduleChange, youthManagementQuery } from "@/src/features/you
 
 const query = youthManagementQuery("rotations");
 export const Route = createFileRoute("/youth-activities/manage/rotations")({
-  loader: async ({ context }) => {
+  loader: async ({ location, context }) => {
     const data = await context.queryClient.fetchQuery(query);
-    if (data.status === "signed-out") throw redirect({ to: "/login", search: { error: undefined } });
+    if (data.status === "signed-out") throw redirect({ to: "/login", search: { next: location.href } });
   },
   component: YouthRotations,
 });

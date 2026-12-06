@@ -7,7 +7,7 @@ import { PeopleAdminDenied, PeopleAdminPage, usePeopleAdminWrite } from "@/src/f
 import { loadPeopleAdmin, peopleAdminQuery } from "@/src/features/admin/people-admin.queries";
 
 export const Route = createFileRoute("/admin/verify-logins")({
-  loader: async ({ context }) => { await loadPeopleAdmin(context.queryClient, "verify"); },
+  loader: async ({ location, context }) => { await loadPeopleAdmin(context.queryClient, "verify", location.href); },
   component: VerifyLogins,
 });
 

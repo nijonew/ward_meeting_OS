@@ -6,9 +6,9 @@ import { refreshCallingPlanning } from "@/src/features/callings/planning.queries
 import { callingRosterQuery } from "@/src/features/callings/roster.queries";
 
 export const Route = createFileRoute("/callings/")({
-  loader: async ({ context }) => {
+  loader: async ({ location, context }) => {
     const data = await context.queryClient.fetchQuery(callingRosterQuery);
-    if (data.status === "signed-out") throw redirect({ to: "/login", search: { error: undefined } });
+    if (data.status === "signed-out") throw redirect({ to: "/login", search: { next: location.href } });
   },
   component: Callings,
 });

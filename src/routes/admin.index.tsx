@@ -5,9 +5,9 @@ import { getAdminTableIndex } from "@/src/features/admin/admin-grid.functions";
 const tablesQuery = queryOptions({ queryKey: ["admin-tables"], queryFn: () => getAdminTableIndex() });
 
 export const Route = createFileRoute("/admin/")({
-  loader: async ({ context }) => {
+  loader: async ({ location, context }) => {
     const data = await context.queryClient.fetchQuery(tablesQuery);
-    if (data.status === "signed-out") throw redirect({ to: "/login", search: { error: undefined } });
+    if (data.status === "signed-out") throw redirect({ to: "/login", search: { next: location.href } });
   },
   component: AdminTables,
 });

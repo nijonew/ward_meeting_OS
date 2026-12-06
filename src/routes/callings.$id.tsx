@@ -3,9 +3,9 @@ import { createFileRoute, Link, notFound, redirect } from "@tanstack/react-route
 import { callingQuery } from "@/src/features/callings/roster.queries";
 
 export const Route = createFileRoute("/callings/$id")({
-  loader: async ({ context, params }) => {
+  loader: async ({ location, context, params }) => {
     const data = await context.queryClient.fetchQuery(callingQuery(params.id));
-    if (data.status === "signed-out") throw redirect({ to: "/login", search: { error: undefined } });
+    if (data.status === "signed-out") throw redirect({ to: "/login", search: { next: location.href } });
     if (data.status === "ready" && !data.calling) throw notFound();
   },
   component: Calling,

@@ -9,9 +9,9 @@ const optionsQuery = queryOptions({ queryKey: ["agenda-submission-options"], que
 const fieldClass = "rounded border border-rule bg-surface px-3 py-2 text-base";
 
 export const Route = createFileRoute("/submit/agenda-item")({
-  loader: async ({ context }) => {
+  loader: async ({ location, context }) => {
     const options = await context.queryClient.fetchQuery(optionsQuery);
-    if (options.status === "signed-out") throw redirect({ to: "/login", search: { error: undefined } });
+    if (options.status === "signed-out") throw redirect({ to: "/login", search: { next: location.href } });
   },
   component: AgendaSubmission,
 });

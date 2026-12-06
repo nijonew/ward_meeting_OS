@@ -7,7 +7,7 @@ export const Route = createFileRoute("/admin/feature-callings")({
     feature: typeof search.feature === "string" ? search.feature : undefined,
   }),
   loaderDeps: ({ search }) => search,
-  loader: ({ context, deps }) => loadCallingGrants(context.queryClient, "feature", deps.feature),
+  loader: ({ location, context, deps }) => loadCallingGrants(context.queryClient, "feature", location.href, deps.feature),
   component: FeatureCallings,
 });
 

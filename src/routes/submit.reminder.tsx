@@ -3,9 +3,9 @@ import { ReminderEditor } from "@/src/features/reminders/reminder-editor";
 import { reminderFormQuery } from "@/src/features/reminders/reminders.queries";
 
 export const Route = createFileRoute("/submit/reminder")({
-  loader: async ({ context }) => {
+  loader: async ({ location, context }) => {
     const data = await context.queryClient.fetchQuery(reminderFormQuery());
-    if (data.status === "signed-out") throw redirect({ to: "/login", search: { error: undefined } });
+    if (data.status === "signed-out") throw redirect({ to: "/login", search: { next: location.href } });
   },
   component: () => <ReminderEditor />,
 });

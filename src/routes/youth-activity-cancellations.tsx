@@ -8,9 +8,9 @@ const windowsQuery = queryOptions({ queryKey: ["youth-cancellation-windows"], qu
 const fieldClass = "rounded border border-rule bg-paper px-2 py-2";
 
 export const Route = createFileRoute("/youth-activity-cancellations")({
-  loader: async ({ context }) => {
+  loader: async ({ location, context }) => {
     const data = await context.queryClient.fetchQuery(windowsQuery);
-    if (data.status === "signed-out") throw redirect({ to: "/login", search: { error: undefined } });
+    if (data.status === "signed-out") throw redirect({ to: "/login", search: { next: location.href } });
   },
   component: YouthCancellations,
 });

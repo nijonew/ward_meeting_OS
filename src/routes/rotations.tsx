@@ -19,9 +19,9 @@ import { rotationSearch, type RotationCommand, type RotationGridEdit } from "@/s
 export const Route = createFileRoute("/rotations")({
   validateSearch: rotationSearch,
   loaderDeps: ({ search }) => search,
-  loader: async ({ context, deps }) => {
+  loader: async ({ location, context, deps }) => {
     const workspace = await context.queryClient.fetchQuery(rotationWorkspaceQuery);
-    if (workspace.status === "signed-out") throw redirect({ to: "/login", search: { error: undefined } });
+    if (workspace.status === "signed-out") throw redirect({ to: "/login", search: { next: location.href } });
     if (workspace.status === "ready") await context.queryClient.fetchQuery(rotationGridQuery(deps));
   },
   component: Rotations,

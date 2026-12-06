@@ -16,9 +16,9 @@ export const mergeComparisonQuery = (keepId: string, removeId: string) => queryO
   queryFn: () => getPeopleMergeComparison({ data: { keepId, removeId } }),
 });
 
-export async function loadPeopleAdmin(client: QueryClient, tool: PeopleAdminTool) {
+export async function loadPeopleAdmin(client: QueryClient, tool: PeopleAdminTool, next: string) {
   const result = await client.fetchQuery(peopleAdminQuery(tool));
-  if (result.status === "signed-out") throw redirect({ to: "/login", search: { error: undefined } });
+  if (result.status === "signed-out") throw redirect({ to: "/login", search: { next } });
   return result;
 }
 

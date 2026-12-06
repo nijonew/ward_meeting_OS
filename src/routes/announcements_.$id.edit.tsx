@@ -3,9 +3,9 @@ import { AnnouncementEditor } from "@/src/features/announcements/announcement-ed
 import { announcementEditorQuery } from "@/src/features/announcements/announcement.queries";
 
 export const Route = createFileRoute("/announcements_/$id/edit")({
-  loader: async ({ context, params }) => {
+  loader: async ({ location, context, params }) => {
     const data = await context.queryClient.fetchQuery(announcementEditorQuery(params.id));
-    if (data.status === "signed-out") throw redirect({ to: "/login", search: { error: undefined } });
+    if (data.status === "signed-out") throw redirect({ to: "/login", search: { next: location.href } });
   },
   component: EditAnnouncement,
 });

@@ -8,9 +8,9 @@ export const Route = createFileRoute("/meeting-reminder-email")({
     meeting: typeof search.meeting === "string" ? search.meeting : undefined,
   }),
   loaderDeps: ({ search }) => ({ meeting: search.meeting }),
-  loader: async ({ context, deps }) => {
+  loader: async ({ location, context, deps }) => {
     const result = await context.queryClient.fetchQuery(reminderMeetingsQuery);
-    if (result.status === "signed-out") throw redirect({ to: "/login", search: { error: undefined } });
+    if (result.status === "signed-out") throw redirect({ to: "/login", search: { next: location.href } });
     if (result.status !== "ready") return;
     const meeting = result.meetings.find(({ id }) => id === deps.meeting) ?? result.meetings[0];
     if (meeting) await context.queryClient.fetchQuery(meetingReminderDraftQuery(meeting.id));

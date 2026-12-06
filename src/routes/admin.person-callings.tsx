@@ -12,7 +12,7 @@ export const Route = createFileRoute("/admin/person-callings")({
   validateSearch: (search: Record<string, unknown>): { person?: string } => ({
     person: typeof search.person === "string" ? search.person : undefined,
   }),
-  loader: async ({ context }) => { await loadPeopleAdmin(context.queryClient, "callings"); },
+  loader: async ({ location, context }) => { await loadPeopleAdmin(context.queryClient, "callings", location.href); },
   component: PersonCallings,
 });
 

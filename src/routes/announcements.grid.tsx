@@ -6,9 +6,9 @@ const table = "announcements";
 const workspace = "announcements";
 
 export const Route = createFileRoute("/announcements/grid")({
-  loader: async ({ context }) => {
+  loader: async ({ location, context }) => {
     const data = await loadAdminGrid(context.queryClient, { table, workspace });
-    if (data.status === "signed-out") throw redirect({ to: "/login", search: { error: undefined } });
+    if (data.status === "signed-out") throw redirect({ to: "/login", search: { next: location.href } });
   },
   component: () => <AdminGrid table={table} workspace={workspace} />,
 });

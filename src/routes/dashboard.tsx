@@ -1,6 +1,6 @@
 import { historyQuery } from "@/src/features/speaker-prayer-history/history.queries";
 import { queryOptions, useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useLocation } from "@tanstack/react-router";
 import { useState } from "react";
 import { assignDashboardAgenda, dashboardSearch, getMeetingDashboard, updateDashboardMeeting, type MeetingDashboardUpdate } from "@/src/features/meetings/dashboard.functions";
 import { meetingDashboardKey, meetingKey } from "@/src/features/meetings/meeting.queries";
@@ -30,6 +30,7 @@ export const Route = createFileRoute("/dashboard")({
 
 function MeetingDashboard() {
   const search = Route.useSearch();
+  const href = useLocation({ select: (location) => location.href });
   const query = dashboardQuery(search);
   const { data } = useSuspenseQuery(query);
   const queryClient = useQueryClient();
@@ -84,7 +85,7 @@ function MeetingDashboard() {
     <section className="grid gap-4">
       <h1 className="font-display text-3xl">{dashboardTitle(search)}</h1>
       {data.status === "signed-out" ? (
-        <Link to="/login" search={{ error: undefined }} className="w-fit underline">Sign in to see meetings</Link>
+        <Link to="/login" search={{ next: href }} className="w-fit underline">Sign in to see meetings</Link>
       ) : (
         <>
           <div className="flex flex-wrap gap-4">

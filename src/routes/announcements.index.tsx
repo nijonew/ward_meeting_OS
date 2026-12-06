@@ -6,9 +6,9 @@ import { announcementInboxQuery, announcementsKey } from "@/src/features/announc
 import { meetingDashboardKey } from "@/src/features/meetings/meeting.queries";
 
 export const Route = createFileRoute("/announcements/")({
-  loader: async ({ context }) => {
+  loader: async ({ location, context }) => {
     const data = await context.queryClient.fetchQuery(announcementInboxQuery);
-    if (data.status === "signed-out") throw redirect({ to: "/login", search: { error: undefined } });
+    if (data.status === "signed-out") throw redirect({ to: "/login", search: { next: location.href } });
   },
   component: AnnouncementsInbox,
 });

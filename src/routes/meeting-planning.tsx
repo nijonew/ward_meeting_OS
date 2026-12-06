@@ -3,9 +3,9 @@ import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { meetingToolsQuery } from "@/src/features/meetings/meeting-tools.queries";
 
 export const Route = createFileRoute("/meeting-planning")({
-  loader: async ({ context }) => {
+  loader: async ({ location, context }) => {
     const data = await context.queryClient.fetchQuery(meetingToolsQuery);
-    if (data.status === "signed-out") throw redirect({ to: "/login", search: { error: undefined } });
+    if (data.status === "signed-out") throw redirect({ to: "/login", search: { next: location.href } });
   },
   component: MeetingPlanning,
 });

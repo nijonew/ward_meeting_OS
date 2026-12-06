@@ -10,9 +10,9 @@ const dates = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: 
 const fieldClass = "rounded border border-rule bg-paper px-3 py-2 text-base";
 
 export const Route = createFileRoute("/meeting-cancellations")({
-  loader: async ({ context }) => {
+  loader: async ({ location, context }) => {
     const data = await context.queryClient.fetchQuery(windowsQuery);
-    if (data.status === "signed-out") throw redirect({ to: "/login", search: { error: undefined } });
+    if (data.status === "signed-out") throw redirect({ to: "/login", search: { next: location.href } });
   },
   head: () => ({ meta: [{ title: "Meeting cancellations" }] }),
   component: MeetingCancellations,

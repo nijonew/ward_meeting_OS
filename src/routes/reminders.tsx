@@ -11,9 +11,9 @@ const labels: Record<ReminderDisplayStatus, string> = {
 const order = Object.keys(labels);
 
 export const Route = createFileRoute("/reminders")({
-  loader: async ({ context }) => {
+  loader: async ({ location, context }) => {
     const data = await context.queryClient.fetchQuery(remindersQuery);
-    if (data.status === "signed-out") throw redirect({ to: "/login", search: { error: undefined } });
+    if (data.status === "signed-out") throw redirect({ to: "/login", search: { next: location.href } });
   },
   component: Reminders,
 });

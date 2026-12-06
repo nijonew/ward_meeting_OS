@@ -12,9 +12,9 @@ const optionsQuery = queryOptions({
 const fieldClass = "rounded border border-rule bg-paper px-3 py-2 text-base";
 
 export const Route = createFileRoute("/meetings/new")({
-  loader: async ({ context }) => {
+  loader: async ({ location, context }) => {
     const options = await context.queryClient.fetchQuery(optionsQuery);
-    if (options.status === "signed-out") throw redirect({ to: "/login", search: { error: undefined } });
+    if (options.status === "signed-out") throw redirect({ to: "/login", search: { next: location.href } });
   },
   head: () => ({ meta: [{ title: "New meeting" }] }),
   component: NewMeeting,

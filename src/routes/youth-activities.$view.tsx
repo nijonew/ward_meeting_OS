@@ -7,10 +7,10 @@ import type { ActivityView } from "@/lib/data/activity-view-data";
 export const Route = createFileRoute("/youth-activities/$view")({
   validateSearch: youthActivitySearch,
   loaderDeps: ({ search }) => search,
-  loader: async ({ context, deps, params }) => {
+  loader: async ({ location, context, deps, params }) => {
     if (!Object.hasOwn(activityPages, params.view)) throw notFound();
     const data = await loadYouthActivityView(context.queryClient, params.view as ActivityView, Boolean(deps.readonly));
-    if (data.status === "signed-out") throw redirect({ to: "/login", search: { error: undefined } });
+    if (data.status === "signed-out") throw redirect({ to: "/login", search: { next: location.href } });
   },
   component: ActivityViewPage,
 });

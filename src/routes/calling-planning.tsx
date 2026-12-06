@@ -19,9 +19,9 @@ export const Route = createFileRoute("/calling-planning")({
       ? search.calling : undefined,
   }),
   loaderDeps: ({ search }) => ({ calling: search.calling }),
-  loader: async ({ context, deps }) => {
+  loader: async ({ location, context, deps }) => {
     const options = await context.queryClient.fetchQuery(callingPlanningOptionsQuery);
-    if (options.status === "signed-out") throw redirect({ to: "/login", search: { error: undefined } });
+    if (options.status === "signed-out") throw redirect({ to: "/login", search: { next: location.href } });
     if (options.status === "ready") await context.queryClient.ensureQueryData(callingPlanningRowsQuery(deps.calling));
   },
   component: CallingPlanning,

@@ -8,9 +8,9 @@ import { meetingDashboardKey } from "@/src/features/meetings/meeting.queries";
 const scheduleQuery = queryOptions({ queryKey: ["meeting-schedule"], queryFn: () => getMeetingSchedule() });
 
 export const Route = createFileRoute("/meeting-schedule")({
-  loader: async ({ context }) => {
+  loader: async ({ location, context }) => {
     const schedule = await context.queryClient.fetchQuery(scheduleQuery);
-    if (schedule.status === "signed-out") throw redirect({ to: "/login", search: { error: undefined } });
+    if (schedule.status === "signed-out") throw redirect({ to: "/login", search: { next: location.href } });
   },
   head: () => ({ meta: [{ title: "Meeting schedule" }] }),
   component: MeetingSchedule,

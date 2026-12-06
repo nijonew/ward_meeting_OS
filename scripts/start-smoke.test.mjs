@@ -1330,7 +1330,25 @@ test("Start serves public announcements and account routes", async (t) => {
     assert.equal(new URL(meetingEntry.headers.get("Location"), meetingUrl).pathname, `/meetings/${editableId}/planning`);
     const planningUrl = `${meetingUrl}/planning`;
     const signedOutPlanning = await app.fetch(new Request(planningUrl));
-    assert.equal(new URL(signedOutPlanning.headers.get("Location"), planningUrl).pathname, "/login");
+    const planningLogin = new URL(signedOutPlanning.headers.get("Location"), planningUrl);
+    assert.equal(planningLogin.pathname, "/login");
+    assert.equal(planningLogin.searchParams.get("next"), `/meetings/${editableId}/planning`);
+    const returnFromLogin = (next) => app.fetch(new Request(`http://localhost/login?next=${encodeURIComponent(next)}`, {
+      headers: { Cookie: cookie },
+    }));
+    const destination = "/dashboard?past=1#meetings";
+    const loginReturn = await returnFromLogin(destination);
+    assert.equal(new URL(loginReturn.headers.get("Location"), planningUrl).href, `http://localhost${destination}`);
+    for (const unsafe of ["https://example.test", "//example.test", "/%2fexample.test", "/\\example.test", "/login", "/auth/callback", "/api/cron/sweep-announcements"]) {
+      const response = await returnFromLogin(unsafe);
+      const location = new URL(response.headers.get("Location"), planningUrl);
+      if (location.href === "http://localhost/login") {
+        const normalized = await app.fetch(new Request(location, { headers: { Cookie: cookie } }));
+        assert.equal(new URL(normalized.headers.get("Location"), planningUrl).href, "http://localhost/");
+      } else {
+        assert.equal(location.href, "http://localhost/");
+      }
+    }
     const planning = await app.fetch(new Request(planningUrl, { headers: { Cookie: cookie } }));
     assert.equal(planning.status, 200);
     const planningHtml = await planning.text();

@@ -4,9 +4,9 @@ import { categories } from "@/src/features/speaker-prayer-history/history-page";
 import { historyAccessQuery } from "@/src/features/speaker-prayer-history/history.queries";
 
 export const Route = createFileRoute("/speaker-prayer-history/")({
-  loader: async ({ context }) => {
+  loader: async ({ location, context }) => {
     const status = await context.queryClient.fetchQuery(historyAccessQuery);
-    if (status === "signed-out") throw redirect({ to: "/login", search: { error: undefined } });
+    if (status === "signed-out") throw redirect({ to: "/login", search: { next: location.href } });
   },
   component: HistoryIndex,
 });

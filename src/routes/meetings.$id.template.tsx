@@ -5,9 +5,9 @@ import { TemplateEditor } from "@/src/features/meetings/template-editor";
 import { meetingAgendaTemplateQuery } from "@/src/features/meetings/templates.queries";
 
 export const Route = createFileRoute("/meetings/$id/template")({
-  loader: async ({ context, params }) => {
+  loader: async ({ location, context, params }) => {
     const result = await context.queryClient.fetchQuery(meetingAgendaTemplateQuery(params.id));
-    if (result.status === "signed-out") throw redirect({ to: "/login", search: { error: undefined } });
+    if (result.status === "signed-out") throw redirect({ to: "/login", search: { next: location.href } });
     if (result.status === "missing") throw notFound();
     if (result.status === "archived") throw redirect({ to: "/meetings/$id/archived", params });
   },

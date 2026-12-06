@@ -9,9 +9,9 @@ import { defaultMeetingTemplateQuery } from "@/src/features/meetings/templates.q
 export const Route = createFileRoute("/admin/meeting-templates")({
   validateSearch: templateSearch,
   loaderDeps: ({ search }) => search,
-  loader: async ({ context, deps }) => {
+  loader: async ({ location, context, deps }) => {
     const result = await context.queryClient.fetchQuery(defaultMeetingTemplateQuery(deps));
-    if (result.status === "signed-out") throw redirect({ to: "/login", search: { error: undefined } });
+    if (result.status === "signed-out") throw redirect({ to: "/login", search: { next: location.href } });
   },
   component: MeetingTemplates,
 });

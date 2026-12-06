@@ -11,8 +11,8 @@ export const Route = createFileRoute("/admin/merge-people")({
     return { keep: id(search.keep), remove: id(search.remove) };
   },
   loaderDeps: ({ search }) => search,
-  loader: async ({ context, deps: { keep, remove } }) => {
-    const data = await loadPeopleAdmin(context.queryClient, "merge");
+  loader: async ({ location, context, deps: { keep, remove } }) => {
+    const data = await loadPeopleAdmin(context.queryClient, "merge", location.href);
     if (data.status === "ready" && keep && remove && keep !== remove) {
       await context.queryClient.fetchQuery(mergeComparisonQuery(keep, remove));
     }

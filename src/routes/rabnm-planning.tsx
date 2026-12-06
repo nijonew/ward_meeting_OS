@@ -6,9 +6,9 @@ import { changeRabnmQueue } from "@/src/features/rabnm/rabnm.functions";
 import { rabnmQueueQuery, refreshRabnm } from "@/src/features/rabnm/rabnm.queries";
 
 export const Route = createFileRoute("/rabnm-planning")({
-  loader: async ({ context }) => {
+  loader: async ({ location, context }) => {
     const data = await context.queryClient.fetchQuery(rabnmQueueQuery);
-    if (data.status === "signed-out") throw redirect({ to: "/login", search: { error: undefined } });
+    if (data.status === "signed-out") throw redirect({ to: "/login", search: { next: location.href } });
   },
   component: RabnmPlanning,
 });
