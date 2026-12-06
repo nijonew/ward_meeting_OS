@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { mutationOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   getCoreRowModel,
   getFilteredRowModel,
@@ -401,7 +401,7 @@ export function CallingPlanningTable({
   // this component already has the shape of (unlike an edited field,
   // which the save mutation merges in directly), so a success just
   // invalidates the query instead of trying to patch the cache by hand.
-  const backfill = useMutation({
+  const backfillOptions = mutationOptions({
     mutationFn: async (callingId: string): Promise<{ error?: string } | void> => {
       const fd = new FormData();
       fd.set("calling_id", callingId);
@@ -411,7 +411,7 @@ export function CallingPlanningTable({
     },
     onSuccess: (result) => result?.error ? undefined : refresh(),
   });
-  const addBackfillCalling = backfill.mutateAsync;
+  const backfill = useMutation(backfillOptions);
 
   /**
    * The "approved" wrinkle on the backfill feature above, 2026-12-03
@@ -453,9 +453,11 @@ export function CallingPlanningTable({
         `${personName} currently holds "${c.name}." There's no row yet to track backfilling it once they're released -- create one now?`
       );
       if (!wantsRow) continue;
-      const result = await addBackfillCalling(c.id);
-      if (result && "error" in result && result.error) {
-        window.alert(`Couldn't create a row for "${c.name}": ${result.error}`);
+      try {
+        const result = await backfill.mutateAsync(c.id);
+        if (result?.error) window.alert(`Couldn't create a row for "${c.name}": ${result.error}`);
+      } catch {
+        window.alert(`Couldn't create a row for "${c.name}". Try again.`);
       }
     }
   };
@@ -952,7 +954,7 @@ export function CallingPlanningTable({
                       onChange={(ids) => setDraft(row.id, "candidate_person_ids", ids)}
                       callingsByPersonId={callingsByPersonId}
                       excludeCallingId={row.calling_id}
-                      onAddBackfillCalling={addBackfillCalling}
+                      backfillMutationOptions={backfillOptions}
                     />
                   </td>
                   <td className="px-2 py-1.5">
