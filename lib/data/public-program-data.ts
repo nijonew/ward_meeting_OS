@@ -62,14 +62,9 @@ export interface RawSacramentData {
 }
 
 /**
- * The actual row-level fetch, parameterized by which Supabase client
- * to use -- shared between the always-live path (the caller's own
- * cookie-based client) and the cached path below (a plain anon-key
- * client, required since `unstable_cache` can't call anything that
- * reads `cookies()`). Every query here is identical to what this file
- * always ran directly inside `getPublicSacramentView` before
- * 2026-11-14 -- only WHERE the client comes from changed, not what's
- * asked for.
+ * Reads program rows with the access granted to the caller's Supabase
+ * client. The server function chooses the session client for planners
+ * and the anonymous client for the public program.
  */
 export async function fetchRawSacramentData(
   meetingId: string,
@@ -147,12 +142,8 @@ export async function fetchRawSacramentData(
 }
 
 /**
- * Builds the finished `PublicSacramentView` from already-fetched raw
- * data -- the one place the actual program-assembly logic lives (item
- * order, hymn URLs, speaker/title resolution, Ward Business), shared
- * by both the live and cached entry points below so there's exactly
- * one implementation of this to ever get wrong, not two that could
- * quietly drift apart.
+ * Assembles the public program from the saved order, hymn links,
+ * speakers, assignments, and Ward Business rows.
  */
 export function assembleView(
   meeting: { title: string; date: string },

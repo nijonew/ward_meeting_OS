@@ -96,3 +96,44 @@ oracleProperty({
   },
   check: (_input, trace, expected) => differs("teaching", "program order", trace[0]?.value, expected) ?? pass,
 });
+
+const publicHymnSlots = [
+  { type: "opening_hymn", slot: null, heading: "Opening Hymn", prefix: "" },
+  { type: "sacrament_hymn", slot: null, heading: "Administration of the Sacrament", prefix: "Sacrament Hymn: " },
+  { type: "intermediate_hymn", slot: "intermediate_hymn", heading: "Intermediate Hymn", prefix: "" },
+  { type: "closing_hymn", slot: null, heading: "Closing Hymn", prefix: "" },
+] as const;
+
+oracleProperty({
+  id: "public-program-hymn-links",
+  owns: ["lib/data/public-program-data.ts#assembleView"],
+  law: {
+    statement: "A hymn on the public program shows the saved hymn number and title, and links to its Music Reference page when there is a link on file.",
+    authority: "The public program hymn link request from November 5, 2026, recorded alongside PublicOrderItem, and migration 101.",
+    limits: "Covers all four hymn positions after music rows have been loaded. The link can be absent from Music Reference.",
+  },
+  histories: publicHymnSlots.flatMap((hymn) => [false, true].map((hasLink) => ({ hymn, hasLink }))),
+  model: ({ hymn, hasLink }) => [{
+    heading: hymn.heading,
+    detail: `${hymn.prefix}71 Hymn for the ward`,
+    url: hasLink ? "https://example.test/hymns/71" : null,
+  }],
+  driver: ({ hymn, hasLink }, observe) => {
+    const raw: RawSacramentData = {
+      specialFormat: "standard", assignments: [], adults: [], youth: [],
+      music: [{
+        id: "hymn", type: hymn.type, slot: hymn.slot, hymn_number: "71", piece_name: "Hymn for the ward",
+        individual_id: null, group_name: null, accompanist_id: null,
+      }],
+      rabnm: [], rabnmPeopleByRabnmId: new Map(), nameById: new Map(),
+    };
+    const index = [
+      { songbook: "hymnal_1985", number: "72", title: "Another hymn", url: "https://example.test/hymns/72" },
+      { songbook: "hymnal_1985", number: "71", title: "Hymn for the ward", url: hasLink ? "https://example.test/hymns/71" : null },
+    ];
+    const order = hymn.slot ? [{ id: "program-hymn", itemKey: hymn.slot, sortOrder: 10 }] : [];
+    const view = assembleView({ title: "Sacrament Meeting", date: "2026-12-06" }, raw, order, index, new Map());
+    observe("hymns", view.items.filter(({ heading }) => heading === hymn.heading));
+  },
+  check: (_input, trace, expected) => differs("hymns", "public hymn details and link", trace[0]?.value, expected) ?? pass,
+});
