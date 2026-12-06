@@ -255,16 +255,16 @@ export const saveMeetingAgenda = createServerFn({ method: "POST" })
     const context = await planningContext(id);
     if (context.status !== "ready") return { error: "You can’t edit this meeting." };
     const { supabase, userId, meetingTypeId } = context;
+    const baseline = parseAgendaBaseline(form.get("agenda_baseline"));
+    if (!baseline) return { error: "The agenda changed. Reload it and try again." };
     const [planning, people] = await Promise.all([readSacramentPlanningData(supabase, id), readActivePeople(supabase)]);
     const agenda = await readSacramentAgenda(supabase, id, meetingTypeId, planning, people);
     const current = new Map([...agenda.opening, ...agenda.closing].flatMap(agendaFieldGroups).flatMap(Object.entries));
-    const baseline = parseAgendaBaseline(form.get("agenda_baseline"));
-    if (form.has("agenda_baseline") && !baseline) return { error: "The agenda changed. Reload it and try again." };
     const patch = new FormData();
     for (const [name, value] of form) {
       if (name === "meeting_id" || name === "agenda_baseline") continue;
       if (!current.has(name) || typeof value !== "string") return { error: "The agenda changed. Reload it and try again." };
-      if (baseline && baseline.get(name) !== current.get(name)) {
+      if (baseline.get(name) !== current.get(name)) {
         return { error: "Someone else changed this part of the agenda. Reload it before saving." };
       }
       patch.append(name, value);

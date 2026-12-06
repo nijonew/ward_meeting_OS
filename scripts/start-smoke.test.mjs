@@ -1756,14 +1756,17 @@ test("Start serves public announcements and account routes", async (t) => {
     const changeDevotionalText = new FormData();
     changeDevotionalText.set("meeting_id", editableId);
     changeDevotionalText.set("note::devotional::text", "Fixture revised agenda note");
-    assert.match(await (await rpc("saveMeetingAgenda", changeDevotionalText)).text(), /success/);
+    assert.match(await (await rpc("saveMeetingAgenda", changeDevotionalText)).text(), /agenda changed/i);
+    assert.match(await (await rpc("saveMeetingAgenda", buildAgendaPatch(changeDevotionalText, [
+      { "note::devotional::text": sacramentDevotional },
+    ]))).text(), /success/);
     const revisedAgenda = await app.fetch(new Request(`http://localhost/meetings/${editableId}/planning`, { headers: { Cookie: cookie } }));
     assert.match(await revisedAgenda.text(), /Fixture revised agenda note/);
 
     const changePrayer = new FormData();
     changePrayer.set("meeting_id", editableId);
     changePrayer.set("role::opening_prayer", historyPersonId);
-    assert.match(await (await rpc("saveMeetingAgenda", changePrayer)).text(), /success/);
+    assert.match(await (await rpc("saveMeetingAgenda", buildAgendaPatch(changePrayer, [{ "role::opening_prayer": "" }]))).text(), /success/);
     assert.equal(sacramentPrayerAssignment, historyPersonId);
 
     const olderDraft = new FormData();
@@ -2246,6 +2249,7 @@ test("Start serves public announcements and account routes", async (t) => {
     assert.match(planWithGuest, /Fixture visiting guest/);
     const legacyVisitorForm = new FormData();
     legacyVisitorForm.set("meeting_id", editableId);
+    legacyVisitorForm.set("agenda_baseline", JSON.stringify({ "visiting_authority::0::guest_name": "Fixture visiting guest" }));
     legacyVisitorForm.set("visiting_authority::0::guest_name", "Old form replacement");
     assert.match(await (await rpc("saveMeetingAgenda", legacyVisitorForm)).text(), /agenda changed/);
     assert.equal(visitingRows[0].guest_name, "Fixture visiting guest");
