@@ -53,6 +53,10 @@ test("Start serves public announcements and account routes", async () => {
   let canAdminAnnouncements = false;
   let canEnterMusic = false;
   let canSeeHistory = false;
+  let canManageCallings = false;
+  const callingId = "4d1858d3-4b63-45b8-9854-ef1dfdd983e4";
+  const roster = [{ id: callingId, name: "Fixture ward clerk", title_prefix: null, active: true,
+    current_holder_id: "fixture-person", people: { name: "Fixture Member" } }];
   let includeArchivedHistory = false;
   let historyRow = null;
   let dueFlag = null;
@@ -363,6 +367,19 @@ test("Start serves public announcements and account routes", async () => {
       ]));
       return;
     }
+    if (url.pathname === "/rest/v1/callings" &&
+        (req.method === "POST" || url.searchParams.get("select")?.includes("people:current_holder_id(name)"))) {
+      if (req.method === "POST") {
+        const chunks = [];
+        for await (const chunk of req) chunks.push(chunk);
+        roster.push({ ...JSON.parse(Buffer.concat(chunks).toString()), id: crypto.randomUUID(), active: true, people: null });
+        res.writeHead(201).end();
+        return;
+      }
+      const id = url.searchParams.get("id");
+      res.end(JSON.stringify(id ? roster.filter((calling) => id === `eq.${calling.id}`) : roster));
+      return;
+    }
     if (url.pathname === "/rest/v1/callings" && (url.searchParams.has("active") || url.searchParams.has("current_holder_id"))) {
       res.end(JSON.stringify([{ id: reminderCallingId, name: "Fixture calling" }]));
       return;
@@ -534,7 +551,7 @@ test("Start serves public announcements and account routes", async () => {
         res.end(JSON.stringify([{ id: historyPersonId, name: "Fixture history speaker", age_group: "adult", speaking_note: "Fixture note" }]));
         return;
       }
-      const featureKeys = [canPlan ? "sacrament_planning" : null, canConduct ? "sacrament_conducting" : null, canManageSchedule ? "meeting_schedule" : null, canManageCancellations ? "meeting_cancellations" : null, canAddAnnouncement ? "announcement_adding" : null, canManageAnnouncements ? "announcement_management" : null, canAdminAnnouncements ? "table_admin_announcements" : null, canEnterMusic ? "sacrament_music" : null, canSeeHistory ? "speaker_prayer_history" : null, canManageRabnm ? "sacrament_rabnm" : null, canTeachDeacons ? "teaching_schedule_deacons" : null, canManageWardEvents ? "ward_event_planning" : null, canManageYouthActivities ? "youth_activity_planning" : null, councilFeature].filter(Boolean);
+      const featureKeys = [canPlan ? "sacrament_planning" : null, canConduct ? "sacrament_conducting" : null, canManageSchedule ? "meeting_schedule" : null, canManageCancellations ? "meeting_cancellations" : null, canAddAnnouncement ? "announcement_adding" : null, canManageAnnouncements ? "announcement_management" : null, canAdminAnnouncements ? "table_admin_announcements" : null, canEnterMusic ? "sacrament_music" : null, canSeeHistory ? "speaker_prayer_history" : null, canManageCallings ? "callings_roster" : null, canManageRabnm ? "sacrament_rabnm" : null, canTeachDeacons ? "teaching_schedule_deacons" : null, canManageWardEvents ? "ward_event_planning" : null, canManageYouthActivities ? "youth_activity_planning" : null, councilFeature].filter(Boolean);
       res.end(JSON.stringify([{ id: "fixture-person", name: "Fixture Member",
         callings: [{ active: true, calling_features: featureKeys.map((feature_key) => ({ feature_key })) }],
       }]));
@@ -982,6 +999,30 @@ test("Start serves public announcements and account routes", async () => {
     assert.match(await (await updateRabnm("remove")).text(), /success/);
     assert.equal(rabnmPlan, null);
     canManageRabnm = false;
+
+    const openRoster = (suffix = "", signedIn = true) => app.fetch(new Request(`http://localhost/callings${suffix}`, {
+      headers: signedIn ? { Cookie: cookie } : {},
+    }));
+    const createRosterCalling = (prefix) => {
+      const fields = new FormData();
+      fields.set("name", "  Fixture activity coordinator  ");
+      fields.set("title_prefix", prefix);
+      return rpc("addCalling", fields);
+    };
+    assert.equal(new URL((await openRoster("", false)).headers.get("Location"), "http://localhost").pathname, "/login");
+    assert.match(await (await openRoster()).text(), /doesn’t have access/);
+    assert.match(await (await createRosterCalling("Bishop")).text(), /cannot manage callings/);
+    canManageCallings = true;
+    assert.match(await (await openRoster()).text(), /Fixture ward clerk/);
+    assert.match(await (await openRoster(`/${callingId}`)).text(), /Fixture Member/);
+    assert.equal((await openRoster("/invalid")).status, 404);
+    assert.match(await (await createRosterCalling("Invalid")).text(), /valid title prefix/);
+    assert.equal(roster.length, 1);
+    assert.match(await (await createRosterCalling("President")).text(), /success/);
+    assert.equal(roster[1].title_prefix, "President");
+    assert.equal(roster[1].name, "Fixture activity coordinator");
+    assert.match(await (await openRoster()).text(), /Fixture activity coordinator/);
+    canManageCallings = false;
 
     const historyPage = (suffix = "") => app.fetch(new Request(`http://localhost/speaker-prayer-history${suffix}`, { headers: { Cookie: cookie } }));
     const historyChange = (fields) => rpc("changeAssignmentHistory", fields);

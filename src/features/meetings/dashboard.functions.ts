@@ -40,6 +40,7 @@ export const getMeetingDashboard = createServerFn({ method: "GET" })
       status: "ready",
       canCreate,
       canManageRabnm: hasFeature(profile, "sacrament_rabnm"),
+      canManageCallings: hasFeature(profile, "callings_roster"),
       canViewAssignmentHistory: hasFeature(profile, "speaker_prayer_history"),
       canPlanMusic: hasFeature(profile, "sacrament_music"),
       canAccessAdminTables: Object.values(ADMIN_TABLES).some(({ requiredFeature }) => hasFeature(profile, requiredFeature as Feature)),

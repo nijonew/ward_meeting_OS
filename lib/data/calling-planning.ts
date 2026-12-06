@@ -1,3 +1,4 @@
+import { personName, readCalling, type CallingDetail } from "./calling-roster";
 import { createClient } from "@/lib/supabase/server";
 import { getActivePeople } from "@/lib/data/people";
 import { getMountainTimeNow } from "@/lib/data/timezone";
@@ -12,14 +13,7 @@ import { type CallingOption, formatCallingOptionLabel } from "@/lib/data/calling
 export type { CallingOption };
 export { formatCallingOptionLabel };
 
-export interface CallingDetail {
-  id: string;
-  name: string;
-  title_prefix: string | null;
-  current_holder_id: string | null;
-  current_holder_name: string | null;
-  active: boolean;
-}
+export type { CallingDetail };
 
 /** Fallback options if admin_select_options has no rows yet for these
  *  fields -- see lib/data/select-options.ts. Also what migration
@@ -91,29 +85,12 @@ export interface CallingPlanningRow {
   created_at: string;
 }
 
-export function personName(rel: unknown): string | null {
-  if (Array.isArray(rel)) return (rel[0] as { name?: string } | undefined)?.name ?? null;
-  return (rel as { name?: string } | null)?.name ?? null;
-}
-
 export async function getCallingDetail(callingId: string): Promise<CallingDetail | null> {
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("callings")
-    .select("id, name, title_prefix, current_holder_id, active, people:current_holder_id(name)")
-    .eq("id", callingId)
-    .single();
-
-  if (error || !data) return null;
-
-  return {
-    id: data.id,
-    name: data.name,
-    title_prefix: data.title_prefix,
-    current_holder_id: data.current_holder_id,
-    current_holder_name: personName(data.people),
-    active: data.active,
-  };
+  try {
+    return await readCalling(await createClient(), callingId);
+  } catch {
+    return null;
+  }
 }
 
 /**

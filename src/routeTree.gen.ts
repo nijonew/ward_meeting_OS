@@ -37,6 +37,8 @@ import { Route as AuthConfirmRouteImport } from './routes/auth.confirm'
 import { Route as AuthRequestAccessRouteImport } from './routes/auth.request-access'
 import { Route as AuthResetPasswordRouteImport } from './routes/auth.reset-password'
 import { Route as AuthUpdatePasswordRouteImport } from './routes/auth.update-password'
+import { Route as CallingsIndexRouteImport } from './routes/callings.index'
+import { Route as CallingsIdRouteImport } from './routes/callings.$id'
 import { Route as MeetingsNewRouteImport } from './routes/meetings.new'
 import { Route as SpeakerPrayerHistoryIndexRouteImport } from './routes/speaker-prayer-history.index'
 import { Route as SpeakerPrayerHistoryCategoryRouteImport } from './routes/speaker-prayer-history.$category'
@@ -199,6 +201,16 @@ const AuthUpdatePasswordRoute = AuthUpdatePasswordRouteImport.update({
   path: '/auth/update-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CallingsIndexRoute = CallingsIndexRouteImport.update({
+  id: '/callings/',
+  path: '/callings/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CallingsIdRoute = CallingsIdRouteImport.update({
+  id: '/callings/$id',
+  path: '/callings/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MeetingsNewRoute = MeetingsNewRouteImport.update({
   id: '/meetings/new',
   path: '/meetings/new',
@@ -333,6 +345,7 @@ export interface FileRoutesByFullPath {
   '/auth/request-access': typeof AuthRequestAccessRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/update-password': typeof AuthUpdatePasswordRoute
+  '/callings/$id': typeof CallingsIdRoute
   '/meetings/new': typeof MeetingsNewRoute
   '/speaker-prayer-history/$category': typeof SpeakerPrayerHistoryCategoryRoute
   '/submit/agenda-item': typeof SubmitAgendaItemRoute
@@ -341,6 +354,7 @@ export interface FileRoutesByFullPath {
   '/youth-activities/$view': typeof YouthActivitiesViewRoute
   '/admin/': typeof AdminIndexRoute
   '/announcements/': typeof AnnouncementsIndexRoute
+  '/callings/': typeof CallingsIndexRoute
   '/speaker-prayer-history/': typeof SpeakerPrayerHistoryIndexRoute
   '/submit/': typeof SubmitIndexRoute
   '/youth-activities/': typeof YouthActivitiesIndexRoute
@@ -383,6 +397,7 @@ export interface FileRoutesByTo {
   '/auth/request-access': typeof AuthRequestAccessRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/update-password': typeof AuthUpdatePasswordRoute
+  '/callings/$id': typeof CallingsIdRoute
   '/meetings/new': typeof MeetingsNewRoute
   '/speaker-prayer-history/$category': typeof SpeakerPrayerHistoryCategoryRoute
   '/submit/agenda-item': typeof SubmitAgendaItemRoute
@@ -391,6 +406,7 @@ export interface FileRoutesByTo {
   '/youth-activities/$view': typeof YouthActivitiesViewRoute
   '/admin': typeof AdminIndexRoute
   '/announcements': typeof AnnouncementsIndexRoute
+  '/callings': typeof CallingsIndexRoute
   '/speaker-prayer-history': typeof SpeakerPrayerHistoryIndexRoute
   '/submit': typeof SubmitIndexRoute
   '/youth-activities': typeof YouthActivitiesIndexRoute
@@ -434,6 +450,7 @@ export interface FileRoutesById {
   '/auth/request-access': typeof AuthRequestAccessRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/update-password': typeof AuthUpdatePasswordRoute
+  '/callings/$id': typeof CallingsIdRoute
   '/meetings/new': typeof MeetingsNewRoute
   '/speaker-prayer-history/$category': typeof SpeakerPrayerHistoryCategoryRoute
   '/submit/agenda-item': typeof SubmitAgendaItemRoute
@@ -442,6 +459,7 @@ export interface FileRoutesById {
   '/youth-activities/$view': typeof YouthActivitiesViewRoute
   '/admin/': typeof AdminIndexRoute
   '/announcements/': typeof AnnouncementsIndexRoute
+  '/callings/': typeof CallingsIndexRoute
   '/speaker-prayer-history/': typeof SpeakerPrayerHistoryIndexRoute
   '/submit/': typeof SubmitIndexRoute
   '/youth-activities/': typeof YouthActivitiesIndexRoute
@@ -486,6 +504,7 @@ export interface FileRouteTypes {
     | '/auth/request-access'
     | '/auth/reset-password'
     | '/auth/update-password'
+    | '/callings/$id'
     | '/meetings/new'
     | '/speaker-prayer-history/$category'
     | '/submit/agenda-item'
@@ -494,6 +513,7 @@ export interface FileRouteTypes {
     | '/youth-activities/$view'
     | '/admin/'
     | '/announcements/'
+    | '/callings/'
     | '/speaker-prayer-history/'
     | '/submit/'
     | '/youth-activities/'
@@ -536,6 +556,7 @@ export interface FileRouteTypes {
     | '/auth/request-access'
     | '/auth/reset-password'
     | '/auth/update-password'
+    | '/callings/$id'
     | '/meetings/new'
     | '/speaker-prayer-history/$category'
     | '/submit/agenda-item'
@@ -544,6 +565,7 @@ export interface FileRouteTypes {
     | '/youth-activities/$view'
     | '/admin'
     | '/announcements'
+    | '/callings'
     | '/speaker-prayer-history'
     | '/submit'
     | '/youth-activities'
@@ -586,6 +608,7 @@ export interface FileRouteTypes {
     | '/auth/request-access'
     | '/auth/reset-password'
     | '/auth/update-password'
+    | '/callings/$id'
     | '/meetings/new'
     | '/speaker-prayer-history/$category'
     | '/submit/agenda-item'
@@ -594,6 +617,7 @@ export interface FileRouteTypes {
     | '/youth-activities/$view'
     | '/admin/'
     | '/announcements/'
+    | '/callings/'
     | '/speaker-prayer-history/'
     | '/submit/'
     | '/youth-activities/'
@@ -637,6 +661,7 @@ export interface RootRouteChildren {
   AuthRequestAccessRoute: typeof AuthRequestAccessRoute
   AuthResetPasswordRoute: typeof AuthResetPasswordRoute
   AuthUpdatePasswordRoute: typeof AuthUpdatePasswordRoute
+  CallingsIdRoute: typeof CallingsIdRoute
   MeetingsNewRoute: typeof MeetingsNewRoute
   SpeakerPrayerHistoryCategoryRoute: typeof SpeakerPrayerHistoryCategoryRoute
   SubmitAgendaItemRoute: typeof SubmitAgendaItemRoute
@@ -645,6 +670,7 @@ export interface RootRouteChildren {
   YouthActivitiesViewRoute: typeof YouthActivitiesViewRoute
   AdminIndexRoute: typeof AdminIndexRoute
   AnnouncementsIndexRoute: typeof AnnouncementsIndexRoute
+  CallingsIndexRoute: typeof CallingsIndexRoute
   SpeakerPrayerHistoryIndexRoute: typeof SpeakerPrayerHistoryIndexRoute
   SubmitIndexRoute: typeof SubmitIndexRoute
   YouthActivitiesIndexRoute: typeof YouthActivitiesIndexRoute
@@ -859,6 +885,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthUpdatePasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/callings/': {
+      id: '/callings/'
+      path: '/callings'
+      fullPath: '/callings/'
+      preLoaderRoute: typeof CallingsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/callings/$id': {
+      id: '/callings/$id'
+      path: '/callings/$id'
+      fullPath: '/callings/$id'
+      preLoaderRoute: typeof CallingsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/meetings/new': {
       id: '/meetings/new'
       path: '/meetings/new'
@@ -1029,6 +1069,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRequestAccessRoute: AuthRequestAccessRoute,
   AuthResetPasswordRoute: AuthResetPasswordRoute,
   AuthUpdatePasswordRoute: AuthUpdatePasswordRoute,
+  CallingsIdRoute: CallingsIdRoute,
   MeetingsNewRoute: MeetingsNewRoute,
   SpeakerPrayerHistoryCategoryRoute: SpeakerPrayerHistoryCategoryRoute,
   SubmitAgendaItemRoute: SubmitAgendaItemRoute,
@@ -1037,6 +1078,7 @@ const rootRouteChildren: RootRouteChildren = {
   YouthActivitiesViewRoute: YouthActivitiesViewRoute,
   AdminIndexRoute: AdminIndexRoute,
   AnnouncementsIndexRoute: AnnouncementsIndexRoute,
+  CallingsIndexRoute: CallingsIndexRoute,
   SpeakerPrayerHistoryIndexRoute: SpeakerPrayerHistoryIndexRoute,
   SubmitIndexRoute: SubmitIndexRoute,
   YouthActivitiesIndexRoute: YouthActivitiesIndexRoute,
