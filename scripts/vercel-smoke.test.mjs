@@ -56,6 +56,13 @@ test("Vercel output serves the Start app and includes its assets and schedule", 
   const html = await response.text();
   assert.match(html, /<title>Announcements<\/title>/);
   assert.match(html, />Vercel Fixture Ward<\/a>/);
+  const season = html.match(/data-season="(default|christmas|easter)"/)?.[1];
+  assert.ok(season);
+  for (const icon of ["icon", "apple-touch-icon"]) {
+    const path = `/icons/${icon}-${season}.png`;
+    assert.ok(html.includes(`href="${path}"`), path);
+    assert.ok((await stat(new URL(`static${path}`, output))).isFile(), path);
+  }
   const assets = [...new Set(Array.from(html.matchAll(/(?:href|src)="(\/assets\/[^"]+)"/g), ([, asset]) => asset))];
   assert.ok(assets.some((asset) => asset.endsWith(".css")));
   assert.ok(assets.some((asset) => asset.endsWith(".js")));

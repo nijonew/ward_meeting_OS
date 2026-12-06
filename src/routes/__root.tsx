@@ -10,20 +10,25 @@ import { sessionQuery } from "../features/auth/session.queries";
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   loader: async ({ context }) => {
-    const [{ wardName }] = await Promise.all([
+    const [{ wardName, season }] = await Promise.all([
       context.queryClient.ensureQueryData(siteDetailsQuery),
       context.queryClient.fetchQuery(sessionQuery),
     ]);
-    return { wardName };
+    return { wardName, season };
   },
   headers: () => ({ "Cache-Control": "private, no-store" }),
   head: ({ loaderData }) => ({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "description", content: "Ward meeting agendas, assignments, and sacrament program planning." },
       { title: loaderData?.wardName ?? "Ward OS" },
     ],
-    links: [{ rel: "stylesheet", href: styles }],
+    links: [
+      { rel: "stylesheet", href: styles },
+      { rel: "icon", type: "image/png", sizes: "32x32", href: `/icons/icon-${loaderData?.season ?? "default"}.png` },
+      { rel: "apple-touch-icon", sizes: "180x180", href: `/icons/apple-touch-icon-${loaderData?.season ?? "default"}.png` },
+    ],
   }),
   shellComponent: Document,
   component: SiteLayout,
