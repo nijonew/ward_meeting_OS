@@ -20,5 +20,13 @@ export default defineConfig([
     plugins: { oracle: oracles },
     rules: { "oracle/probe-form": "error" },
   },
+  {
+    files: ["src/**/*.{ts,tsx}", "lib/**/*.ts", "components/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": ["error", {
+        patterns: [{ group: ["next", "next/**"], message: "Use the TanStack Start or Router API for this feature." }],
+      }],
+    },
+  },
   globalIgnores(["dist/**", ".output/**", ".vercel/**", "src/routeTree.gen.ts"]),
 ]);
