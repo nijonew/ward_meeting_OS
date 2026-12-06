@@ -2,6 +2,10 @@ function pad(n: number): string {
   return String(n).padStart(2, "0");
 }
 
+function localDateIso(date: Date): string {
+  return `${String(date.getFullYear()).padStart(4, "0")}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
 export function calendarMonth(todayIso: string, y?: string | number, m?: string | number) {
   const [todayYear, todayMonth] = todayIso.split("-").map(Number);
 
@@ -22,13 +26,13 @@ export function calendarMonth(todayIso: string, y?: string | number, m?: string 
   gridStart.setDate(gridStart.getDate() - firstOfMonth.getDay());
   const gridEnd = new Date(lastOfMonth);
   gridEnd.setDate(gridEnd.getDate() + (6 - lastOfMonth.getDay()));
-  const gridStartIso = `${gridStart.getFullYear()}-${pad(gridStart.getMonth() + 1)}-${pad(gridStart.getDate())}`;
-  const gridEndIso = `${gridEnd.getFullYear()}-${pad(gridEnd.getMonth() + 1)}-${pad(gridEnd.getDate())}`;
+  const gridStartIso = localDateIso(gridStart);
+  const gridEndIso = localDateIso(gridEnd);
 
   const days: { iso: string; day: number; inMonth: boolean; isToday: boolean }[] = [];
   const cursor = new Date(gridStart);
   while (cursor <= gridEnd) {
-    const iso = `${cursor.getFullYear()}-${pad(cursor.getMonth() + 1)}-${pad(cursor.getDate())}`;
+    const iso = localDateIso(cursor);
     days.push({
       iso,
       day: cursor.getDate(),
