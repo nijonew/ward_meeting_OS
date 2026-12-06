@@ -1,11 +1,12 @@
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { AccountField, AccountForm } from "../features/auth/account-form";
 import { updatePassword } from "../features/auth/account.functions";
-import { getSessionStatus } from "../features/auth/session.functions";
+
+import { sessionQuery } from "../features/auth/session.queries";
 
 export const Route = createFileRoute("/auth/update-password")({
-  beforeLoad: async () => {
-    const { signedIn } = await getSessionStatus();
+  beforeLoad: async ({ context }) => {
+    const { signedIn } = await context.queryClient.fetchQuery(sessionQuery);
     if (!signedIn) throw redirect({ to: "/login", search: { error: "invalid_link" } });
   },
   head: () => ({ meta: [{ title: "Set a new password" }] }),

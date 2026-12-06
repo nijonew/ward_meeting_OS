@@ -264,7 +264,7 @@ export function SacramentProgramSection({
 }) {
   const [adding, startAdd] = useTransition();
   const byId = new Map(items.map((item) => [item.id, item]));
-  const { onReorder, error: reorderError } = useReorderAction((orderedIds) => setProgramItemOrder(meetingId, orderedIds));
+  const { onReorder, error: reorderError } = useReorderAction((orderedIds) => setProgramItemOrder(meetingId, items.map((item) => item.id), orderedIds));
   const usedKeys = new Set(items.map((i) => i.itemKey.startsWith("intermediate_hymn") ? "intermediate_hymn" : i.itemKey));
   // Intermediate Hymn's own dropdown option stays available even after
   // one's been added (it can repeat, auto-numbered) -- everything else

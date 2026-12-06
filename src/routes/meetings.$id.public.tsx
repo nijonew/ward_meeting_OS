@@ -1,22 +1,25 @@
+import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { PublicProgram } from "@/components/meetings/PublicProgram";
 import { formatAnnouncementDate } from "@/lib/data/announcement-schedule";
-import { getPublicProgram } from "../features/meetings/public-program.functions";
+import { publicProgramQuery } from "../features/meetings/meeting.queries";
 
 export const Route = createFileRoute("/meetings/$id/public")({
-  loader: async ({ params }) => {
-    const program = await getPublicProgram({ data: params.id });
+  loader: async ({ params, context }) => {
+    const program = await context.queryClient.fetchQuery(publicProgramQuery(params.id));
     if (program.status === "missing") throw notFound();
-    return program;
+    return program.status === "ready" ? program.view.meetingTitle : "Sacrament Meeting Program";
   },
   head: ({ loaderData }) => ({
-    meta: [{ title: loaderData?.status === "ready" ? loaderData.view.meetingTitle : "Sacrament Meeting Program" }],
+    meta: [{ title: loaderData ?? "Sacrament Meeting Program" }],
   }),
   component: PublicMeetingPage,
 });
 
 function PublicMeetingPage() {
-  const program = Route.useLoaderData();
+  const { id } = Route.useParams();
+  const { data: program } = useSuspenseQuery(publicProgramQuery(id));
+  if (program.status === "missing") return <p>Could not load this meeting.</p>;
   if (program.status === "unavailable") {
     return <p className="text-ink-muted">This program isn’t available right now.</p>;
   }

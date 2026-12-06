@@ -1,0 +1,198 @@
+import {
+  dailyDates,
+  weeklyIntervalDates,
+  nthWeekdayDates,
+  monthlyDateDates,
+  annualDates,
+  ordinal,
+  toISODate,
+  WEEKDAY_NAMES,
+  WEEKDAY_PLURAL_NAMES,
+  NTH_OCCURRENCE_NAMES,
+} from "@/lib/data/cadence";
+import { MONTH_NAMES, type ReminderRecurrenceType, type LeadTimeUnit } from "@/lib/data/reminder-constants";
+
+/**
+ * Personal + Calling reminders (migration 120, 2026-12-06) -- the
+ * user's own request: "Let's also add reminder element(s) to be
+ * available on the landing page. Personal reminders and calling
+ * reminders... recurring with the ability to select daily, certain
+ * days of the week, nth '[day of week]' in the month, nth month of
+ * the year, every xth week... schedule reminders to happen x days or
+ * x weeks or x months before the due date."
+ *
+ * Every occurrence/status computation below is a pure function of the
+ * stored fields and the calendar -- nothing is ever stored or
+ * advanced (no next_index-style pointer), same philosophy as the
+ * Building Assignment/Combined Activity rotations built the day
+ * before. No push notifications or emails anywhere in this app yet --
+ * this is a plain computed read for display, same as every other
+ * "due"/"recent" list already here (e.g. Speaker & Prayer History's
+ * own Due lists).
+ */
+
+export type ReminderScope = "personal" | "calling";
+export type ReminderStatus = "active" | "archived";
+
+export interface Reminder {
+  id: string;
+  title: string;
+  body: string | null;
+  scope: ReminderScope;
+  person_id: string | null;
+  calling_id: string | null;
+  created_by_person_id: string | null;
+  is_recurring: boolean;
+  due_date: string | null;
+  start_date: string;
+  expiration_date: string | null;
+  recurrence_type: ReminderRecurrenceType | null;
+  recurrence_interval_weeks: number | null;
+  recurrence_days_of_week: string | null;
+  recurrence_nth_occurrence: number | null;
+  recurrence_day_of_week: number | null;
+  recurrence_day_of_month: number | null;
+  recurrence_month: number | null;
+  lead_time_value: number | null;
+  lead_time_unit: LeadTimeUnit | null;
+  status: ReminderStatus;
+}
+
+export interface ReminderWithCalling extends Reminder {
+  calling_name: string | null;
+}
+
+export type ReminderDisplayStatus = "overdue" | "due_soon" | "upcoming" | "expired" | "archived";
+
+const OCCURRENCE_HORIZON_YEARS = 2;
+
+function subtractLeadTime(dueIso: string, value: number, unit: LeadTimeUnit): string {
+  const d = new Date(`${dueIso}T00:00:00`);
+  if (unit === "days") d.setDate(d.getDate() - value);
+  else if (unit === "weeks") d.setDate(d.getDate() - value * 7);
+  else {
+    const dueDay = d.getDate();
+    d.setDate(1);
+    d.setMonth(d.getMonth() - value);
+    const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    d.setDate(Math.min(dueDay, lastDay));
+  }
+  return toISODate(d);
+}
+
+/** The next real occurrence on/after `todayIso`, bounded by the
+ *  reminder's own start_date/expiration_date -- null if there isn't
+ *  one (a one-time reminder already past its due date, or a recurring
+ *  one with no remaining occurrence before it expires). */
+export function nextReminderOccurrence(r: Reminder, todayIso: string): string | null {
+  if (!r.is_recurring) {
+    if (!r.due_date) return null;
+    return r.due_date >= todayIso ? r.due_date : null;
+  }
+
+  const windowStartIso = todayIso > r.start_date ? todayIso : r.start_date;
+  const horizon = new Date(`${windowStartIso}T00:00:00`);
+  // A leap day can be eight years away across a non-leap century.
+  const horizonYears = r.recurrence_type === "annual" ? 8 : OCCURRENCE_HORIZON_YEARS;
+  horizon.setFullYear(horizon.getFullYear() + horizonYears);
+  const horizonIso = toISODate(horizon);
+  const windowEndIso = r.expiration_date && r.expiration_date < horizonIso ? r.expiration_date : horizonIso;
+  if (windowStartIso > windowEndIso) return null;
+
+  const windowStart = new Date(`${windowStartIso}T00:00:00`);
+  const windowEnd = new Date(`${windowEndIso}T00:00:00`);
+
+  let dates: string[] = [];
+  switch (r.recurrence_type) {
+    case "daily":
+      dates = dailyDates(windowStart, windowEnd);
+      break;
+    case "weekly":
+      // Anchored to the reminder's own real start_date, NOT windowStart
+      // -- windowStart moves forward with "today," and anchoring the
+      // every-Nth-week interval to a moving point would silently drift
+      // the cycle's phase every time this is recomputed. See
+      // weeklyIntervalDates' own doc comment (lib/data/cadence.ts).
+      dates = weeklyIntervalDates(
+        windowStart,
+        windowEnd,
+        (r.recurrence_days_of_week ?? "")
+          .split(",")
+          .filter(Boolean)
+          .map(Number)
+          .filter((n) => n >= 0 && n <= 6),
+        r.recurrence_interval_weeks ?? 1,
+        new Date(`${r.start_date}T00:00:00`)
+      );
+      break;
+    case "monthly_nth_weekday":
+      dates = nthWeekdayDates(windowStart, windowEnd, r.recurrence_day_of_week ?? 0, r.recurrence_nth_occurrence ?? 1);
+      break;
+    case "monthly_day_of_month":
+      dates = monthlyDateDates(windowStart, windowEnd, r.recurrence_day_of_month ?? 1);
+      break;
+    case "annual":
+      dates = annualDates(windowStart, windowEnd, r.recurrence_month ?? 1, r.recurrence_day_of_month ?? 1);
+      break;
+    default:
+      return null;
+  }
+  return dates[0] ?? null;
+}
+
+/** Overdue / Due soon / Upcoming / Expired / Archived -- see this
+ *  module's own top comment for what each means and why there's no
+ *  notification mechanism behind any of it, just a computed read. */
+export function reminderDisplayStatus(r: Reminder, todayIso: string): { nextOccurrence: string | null; displayStatus: ReminderDisplayStatus } {
+  if (r.status === "archived") return { nextOccurrence: null, displayStatus: "archived" };
+
+  const nextOccurrence = nextReminderOccurrence(r, todayIso);
+  if (!nextOccurrence) {
+    return { nextOccurrence: null, displayStatus: r.is_recurring ? "expired" : "overdue" };
+  }
+
+  const leadWindowStart =
+    r.lead_time_value && r.lead_time_unit ? subtractLeadTime(nextOccurrence, r.lead_time_value, r.lead_time_unit) : nextOccurrence;
+  return { nextOccurrence, displayStatus: todayIso >= leadWindowStart ? "due_soon" : "upcoming" };
+}
+
+/** "Weekly on Mondays, Wednesdays" / "Every 2 weeks on Fridays" /
+ *  "Monthly on the 2nd Tuesday" / "Monthly on the 15th" / "Annually on
+ *  March 15th" -- null for a one-time reminder (callers show the plain
+ *  due date instead). Same phrasing spirit as
+ *  `formatAnnouncementRecurrencePhrase` (lib/data/announcements.ts). */
+export function formatReminderRecurrencePhrase(r: Reminder): string | null {
+  if (!r.is_recurring) return null;
+  if (r.recurrence_type === "daily") return "Daily";
+  if (r.recurrence_type === "weekly") {
+    const days = (r.recurrence_days_of_week ?? "")
+      .split(",")
+      .filter(Boolean)
+      .map(Number)
+      .sort((a, b) => a - b)
+      .map((d) => WEEKDAY_PLURAL_NAMES[d]);
+    const interval = r.recurrence_interval_weeks ?? 1;
+    return interval > 1 ? `Every ${interval} weeks on ${days.join(", ")}` : `Weekly on ${days.join(", ")}`;
+  }
+  if (r.recurrence_type === "monthly_nth_weekday") {
+    const nth = NTH_OCCURRENCE_NAMES[(r.recurrence_nth_occurrence ?? 1) - 1] ?? "1st";
+    return `Monthly on the ${nth} ${WEEKDAY_NAMES[r.recurrence_day_of_week ?? 0]}`;
+  }
+  if (r.recurrence_type === "monthly_day_of_month") {
+    return `Monthly on the ${ordinal(r.recurrence_day_of_month ?? 1)}`;
+  }
+  if (r.recurrence_type === "annual") {
+    return `Annually on ${MONTH_NAMES[(r.recurrence_month ?? 1) - 1]} ${ordinal(r.recurrence_day_of_month ?? 1)}`;
+  }
+  return null;
+}
+
+/** Who may edit/archive a given reminder -- its own personal owner, or
+ *  (for a calling reminder) whoever created it or currently holds that
+ *  calling. Re-checked server-side by every write action; never
+ *  enforced via RLS (this app's own established convention -- see
+ *  architecture.md section 10). */
+export function canManageReminder(r: Reminder, viewerPersonId: string, heldCallingIds: string[]): boolean {
+  if (r.scope === "personal") return r.person_id === viewerPersonId;
+  return r.created_by_person_id === viewerPersonId || (r.calling_id != null && heldCallingIds.includes(r.calling_id));
+}

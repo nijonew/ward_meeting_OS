@@ -1,0 +1,253 @@
+import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { Link, createFileRoute, notFound, redirect, Navigate } from "@tanstack/react-router";
+import type { FormEvent, ReactNode } from "react";
+import { DragHandle } from "@/components/drag-reorder/DragHandle";
+import { DragReorderGroup } from "@/components/drag-reorder/DragReorderGroup";
+import { useSortableRow } from "@/lib/hooks/use-sortable-row";
+import { StartAgendaFields } from "@/components/planning/StartAgendaFields";
+import { editableAgendaFields } from "@/lib/data/agenda-form-fields";
+import { allProgramItemOptions } from "@/lib/data/sacrament-program-shared";
+import { formatAnnouncementDate } from "@/lib/data/announcement-schedule";
+import { addMeetingProgramItem, removeMeetingProgramItem, reorderMeetingProgram, saveMeetingAgenda, saveMeetingMusic, saveMeetingPublication, saveMeetingSpeaker } from "../features/meetings/planning.functions";
+import { CollaborativeMeeting } from "../features/meetings/collaborative-meeting";
+import { collaborativeQuery, meetingKey, planningQuery } from "../features/meetings/meeting.queries";
+import { reorderProgram } from "../features/meetings/optimistic-program-order";
+
+export const Route = createFileRoute("/meetings/$id/planning")({
+  loader: async ({ params, context }) => {
+    const result = await context.queryClient.fetchQuery(planningQuery(params.id));
+    if (result.status === "signed-out") throw redirect({ to: "/login", search: { error: undefined } });
+    if (result.status === "missing") throw notFound();
+    if (result.status === "public") throw redirect({ to: "/meetings/$id/public", params });
+    if (result.status === "conducting") throw redirect({ to: "/meetings/$id/conducting", params });
+    if (result.status === "read-only" || (result.status === "archived" && !result.isSacrament)) {
+      throw redirect({ to: "/meetings/$id/archived", params });
+    }
+    if (result.status === "collaborative") await context.queryClient.fetchQuery(collaborativeQuery(params.id));
+  },
+  headers: () => ({ "Cache-Control": "private, no-store" }),
+  head: () => ({ meta: [{ title: "Meeting planning" }] }),
+  component: PlanningPage,
+});
+
+type Save = (form: FormData) => Promise<{ error?: string; success?: boolean }>;
+
+function PlanningForm({ id, save, children, submitLabel = "Save" }: { id: string; save: Save; children: ReactNode; submitLabel?: string }) {
+  const queryClient = useQueryClient();
+  const mutation = useMutation({
+    mutationFn: save,
+    onSuccess: async (result) => {
+      if (!result.success) return;
+      await queryClient.invalidateQueries({ queryKey: meetingKey(id) });
+    },
+  });
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    mutation.mutate(new FormData(event.currentTarget));
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-col items-start gap-3 rounded border border-rule bg-surface p-4">
+      <input name="meeting_id" type="hidden" value={id} />
+      {children}
+      <button type="submit" disabled={mutation.isPending} className="rounded bg-accent px-3 py-1 text-paper">
+        {mutation.isPending ? "Saving…" : submitLabel}
+      </button>
+      {(mutation.data?.error || mutation.isError) && <p role="alert">{mutation.data?.error ?? "Could not save. Try again."}</p>}
+      {mutation.data?.success && <p role="status">Saved</p>}
+    </form>
+  );
+}
+
+function ProgramOrder({ id, itemIds, children }: {
+  id: string;
+  itemIds: string[];
+  children: (itemId: string) => ReactNode;
+}) {
+  const queryClient = useQueryClient();
+  const { queryKey } = planningQuery(id);
+  const reorder = useMutation({
+    mutationFn: (data: { id: string; expectedOrder: string[]; newOrder: string[] }) => reorderMeetingProgram({ data }),
+    onMutate: async ({ newOrder }) => {
+      await queryClient.cancelQueries({ queryKey, exact: true });
+      const previous = queryClient.getQueryData(queryKey);
+      if (previous?.status !== "ready") return;
+      const updated = queryClient.setQueryData<typeof previous>(queryKey, {
+        ...previous,
+        program: reorderProgram(previous.program, newOrder),
+      });
+      return { previous, updated };
+    },
+    onSettled: async (result, error, _variables, snapshot) => {
+      // Skip rollback if a session change or a newer response replaced this snapshot.
+      if ((error || result?.error) && snapshot && queryClient.getQueryData(queryKey) === snapshot.updated) {
+        queryClient.setQueryData(queryKey, snapshot.previous);
+      }
+      await queryClient.invalidateQueries({ queryKey: meetingKey(id) });
+    },
+  });
+
+  return (
+    <>
+      {(reorder.data?.error || reorder.isError) && <p role="alert">{reorder.data?.error ?? "Could not reorder the program."}</p>}
+      <DragReorderGroup
+        ids={itemIds}
+        optimistic={false}
+        onReorder={(newOrder) => {
+          if (!reorder.isPending) reorder.mutate({ id, expectedOrder: itemIds, newOrder });
+        }}
+      >
+        {(order) => order.map((itemId) => (
+          <ProgramEntry key={itemId} itemId={itemId} meetingId={id} busy={reorder.isPending}>
+            {children(itemId)}
+          </ProgramEntry>
+        ))}
+      </DragReorderGroup>
+    </>
+  );
+}
+
+function ProgramEntry({ itemId, meetingId, busy, children }: {
+  itemId: string;
+  meetingId: string;
+  busy: boolean;
+  children: ReactNode;
+}) {
+  const { rowProps, handleProps } = useSortableRow(itemId);
+  return (
+    <div {...rowProps} className="grid grid-cols-[auto_1fr] items-start gap-2">
+      <DragHandle {...handleProps} disabled={busy} />
+      <div className="min-w-0 space-y-2">
+        {children}
+        <PlanningForm id={meetingId} save={(form) => removeMeetingProgramItem({ data: form })} submitLabel="Remove item">
+          <input type="hidden" name="item_id" value={itemId} />
+        </PlanningForm>
+      </div>
+    </div>
+  );
+}
+
+function PlanningPage() {
+  const { id } = Route.useParams();
+  const { data } = useSuspenseQuery(planningQuery(id));
+  if (data.status === "signed-out") return <Navigate to="/login" search={{ error: undefined }} />;
+  if (data.status === "public") return <Navigate to="/meetings/$id/public" params={{ id }} />;
+  if (data.status === "conducting") return <Navigate to="/meetings/$id/conducting" params={{ id }} />;
+  if (data.status === "collaborative") return <CollaborativeMeeting id={id} planning />;
+  if (data.status === "read-only" || (data.status === "archived" && !data.isSacrament)) {
+    return <Navigate to="/meetings/$id/archived" params={{ id }} />;
+  }
+  if (data.status === "archived") return (
+    <section className="flex flex-col gap-3">
+      <h1 className="font-display text-3xl">Archived meeting</h1>
+      {data.isSacrament && <Link to="/meetings/$id/public" params={{ id }} className="underline">Public program</Link>}
+    </section>
+  );
+  if (data.status !== "ready") return null;
+
+  return (
+    <section className="flex flex-col gap-5">
+      <div>
+        <h1 className="font-display text-3xl">{data.meeting.title}</h1>
+        <p className="text-sm text-ink-muted">{formatAnnouncementDate(data.meeting.date)}{data.meeting.cancelled && " · Cancelled"}</p>
+      </div>
+      <nav className="flex gap-4 text-sm underline" aria-label="Meeting views">
+        {data.canConduct && <Link to="/meetings/$id/conducting" params={{ id }}>Conducting</Link>}
+        <Link to="/meetings/$id/public" params={{ id }}>Public program</Link>
+      </nav>
+      {data.agenda.opening.some((row) => editableAgendaFields(row).length > 0) && (
+        <section className="flex flex-col gap-3">
+          <h2 className="font-display text-xl">Agenda</h2>
+          <PlanningForm id={id} save={(form) => saveMeetingAgenda({ data: form })}>
+            <StartAgendaFields rows={data.agenda.opening} people={data.people} />
+          </PlanningForm>
+        </section>
+      )}
+      <PlanningForm id={id} save={(form) => saveMeetingPublication({ data: form })}>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" name="ready_for_public" defaultChecked={data.readyForPublic} />
+          Ready for public viewing
+        </label>
+      </PlanningForm>
+      <section className="flex flex-col gap-3">
+        <h2 className="font-display text-xl">Teaching program</h2>
+        <PlanningForm id={id} save={(form) => addMeetingProgramItem({ data: form })} submitLabel="Add item">
+          <label className="flex w-full flex-col gap-1">
+            Program item
+            <select name="item_key" required className="rounded border border-rule px-2 py-1">
+              <option value="">Choose an item</option>
+              {allProgramItemOptions()
+                .filter(({ key }) => key === "intermediate_hymn" || !data.program.some((item) => item.itemKey === key))
+                .map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
+            </select>
+          </label>
+        </PlanningForm>
+        {data.program.length === 0 && <p>No teaching items are scheduled.</p>}
+        <ProgramOrder id={id} itemIds={data.program.map((item) => item.id)}>
+          {(itemId) => {
+            const item = data.program.find(({ id }) => id === itemId);
+            if (!item) return null;
+            return item.kind === "speaker" || item.kind === "youth_speaker" ? (
+          <PlanningForm key={item.id} id={id} save={(form) => saveMeetingSpeaker({ data: form })}>
+            <input type="hidden" name="slot" value={item.itemKey} />
+            <label className="flex w-full flex-col gap-1">
+              {item.label}
+              <select name="person_id" defaultValue={item.personId} className="rounded border border-rule px-2 py-1">
+                <option value="">Choose a person or enter a guest</option>
+                {data.people.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
+                {item.personId && !data.people.some((person) => person.id === item.personId) &&
+                  <option value={item.personId}>Current assignment</option>}
+              </select>
+            </label>
+            <label className="flex w-full flex-col gap-1">
+              Guest name
+              <input name="guest_name" defaultValue={item.guestName} maxLength={200} className="rounded border border-rule px-2 py-1" />
+            </label>
+          </PlanningForm>
+        ) : item.kind === "musical_number" || item.kind === "intermediate_hymn" ? (
+          <PlanningForm key={item.id} id={id} save={(form) => saveMeetingMusic({ data: form })}>
+            <input type="hidden" name="slot" value={item.itemKey} />
+            <h3 className="font-semibold">{item.label}</h3>
+            {item.kind === "intermediate_hymn" && (
+              <label className="flex w-full flex-col gap-1">
+                Hymn number
+                <input name="hymn_number" defaultValue={item.hymnNumber} maxLength={32} className="rounded border border-rule px-2 py-1" />
+              </label>
+            )}
+            <label className="flex w-full flex-col gap-1">
+              Title
+              <input name="piece_name" defaultValue={item.title} maxLength={200} className="rounded border border-rule px-2 py-1" />
+            </label>
+            {item.kind === "musical_number" && (
+              <>
+                <label className="flex w-full flex-col gap-1">
+                  Performer
+                  <input name="performer" defaultValue={item.performer} maxLength={200} className="rounded border border-rule px-2 py-1" />
+                </label>
+                <label className="flex w-full flex-col gap-1">
+                  Accompanist
+                  <select name="accompanist_id" defaultValue={item.accompanistId} className="rounded border border-rule px-2 py-1">
+                    <option value="">Choose a person</option>
+                    {data.people.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
+                    {item.accompanistId && !data.people.some((person) => person.id === item.accompanistId) &&
+                      <option value={item.accompanistId}>Current assignment</option>}
+                  </select>
+                </label>
+              </>
+            )}
+          </PlanningForm>
+        ) : <p>{item.label}</p>;
+          }}
+        </ProgramOrder>
+      </section>
+      {data.agenda.closing.some((row) => editableAgendaFields(row).length > 0) && (
+        <section className="flex flex-col gap-3">
+          <h2 className="font-display text-xl">Closing agenda</h2>
+          <PlanningForm id={id} save={(form) => saveMeetingAgenda({ data: form })}>
+            <StartAgendaFields rows={data.agenda.closing} people={data.people} />
+          </PlanningForm>
+        </section>
+      )}
+    </section>
+  );
+}

@@ -1,3 +1,4 @@
+import { readMeetingWithType, readTemplateElements, readPlannedElements, readRoleAssignments } from "./meeting-elements-read";
 import { createClient } from "@/lib/supabase/server";
 
 export interface MeetingElement {
@@ -32,23 +33,7 @@ export interface MeetingWithType {
 // getMeetingById helper, since we specifically need the real meeting_type_id
 // UUID (not a slug) to join against the new catalog tables.
 export async function getMeetingWithType(meetingId: string): Promise<MeetingWithType | null> {
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from("meetings")
-    .select("id, date, meeting_type_id, meeting_types(name)")
-    .eq("id", meetingId)
-    .single();
-
-  if (!data) return null;
-
-  const meetingType = data.meeting_types as unknown as { name: string } | null;
-
-  return {
-    id: data.id,
-    date: data.date,
-    meetingTypeId: data.meeting_type_id,
-    meetingTypeName: meetingType?.name ?? "Meeting",
-  };
+  return readMeetingWithType(await createClient(), meetingId);
 }
 
 export async function getApplicableElements(meetingTypeId: string): Promise<MeetingElement[]> {
@@ -65,32 +50,6 @@ export async function getApplicableElements(meetingTypeId: string): Promise<Meet
   return elements.sort((a, b) => a.sort_order - b.sort_order);
 }
 
-function mapTemplateRow(row: {
-  id: string;
-  element_id: string;
-  sort_order: number;
-  slot_count: number | null;
-  meeting_elements: unknown;
-}): TemplateElementRow {
-  const el = row.meeting_elements as unknown as {
-    key: string;
-    label: string;
-    resolution_kind: string;
-    repeatable: boolean;
-    max_slots: number | null;
-  };
-  return {
-    id: row.id,
-    element_id: row.element_id,
-    sort_order: row.sort_order,
-    slot_count: row.slot_count,
-    key: el.key,
-    label: el.label,
-    resolution_kind: el.resolution_kind,
-    repeatable: el.repeatable,
-    max_slots: el.max_slots,
-  };
-}
 
 /**
  * The *default* element list for a meeting type -- for non-Sacrament
@@ -102,17 +61,7 @@ function mapTemplateRow(row: {
  * (see getPlannedElements).
  */
 export async function getTemplateElements(meetingTypeId: string, formatKey: string | null = null): Promise<TemplateElementRow[]> {
-  const supabase = await createClient();
-  let query = supabase
-    .from("meeting_templates")
-    .select(
-      "id, element_id, sort_order, slot_count, meeting_elements(key, label, resolution_kind, repeatable, max_slots)"
-    )
-    .eq("meeting_type_id", meetingTypeId);
-  query = formatKey ? query.eq("format_key", formatKey) : query.is("format_key", null);
-
-  const { data } = await query.order("sort_order", { ascending: true });
-  return (data ?? []).map(mapTemplateRow);
+  return readTemplateElements(await createClient(), meetingTypeId, formatKey);
 }
 
 /**
@@ -124,16 +73,7 @@ export async function getTemplateElements(meetingTypeId: string, formatKey: stri
  * it) -- callers should fall back to getTemplateElements in that case.
  */
 export async function getPlannedElements(meetingId: string): Promise<TemplateElementRow[]> {
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from("meeting_planned_elements")
-    .select(
-      "id, element_id, sort_order, slot_count, meeting_elements(key, label, resolution_kind, repeatable, max_slots)"
-    )
-    .eq("meeting_id", meetingId)
-    .order("sort_order", { ascending: true });
-
-  return (data ?? []).map(mapTemplateRow);
+  return readPlannedElements(await createClient(), meetingId);
 }
 
 /**
@@ -243,14 +183,5 @@ export async function getRoleAssignments(
   meetingId: string,
   table: "sacrament_assignments" | "bishopric_assignments"
 ): Promise<Record<string, RoleAssignmentValue>> {
-  const supabase = await createClient();
-  const columns = table === "sacrament_assignments" ? "role, assigned_to_id, guest_name" : "role, assigned_to_id";
-
-  const { data } = await supabase.from(table).select(columns).eq("meeting_id", meetingId);
-
-  const result: Record<string, RoleAssignmentValue> = {};
-  for (const row of (data ?? []) as unknown as { role: string; assigned_to_id: string | null; guest_name?: string | null }[]) {
-    result[row.role] = { assigned_to_id: row.assigned_to_id, guest_name: row.guest_name ?? null };
-  }
-  return result;
+  return readRoleAssignments(await createClient(), meetingId, table);
 }

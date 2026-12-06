@@ -1,3 +1,4 @@
+import { readVisitingAuthorities } from "./visiting-authorities-read";
 import { createClient } from "@/lib/supabase/server";
 
 /**
@@ -21,25 +22,5 @@ export interface VisitingAuthorityRow {
 }
 
 export async function getVisitingAuthorities(meetingId: string): Promise<VisitingAuthorityRow[]> {
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from("sacrament_visiting_authorities")
-    .select("id, person_id, guest_name, person:person_id(name)")
-    .eq("meeting_id", meetingId)
-    .order("sort_order", { ascending: true });
-
-  return ((data ?? []) as unknown as {
-    id: string;
-    person_id: string | null;
-    guest_name: string | null;
-    person: { name: string } | { name: string }[] | null;
-  }[]).map((row) => {
-    const person = Array.isArray(row.person) ? row.person[0] : row.person;
-    return {
-      id: row.id,
-      personId: row.person_id ?? "",
-      guestName: row.guest_name ?? "",
-      displayName: person?.name ?? row.guest_name ?? "",
-    };
-  });
+  return readVisitingAuthorities(await createClient(), meetingId);
 }
