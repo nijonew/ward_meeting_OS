@@ -100,11 +100,9 @@ export function TeachingPage({ mode, search }: { mode: TeachingPageMode; search:
                   {mode !== "youth-edit" && <h2 className="font-display text-xl">{grid.teachingClass}</h2>}
                   {!grid.rows.length ? <p>No Sundays in this range.</p> : editing ? (
                     <TeachingGridForm teachingClass={grid.teachingClass} rows={grid.rows} throughDate={data.through} userId={data.userId}
-                      preloaded fetchRows={reloadRows} saveRows={async (form, baseline) => {
-                        const result = await saveTeachingChanges({ data: { teachingClass: grid.teachingClass, changes: changedRows(form, baseline) } });
-                        if (result.success) await client.invalidateQueries({ queryKey: ["teaching-schedules"] });
-                        return result;
-                      }} />
+                      preloaded fetchRows={reloadRows} saveRows={(form, baseline) => saveTeachingChanges({
+                        data: { teachingClass: grid.teachingClass, changes: changedRows(form, baseline) },
+                      })} />
                   ) : <TeachingGridReadOnly rows={grid.rows} showTeacher={youth} showNotes={youth} />}
                 </section>
               ))}

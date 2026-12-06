@@ -1,3 +1,4 @@
+import { invalidateTeachingChanges } from "@/src/features/teaching/teaching-cache";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ColumnResizeHandle } from "@/components/ColumnResizeHandle";
@@ -161,7 +162,7 @@ export function TeachingGridForm({
     mutationFn: (formData: FormData) => saveRows(formData, rows),
     onSuccess: async (result) => {
       if (!result?.success) return;
-      await queryClient.invalidateQueries({ queryKey });
+      await invalidateTeachingChanges(queryClient, teachingClass);
       setDraftBase(null);
     },
   });

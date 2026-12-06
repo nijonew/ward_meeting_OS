@@ -11,7 +11,25 @@ import { invalidateAdminTableViews } from "../src/features/admin/admin-grid-cach
 import { invalidateAnnouncementGrids, invalidateAnnouncementViews } from "../src/features/announcements/announcement-cache.ts";
 import { invalidateAgendaGrids, invalidateAgendaViews, invalidateMeetingCancellationTargets, invalidateMeetingSchedule } from "../src/features/meetings/meeting-cache.ts";
 import { invalidateReminderViews } from "../src/features/reminders/reminder-cache.ts";
+import { invalidateTeachingChanges } from "../src/features/teaching/teaching-cache.ts";
 import { invalidateYouthActivitySchedule } from "../src/features/youth-activities/youth-activity-cache.ts";
+
+test("teaching changes refresh all date ranges for the edited class and the admin grid", async () => {
+  const client = new QueryClient();
+  const affected = [
+    ["teaching-schedules", "youth-view", {}], ["teaching-schedules", "youth-edit", { class: "Deacons" }],
+    ["teaching-grid", "Deacons", "2026-12-31"], ["teaching-grid", "Deacons", "2027-03-31"],
+    ["admin-grid", "teaching_assignments", "admin"], ["admin-grid-page", "teaching_assignments", "admin"],
+  ];
+  const otherClass = ["teaching-grid", "Teachers", "2026-12-31"];
+  for (const key of [...affected, otherClass]) client.setQueryData(key, "before the change");
+
+  await invalidateTeachingChanges(client, "Deacons");
+
+  for (const key of affected) assert.equal(client.getQueryState(key)?.isInvalidated, true, key.join("/"));
+  assert.equal(client.getQueryState(otherClass)?.isInvalidated, false);
+  client.clear();
+});
 
 test("admin table edits invalidate dependent application views", async () => {
   const client = new QueryClient();
