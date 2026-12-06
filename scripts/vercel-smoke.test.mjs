@@ -20,6 +20,7 @@ test("Vercel output serves the Start app and includes its assets and schedule", 
 
   const user = { id: "35b53f92-6bd2-4c81-8107-6afaed7feba0", email: "member@example.test", aud: "authenticated" };
   const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const token = `${encode({ alg: "HS256" })}.${encode({ sub: user.id, exp: Math.floor(Date.now() / 1000) + 3600 })}.Zml4dHVyZQ`;
   const backend = createServer((request, response) => {
     const { pathname } = new URL(request.url, "http://localhost");
     response.setHeader("Content-Type", "application/json");
@@ -28,8 +29,9 @@ test("Vercel output serves the Start app and includes its assets and schedule", 
     } else if (pathname === "/rest/v1/announcements") {
       response.end("[]");
     } else if (pathname === "/auth/v1/verify" && request.method === "POST") {
-      const token = `${encode({ alg: "HS256" })}.${encode({ sub: user.id, exp: Math.floor(Date.now() / 1000) + 3600 })}.Zml4dHVyZQ`;
       response.end(JSON.stringify({ access_token: token, refresh_token: "fixture", expires_in: 3600, user }));
+    } else if (pathname === "/auth/v1/user" && request.headers.authorization === `Bearer ${token}`) {
+      response.end(JSON.stringify(user));
     } else {
       response.writeHead(404).end("{}");
     }
@@ -92,4 +94,14 @@ test("Vercel output serves the Start app and includes its assets and schedule", 
   assert.ok(attributes.includes("Secure"));
   assert.ok(attributes.includes("HttpOnly"));
   assert.ok(attributes.includes("SameSite=Lax"));
+
+  const passwordUrl = confirmation.headers.get("Location");
+  const rejected = await app.fetch(new Request(passwordUrl));
+  assert.equal(new URL(rejected.headers.get("Location"), origin).searchParams.get("error"), "invalid_link");
+  const passwordForm = await app.fetch(new Request(passwordUrl, { headers: { Cookie: sessionCookie.split(";", 1)[0] } }));
+  assert.equal(passwordForm.status, 200);
+  assert.equal(passwordForm.headers.get("Cache-Control"), "private, no-store");
+  const passwordHtml = await passwordForm.text();
+  assert.match(passwordHtml, /<title>Set a new password<\/title>/);
+  assert.match(passwordHtml, />Save password<\/button>/);
 });
