@@ -53,6 +53,19 @@ test("Start serves public announcements and account routes", async () => {
       }] : []));
       return;
     }
+    if (url.pathname === "/rest/v1/meeting_planned_elements" && url.searchParams.get("meeting_id") === `eq.${editableId}`) {
+      res.end(JSON.stringify([
+        { id: "fixture-agenda-role", element_id: "fixture-role", sort_order: 0, slot_count: null,
+          meeting_elements: { key: "opening_prayer", label: "Opening Prayer", resolution_kind: "person_role", repeatable: false, max_slots: null } },
+        { id: "fixture-agenda-hymn", element_id: "fixture-hymn", sort_order: 10, slot_count: null,
+          meeting_elements: { key: "opening_hymn", label: "Opening Hymn", resolution_kind: "music", repeatable: false, max_slots: null } },
+      ]));
+      return;
+    }
+    if (url.pathname === "/rest/v1/rotations" || url.pathname === "/rest/v1/callings") {
+      res.end("[]");
+      return;
+    }
     if ([
       "/rest/v1/meeting_planned_elements", "/rest/v1/meeting_templates",
       "/rest/v1/meeting_element_notes", "/rest/v1/sacrament_visiting_authorities",
@@ -238,6 +251,9 @@ test("Start serves public announcements and account routes", async () => {
     assert.match(planningHtml, /Musical Number 1/);
     assert.match(planningHtml, /Hymn number/);
     assert.match(planningHtml, /Add item/);
+    assert.match(planningHtml, /Opening Prayer/);
+    assert.match(planningHtml, /name="role::opening_prayer"/);
+    assert.match(planningHtml, /Opening Hymn/);
     canPlan = false;
     const deniedPlanning = await app.fetch(new Request(planningUrl, { headers: { Cookie: cookie } }));
     assert.equal(new URL(deniedPlanning.headers.get("Location"), planningUrl).pathname, `/meetings/${editableId}/conducting`);

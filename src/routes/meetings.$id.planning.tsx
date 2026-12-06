@@ -4,9 +4,11 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { DragHandle } from "@/components/drag-reorder/DragHandle";
 import { DragReorderGroup } from "@/components/drag-reorder/DragReorderGroup";
 import { useSortableRow } from "@/lib/hooks/use-sortable-row";
+import { StartAgendaFields } from "@/components/planning/StartAgendaFields";
+import { editableAgendaFields } from "@/lib/data/agenda-form-fields";
 import { allProgramItemOptions } from "@/lib/data/sacrament-program-shared";
 import { formatAnnouncementDate } from "@/lib/data/announcement-schedule";
-import { addMeetingProgramItem, getMeetingPlanning, removeMeetingProgramItem, reorderMeetingProgram, saveMeetingMusic, saveMeetingPublication, saveMeetingSpeaker } from "../features/meetings/planning.functions";
+import { addMeetingProgramItem, getMeetingPlanning, removeMeetingProgramItem, reorderMeetingProgram, saveMeetingAgenda, saveMeetingMusic, saveMeetingPublication, saveMeetingSpeaker } from "../features/meetings/planning.functions";
 
 export const Route = createFileRoute("/meetings/$id/planning")({
   loader: async ({ params }) => {
@@ -129,6 +131,14 @@ function PlanningPage() {
         {data.canConduct && <Link to="/meetings/$id/conducting" params={{ id }}>Conducting</Link>}
         <Link to="/meetings/$id/public" params={{ id }}>Public program</Link>
       </nav>
+      {data.agenda.opening.some((row) => editableAgendaFields(row).length > 0) && (
+        <section className="flex flex-col gap-3">
+          <h2 className="font-display text-xl">Agenda</h2>
+          <PlanningForm id={id} save={(form) => saveMeetingAgenda({ data: form })}>
+            <StartAgendaFields rows={data.agenda.opening} people={data.people} />
+          </PlanningForm>
+        </section>
+      )}
       <PlanningForm id={id} save={(form) => saveMeetingPublication({ data: form })}>
         <label className="flex items-center gap-2">
           <input type="checkbox" name="ready_for_public" defaultChecked={data.readyForPublic} />
@@ -206,6 +216,14 @@ function PlanningPage() {
           }}
         </ProgramOrder>
       </section>
+      {data.agenda.closing.some((row) => editableAgendaFields(row).length > 0) && (
+        <section className="flex flex-col gap-3">
+          <h2 className="font-display text-xl">Closing agenda</h2>
+          <PlanningForm id={id} save={(form) => saveMeetingAgenda({ data: form })}>
+            <StartAgendaFields rows={data.agenda.closing} people={data.people} />
+          </PlanningForm>
+        </section>
+      )}
     </section>
   );
 }

@@ -1,5 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
+import { editableAgendaFields } from "@/lib/data/agenda-form-fields";
+import { writeAgendaGrid } from "@/lib/data/agenda-grid-write";
+import { readSacramentAgenda } from "./sacrament-agenda.server";
 import { resolveHymnTitle } from "@/lib/data/hymnal-shared";
 import { appendProgramItem, editProgramItems } from "@/lib/data/program-item-write";
 import { writeProgramMusic } from "@/lib/data/program-music-write";
@@ -27,7 +30,7 @@ async function planningContext(id: string) {
   if (!user) return { status: "signed-out" } as const;
 
   const { data, error } = await supabase.from("meetings")
-    .select("id, date, stage, cancelled, cancellation_note, meeting_types!inner(slug, name)")
+    .select("id, date, stage, cancelled, meeting_type_id, meeting_types!inner(slug, name)")
     .eq("id", id).maybeSingle();
   if (error) throw new Error("Could not load this meeting.");
   if (!data) return { status: "missing" } as const;
@@ -47,6 +50,7 @@ async function planningContext(id: string) {
     status: "ready",
     supabase,
     userId: user.id,
+    meetingTypeId: data.meeting_type_id as string,
     meeting: { title: type.name, date: data.date as string, cancelled: Boolean(data.cancelled) },
     canConduct: hasFeature(profile, "sacrament_conducting"),
   } as const;
@@ -58,12 +62,13 @@ export const getMeetingPlanning = createServerFn({ method: "GET" })
     if (!id) return { status: "missing" } as const;
     const context = await planningContext(id);
     if (context.status !== "ready") return context;
-    const { supabase, meeting, canConduct } = context;
+    const { supabase, meeting, canConduct, meetingTypeId } = context;
     const [planning, items, people] = await Promise.all([
       readSacramentPlanningData(supabase, id),
       readSacramentProgramItems(supabase, id),
       readActivePeople(supabase),
     ]);
+    const agenda = await readSacramentAgenda(supabase, id, meetingTypeId, planning, people);
     const program = resolveProgramItems(items, planning.music, planning.speakersAdults, planning.speakersYouth);
     return {
       status: "ready",
@@ -71,6 +76,7 @@ export const getMeetingPlanning = createServerFn({ method: "GET" })
       canConduct,
       readyForPublic: planning.planning?.ready_for_public ?? false,
       program,
+      agenda,
       people,
     } as const;
   });
@@ -201,4 +207,33 @@ export const reorderMeetingProgram = createServerFn({ method: "POST" })
     const context = await planningContext(id);
     if (context.status !== "ready") return { error: "You can’t edit this meeting." };
     return editProgramItems(context.supabase, id, { operation: "reorder", expectedOrder, newOrder });
+  });
+
+export const saveMeetingAgenda = createServerFn({ method: "POST" })
+  .validator((form: FormData) => readPlanningForm(form))
+  .handler(async ({ data: { id, form } }) => {
+    const context = await planningContext(id);
+    if (context.status !== "ready") return { error: "You can’t edit this meeting." };
+    const { supabase, userId, meetingTypeId } = context;
+    const [planning, people] = await Promise.all([readSacramentPlanningData(supabase, id), readActivePeople(supabase)]);
+    const agenda = await readSacramentAgenda(supabase, id, meetingTypeId, planning, people);
+    const allowed = new Set([...agenda.opening, ...agenda.closing].flatMap(editableAgendaFields));
+    const patch = new FormData();
+    for (const [name, value] of form) {
+      if (name === "meeting_id") continue;
+      if (!allowed.has(name) || typeof value !== "string") return { error: "The agenda changed. Reload it and try again." };
+      patch.append(name, value);
+    }
+
+    return writeAgendaGrid(supabase, id, "sacrament_assignments", userId, patch, async (numbers) => {
+      if (numbers.length === 0) return new Map();
+      const { data, error } = await supabase.from("hymnal_songs").select("songbook, number, title");
+      if (error) throw new Error("Could not load the hymnal.");
+      const titles = new Map<string, string>();
+      for (const number of numbers) {
+        const title = resolveHymnTitle(number, data);
+        if (title) titles.set(number, title);
+      }
+      return titles;
+    });
   });

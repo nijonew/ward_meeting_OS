@@ -12,7 +12,7 @@
     "typecheck": "tsc --noEmit",
     "test:start": "npm run build:start && node --test scripts/start-smoke.test.mjs",
     "test:oracles": "vitest run --config vitest.config.mts",
-    "test:oracle-gaps": "oracle-gaps --package . --source lib/data/cadence.ts,lib/data/public-program-access.ts,lib/data/youth-schedule-rules.ts,lib/data/announcement-schedule.ts,lib/data/announcement-expiry.ts,lib/data/reminder-rules.ts,lib/data/class-activities-shared.ts,lib/data/meeting-features.ts,lib/supabase/session-user.ts,lib/data/hymnal-shared.ts,lib/data/public-program-data.ts,lib/data/program-speaker-write.ts,lib/data/program-music-write.ts,lib/data/program-item-write.ts --config vitest.config.mts"
+    "test:oracle-gaps": "oracle-gaps --package . --source lib/data/cadence.ts,lib/data/public-program-access.ts,lib/data/youth-schedule-rules.ts,lib/data/announcement-schedule.ts,lib/data/announcement-expiry.ts,lib/data/reminder-rules.ts,lib/data/class-activities-shared.ts,lib/data/meeting-features.ts,lib/supabase/session-user.ts,lib/data/hymnal-shared.ts,lib/data/public-program-data.ts,lib/data/program-speaker-write.ts,lib/data/program-music-write.ts,lib/data/program-item-write.ts,lib/data/agenda-grid-write.ts --config vitest.config.mts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
