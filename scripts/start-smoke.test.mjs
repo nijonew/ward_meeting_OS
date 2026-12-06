@@ -181,7 +181,7 @@ test("meeting generation and cancellation windows refresh the affected schedules
 test("youth schedule writes invalidate class plans, combined activities, and calendar views", async () => {
   const client = new QueryClient();
   const affected = [
-    ["youth-activities", "combined-ym-yw", "planning"], ["youth-activity-view", "upcoming", true],
+    ["youth-activity-view", "combined-ym-yw", false], ["youth-activity-view", "upcoming", true],
     ["class-activity-page", { class: "Deacons" }], ["class-activity-grid", "Deacons", "2026-12-31"],
     ["scheduled-events", "upcoming"], ["calendar", 2026, 12],
   ];

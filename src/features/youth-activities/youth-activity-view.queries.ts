@@ -1,4 +1,4 @@
-import { queryOptions, type QueryClient } from "@tanstack/react-query";
+import { queryOptions } from "@tanstack/react-query";
 import type { ActivityView } from "@/lib/data/activity-view-data";
 import { getYouthActivityAccess, getYouthActivityView } from "./youth-activities.functions";
 
@@ -19,10 +19,4 @@ export function viewQuery(view: ActivityView, readonly: boolean) {
     queryKey: ["youth-activity-view", view, readonly],
     queryFn: () => getYouthActivityView({ data: { view, readonly } }),
   });
-}
-
-export async function loadYouthActivityView(client: QueryClient, view: ActivityView, readonly: boolean) {
-  const result = await client.fetchQuery(viewQuery(view, readonly));
-  if (result.status === "ready") client.setQueryData(["youth-activities", view, readonly ? "view" : "planning"], result.rows);
-  return result;
 }

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { ColumnResizeHandle } from "@/components/ColumnResizeHandle";
 import { YOUTH_DEVELOPMENT_CATEGORIES } from "@/lib/data/youth-activity-constants";
 import { DualScrollbar } from "@/components/DualScrollbar";
@@ -39,21 +39,14 @@ const DELETE_COLUMN_WIDTH = 110;
 function DeleteClassActivityButton({
   activityId,
   label,
-  onDeleted,
   remove,
 }: {
   activityId: string;
   label: string;
-  /** Called after a confirmed delete so the grid can refetch. Needed
-   *  because deleteClassActivity no longer revalidates this page --
-   *  the grid owns its own rows via TanStack Query now, and a delete
-   *  changes row membership, which nothing local can infer. */
-  onDeleted: () => void;
   remove: (id: string) => Promise<{ success?: true; error?: string }>;
 }) {
   const deletion = useMutation({
     mutationFn: () => remove(activityId),
-    onSuccess: (result) => { if (result.success) onDeleted(); },
   });
   const error = deletion.data?.error ?? (deletion.isError ? "Could not delete the activity." : null);
 
@@ -152,7 +145,6 @@ export function ClassActivityGridForm({
   remove: (id: string) => Promise<{ success?: true; error?: string }>;
   preloaded?: boolean;
 }) {
-  const queryClient = useQueryClient();
   const queryKey = useMemo(
     () => ["class-activity-grid", activityClass, throughDate] as const,
     [activityClass, throughDate]
@@ -171,15 +163,7 @@ export function ClassActivityGridForm({
   // why Query alone was the right scope here.
   const save = useMutation({
     mutationFn: (formData: FormData) => saveRows(formData, rows),
-    onSuccess: async (result) => {
-      if (!result?.success) return;
-      await queryClient.invalidateQueries({ queryKey });
-      setDraftBase(null);
-      // A save here can also stamp a Combined row's content out to other
-      // classes, and these rows are the same youth_activities the four
-      // ActivitiesTable views cache -- so drop those too, by key prefix.
-      void queryClient.invalidateQueries({ queryKey: ["youth-activities"] });
-    },
+    onSuccess: (result) => { if (result?.success) setDraftBase(null); },
   });
   const state = save.data ?? initialState;
   const pending = save.isPending;
@@ -291,10 +275,6 @@ export function ClassActivityGridForm({
                         activityId={row.activityId}
                         remove={remove}
                         label={row.title || "this activity"}
-                        onDeleted={() => {
-                          void queryClient.invalidateQueries({ queryKey });
-                          void queryClient.invalidateQueries({ queryKey: ["youth-activities"] });
-                        }}
                       />
                     )}
                   </td>

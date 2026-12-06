@@ -4,12 +4,12 @@ import { Link } from "@tanstack/react-router";
 import { ActivitiesTable } from "@/components/youth-activities/ActivitiesTable";
 import { AddActivityForm } from "@/components/youth-activities/AddActivityForm";
 import type { ActivityView } from "@/lib/data/activity-view-data";
-import { changeYouthActivity, getYouthActivityView } from "./youth-activities.functions";
+import { changeYouthActivity } from "./youth-activities.functions";
 
 import { activityPages, viewQuery } from "./youth-activity-view.queries";
 
 export function YouthActivitiesPage({ view, readOnly }: { view: ActivityView; readOnly: boolean }) {
-  const { data } = useSuspenseQuery(viewQuery(view, readOnly));
+  const { data, isFetching } = useSuspenseQuery(viewQuery(view, readOnly));
   const client = useQueryClient();
   const scope = readOnly ? "view" : "planning";
 
@@ -18,7 +18,7 @@ export function YouthActivitiesPage({ view, readOnly }: { view: ActivityView; re
     if (id) form.set("id", id);
     try {
       const result = await changeYouthActivity({ data: form });
-      await invalidateYouthActivitySchedule(client, "none");
+      await invalidateYouthActivitySchedule(client);
       return "error" in result && result.error ? { error: result.error } as const : { success: true } as const;
     } catch {
       return { error: "Could not save the activity." } as const;
@@ -34,14 +34,10 @@ export function YouthActivitiesPage({ view, readOnly }: { view: ActivityView; re
       {data.status !== "ready" ? <p>An admin needs to verify your account before you can see youth activities.</p> : (
         <>
           {data.canManage && <AddActivityForm groupName={page.group} add={(form) => change("add", form)} />}
-          <ActivitiesTable key={`${view}:${scope}`} activities={data.rows} view={view} cacheScope={scope} showEditLinks={data.canManage && view === "upcoming"}
+          <ActivitiesTable key={`${view}:${scope}`} activities={data.rows} isFetching={isFetching} showEditLinks={data.canManage && view === "upcoming"}
             showGroupColumn={view === "upcoming"} showPlanningGroupColumn
             showOverwriteColumn={data.canManage && view !== "upcoming"} editable={data.canManage && view !== "upcoming"}
             deletable={data.canManage} storageKey={`activities-${view}`} userId={data.userId} actions={{
-              fetch: async (requested) => {
-                const current = await getYouthActivityView({ data: { view: requested, readonly: readOnly } });
-                return current.status === "ready" ? current.rows : [];
-              },
               save: (form) => change("save", form),
               add: (form) => change("add", form),
               remove: (id) => change("delete", undefined, id),
