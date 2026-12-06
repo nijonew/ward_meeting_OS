@@ -1,3 +1,4 @@
+import { seedSacramentProgramItems } from "./sacrament-program-seed";
 import { readSacramentProgramItems } from "./sacrament-program-read";
 import { createClient } from "@/lib/supabase/server";
 import type { ProgramItemRow } from "@/lib/data/sacrament-program-shared";
@@ -61,28 +62,7 @@ export async function getSacramentProgramItems(meetingId: string): Promise<Progr
  * pre-this-feature default.
  */
 export async function seedSacramentProgramItemsForMeeting(meetingId: string, formatKey: string): Promise<void> {
-  const supabase = await createClient();
-
-  const { data: existing } = await supabase
-    .from("sacrament_program_items")
-    .select("id")
-    .eq("meeting_id", meetingId)
-    .limit(1);
-  if (existing && existing.length > 0) return;
-
-  const { data: template } = await supabase
-    .from("sacrament_program_templates")
-    .select("item_key, sort_order")
-    .eq("format_key", formatKey)
-    .order("sort_order", { ascending: true });
-  if (!template || template.length === 0) return;
-
-  const { error } = await supabase.from("sacrament_program_items").insert(
-    template.map((row) => ({ meeting_id: meetingId, item_key: row.item_key, sort_order: row.sort_order }))
-  );
-  if (error) {
-    console.error(`seedSacramentProgramItemsForMeeting: meeting ${meetingId} failed:`, error.message);
-  }
+  return seedSacramentProgramItems(await createClient(), meetingId, formatKey);
 }
 
 /**

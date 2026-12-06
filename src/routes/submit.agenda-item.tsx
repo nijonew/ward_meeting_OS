@@ -30,6 +30,7 @@ function AgendaSubmission() {
       await Promise.all([
         ...result.meetingIds.map((id) => queryClient.invalidateQueries({ queryKey: meetingKey(id) })),
         queryClient.invalidateQueries({ queryKey: ["calendar"] }),
+        queryClient.invalidateQueries({ queryKey: ["meeting-dashboard"] }),
       ]);
     },
   });

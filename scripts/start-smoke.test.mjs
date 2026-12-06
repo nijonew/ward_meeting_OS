@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { once } from "node:events";
 import test from "node:test";
+import { toJSON } from "seroval";
 
 const programId = "9ac06f74-5280-42a8-8fdb-aac325bbbc20";
 const bishopricId = "9ac06f74-5280-42a8-8fdb-aac325bbbc24";
@@ -25,6 +26,7 @@ const announcement = {
 test("Start serves public announcements and account routes", async () => {
   const requests = [];
   const submittedItems = [];
+  const meetingUpdates = [];
   let canConduct = false;
   let canPlan = true;
   let councilFeature = "ward_council_viewing";
@@ -49,7 +51,25 @@ test("Start serves public announcements and account routes", async () => {
       res.end(JSON.stringify([{ event_date: "2026-12-05", title: "Fixture ward event" }]));
       return;
     }
+    if (["/rest/v1/meeting_schedule_rules", "/rest/v1/meeting_cancellations"].includes(url.pathname)) {
+      res.end("[]");
+      return;
+    }
     if (url.pathname === "/rest/v1/meetings") {
+      if (req.method === "PATCH" && url.searchParams.get("id") === `eq.${councilId}`) {
+        const chunks = [];
+        for await (const chunk of req) chunks.push(chunk);
+        meetingUpdates.push(JSON.parse(Buffer.concat(chunks).toString()));
+        res.end(JSON.stringify([{ id: councilId }]));
+        return;
+      }
+      if (url.searchParams.has("meeting_types.slug") && url.searchParams.has("order")) {
+        res.end(JSON.stringify([
+          { id: councilId, date: "2099-12-06", stage: councilStage, meeting_types: { slug: "ward-council", name: "Fixture Ward Council" } },
+          { id: bishopricId, date: "2099-12-06", stage: "planning", meeting_types: { slug: "bishopric-meeting", name: "Fixture Bishopric Meeting" } },
+        ]));
+        return;
+      }
       if (req.method === "POST") {
         res.writeHead(201).end(JSON.stringify({ id: newCouncilId }));
         return;
@@ -334,6 +354,36 @@ test("Start serves public announcements and account routes", async () => {
     assert.match(councilHtml, /Fixture council agenda/);
     assert.doesNotMatch(councilHtml, /Fixture council notes|Fixture discussion notes/);
     assert.ok(!requests.some(({ url }) => url.pathname === "/rest/v1/council_notes"));
+
+    const dashboardUrl = "http://localhost/dashboard";
+    const signedOutDashboard = await app.fetch(new Request(dashboardUrl));
+    assert.match(await signedOutDashboard.text(), /Sign in to see meetings/);
+    const openDashboard = (suffix = "") => app.fetch(new Request(dashboardUrl + suffix, { headers: { Cookie: cookie } }));
+    const dashboardHtml = await (await openDashboard()).text();
+    assert.match(dashboardHtml, /Fixture Ward Council/);
+    assert.match(dashboardHtml, new RegExp(`/meetings/${councilId}/archived`));
+    assert.doesNotMatch(dashboardHtml, /Fixture Bishopric Meeting|Cancel meeting/);
+    assert.ok(requests.some(({ url }) => url.searchParams.has("date") && url.searchParams.get("meeting_types.slug")?.includes("ward-council")));
+
+    const manifest = await readFile(new URL("../dist/server/server.mjs", import.meta.url), "utf8");
+    const [, dashboardMutationId] = manifest.match(/"([a-f0-9]+)": \{\s*functionName: "updateDashboardMeeting_createServerFn_handler"/);
+    const cancelCouncil = () => app.fetch(new Request(`http://localhost/_serverFn/${dashboardMutationId}`, {
+      method: "POST",
+      headers: { Cookie: cookie, "x-tsr-serverFn": "true", Origin: "http://localhost", "Content-Type": "application/json" },
+      body: JSON.stringify(toJSON({ data: { id: councilId, action: "cancel", reason: "  Weather  " } })),
+    }));
+    assert.match(await (await cancelCouncil()).text(), /manage this meeting/);
+    assert.equal(meetingUpdates.length, 0);
+    councilFeature = "ward_council_planning";
+    assert.match(await (await openDashboard()).text(), /Cancel meeting/);
+    assert.doesNotMatch(await (await openDashboard("?readonly=1")).text(), /Cancel meeting/);
+    assert.equal((await cancelCouncil()).status, 200);
+    assert.deepEqual(meetingUpdates, [{ cancelled: true, cancellation_note: "Weather" }]);
+    councilStage = "archived";
+    assert.match(await (await cancelCouncil()).text(), /has been archived/);
+    assert.equal(meetingUpdates.length, 1);
+    councilStage = "planning";
+    councilFeature = "ward_council_viewing";
 
     const submissionUrl = "http://localhost/submit/agenda-item";
     const signedOutSubmission = await app.fetch(new Request(submissionUrl));

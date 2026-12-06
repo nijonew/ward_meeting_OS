@@ -1,5 +1,6 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
+import { sessionQuery } from "../features/auth/session.queries";
 import { homeProgramQuery } from "../features/meetings/meeting.queries";
 
 export const Route = createFileRoute("/")({
@@ -9,8 +10,13 @@ export const Route = createFileRoute("/")({
 
 function Home() {
   const { data: programId } = useSuspenseQuery(homeProgramQuery);
+  const { data: { signedIn } } = useSuspenseQuery(sessionQuery);
   return (
     <>
+      {signedIn && (
+        <Link to="/dashboard" search={{ type: undefined, readonly: undefined, past: undefined }}
+          className="rounded border border-rule bg-surface p-4 font-display font-semibold">My meetings</Link>
+      )}
       {programId ? (
         <Link to="/meetings/$id/public" params={{ id: programId }} className="rounded border border-rule bg-surface p-4 font-display font-semibold">
           Sacrament Meeting Program
