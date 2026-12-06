@@ -1,9 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { readMeetingDirectory } from "@/lib/data/meeting-directory";
-import { meetingFeature } from "@/lib/data/meeting-features";
+import { readNextAgendaSortOrder } from "@/lib/data/agenda-order";
+import { allMeetingFeatures, meetingFeature } from "@/lib/data/meeting-features";
 import { readVisibleMeetingTypesForUser } from "@/lib/data/meeting-type-permissions";
-import { hasFeature, readSessionUser } from "@/lib/supabase/session-user";
+import { hasAnyFeature, hasFeature, readSessionUser } from "@/lib/supabase/session-user";
 import { MEETING_TYPE_LABELS, type MeetingTypeSlug } from "@/lib/types";
 import { createSessionClient } from "@/src/supabase.server";
 import { isMeetingId, readPrivateMeeting } from "./private-meeting.server";
@@ -26,10 +27,19 @@ export const getMeetingDashboard = createServerFn({ method: "GET" })
     const visible = await readVisibleMeetingTypesForUser(supabase, user.id, profile?.features, profile?.personId);
     const slugs = visible.filter((slug) => !search.type || slug === search.type);
     const canManage = (slug: MeetingTypeSlug) => !search.readonly && hasFeature(profile, meetingFeature(slug, "planning"));
-    const meetings = await readMeetingDirectory(supabase, { slugs, past: Boolean(search.past) });
+    const canCreate = !search.readonly && hasAnyFeature(profile, allMeetingFeatures("planning"));
+    const [directory, inbox] = await Promise.all([
+      readMeetingDirectory(supabase, { slugs, past: Boolean(search.past) }),
+      canCreate && slugs.some((slug) => slug !== "sacrament-meeting" && canManage(slug))
+        ? supabase.from("agenda_items").select("id, title, body, submitted_by_name").is("meeting_id", null).order("created_at")
+        : null,
+    ]);
+    if (inbox?.error) throw new Error("Could not load unassigned agenda items.");
     return {
       status: "ready",
-      meetings: meetings.filter((meeting) => slugs.includes(meeting.meetingType))
+      canCreate,
+      unassigned: inbox?.data ?? [],
+      meetings: directory.filter((meeting) => slugs.includes(meeting.meetingType))
         .filter((meeting) => meeting.stage !== "template" || canManage(meeting.meetingType))
         .map((meeting) => ({ ...meeting, canManage: canManage(meeting.meetingType) })),
     } as const;
@@ -62,4 +72,24 @@ export const updateDashboardMeeting = createServerFn({ method: "POST" })
       cancellation_note: input.action === "cancel" ? input.reason || null : null,
     }).eq("id", input.id).neq("stage", "archived").select("id").maybeSingle();
     return error || !data ? { error: "Could not update the meeting." } : { success: true };
+  });
+
+export const assignDashboardAgenda = createServerFn({ method: "POST" })
+  .validator((input: { itemId: string; meetingId: string }) => {
+    if (!isMeetingId(input.itemId) || !isMeetingId(input.meetingId)) throw new Error("Invalid agenda assignment.");
+    return input;
+  })
+  .handler(async ({ data: { itemId, meetingId } }) => {
+    const access = await readPrivateMeeting(meetingId);
+    if (access.status !== "ready" || access.meeting.slug === "sacrament-meeting" || access.meeting.stage === "archived"
+      || !hasFeature(access.profile, meetingFeature(access.meeting.slug, "planning"))) {
+      return { error: "You can’t assign an agenda item to this meeting." };
+    }
+
+    const sortOrder = await readNextAgendaSortOrder(access.supabase, meetingId);
+    if (sortOrder === null) return { error: "Could not load the meeting’s agenda order." };
+    const { data, error } = await access.supabase.from("agenda_items")
+      .update({ meeting_id: meetingId, sort_order: sortOrder })
+      .eq("id", itemId).is("meeting_id", null).select("id").maybeSingle();
+    return error || !data ? { error: "Could not assign this item. It may already have been assigned." } : { success: true };
   });

@@ -4,6 +4,8 @@ import { getConductingScript } from "./conducting.functions";
 import { getMeetingPlanning } from "./planning.functions";
 import { getHomePublicProgram, getPublicProgram } from "./public-program.functions";
 
+export const meetingDashboardKey = ["meeting-dashboard"] as const;
+
 export const meetingKey = (id: string) => ["meetings", id] as const;
 
 export function planningQuery(id: string) {

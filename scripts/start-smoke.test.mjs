@@ -8,6 +8,8 @@ import { toJSON } from "seroval";
 const programId = "9ac06f74-5280-42a8-8fdb-aac325bbbc20";
 const bishopricId = "9ac06f74-5280-42a8-8fdb-aac325bbbc24";
 const newCouncilId = "9ac06f74-5280-42a8-8fdb-aac325bbbc25";
+const councilTypeId = "9ac06f74-5280-42a8-8fdb-aac325bbbc26";
+const unassignedId = "9ac06f74-5280-42a8-8fdb-aac325bbbc27";
 const councilId = "9ac06f74-5280-42a8-8fdb-aac325bbbc23";
 const editableId = "9ac06f74-5280-42a8-8fdb-aac325bbbc22";
 const cancelledId = "9ac06f74-5280-42a8-8fdb-aac325bbbc21";
@@ -27,6 +29,8 @@ test("Start serves public announcements and account routes", async () => {
   const requests = [];
   const submittedItems = [];
   const meetingUpdates = [];
+  const agendaAssignments = [];
+  const createdMeetings = [];
   let canConduct = false;
   let canPlan = true;
   let councilFeature = "ward_council_viewing";
@@ -71,7 +75,15 @@ test("Start serves public announcements and account routes", async () => {
         return;
       }
       if (req.method === "POST") {
+        const chunks = [];
+        for await (const chunk of req) chunks.push(chunk);
+        createdMeetings.push(JSON.parse(Buffer.concat(chunks).toString()));
         res.writeHead(201).end(JSON.stringify({ id: newCouncilId }));
+        return;
+      }
+      if (url.searchParams.get("meeting_type_id") === `eq.${councilTypeId}`) {
+        const exists = url.searchParams.get("date") === "eq.2026-12-06";
+        res.end(JSON.stringify(exists ? [{ id: councilId }] : []));
         return;
       }
       if (url.searchParams.get("meeting_types.slug") === "eq.ward-council" &&
@@ -125,6 +137,14 @@ test("Start serves public announcements and account routes", async () => {
       ]));
       return;
     }
+    if (url.pathname === "/rest/v1/meeting_types" && url.searchParams.get("select") === "id,slug,name") {
+      res.end(JSON.stringify([{ id: councilTypeId, slug: "ward-council", name: "Fixture Ward Council" }]));
+      return;
+    }
+    if (url.pathname === "/rest/v1/meeting_types" && url.searchParams.get("id") === `eq.${councilTypeId}`) {
+      res.end(JSON.stringify([{ slug: "ward-council" }]));
+      return;
+    }
     if (url.pathname === "/rest/v1/meeting_types" && url.searchParams.get("slug") === "eq.ward-council") {
       res.end(JSON.stringify({ id: "fixture-council-type" }));
       return;
@@ -134,6 +154,17 @@ test("Start serves public announcements and account routes", async () => {
       return;
     }
     if (url.pathname === "/rest/v1/agenda_items") {
+      if (url.searchParams.get("meeting_id") === "is.null") {
+        if (req.method === "PATCH" && !agendaAssignments.length) {
+          const chunks = [];
+          for await (const chunk of req) chunks.push(chunk);
+          agendaAssignments.push(JSON.parse(Buffer.concat(chunks).toString()));
+          res.end(JSON.stringify([{ id: unassignedId }]));
+          return;
+        }
+        res.end(JSON.stringify(agendaAssignments.length ? [] : [{ id: unassignedId, title: "Fixture unassigned item" }]));
+        return;
+      }
       if (req.method === "POST") {
         const chunks = [];
         for await (const chunk of req) chunks.push(chunk);
@@ -383,6 +414,43 @@ test("Start serves public announcements and account routes", async () => {
     assert.match(await (await cancelCouncil()).text(), /has been archived/);
     assert.equal(meetingUpdates.length, 1);
     councilStage = "planning";
+    councilFeature = "ward_council_viewing";
+
+    const rpc = (name, body) => {
+      const [, id] = manifest.match(new RegExp(`"([a-f0-9]+)": \\{\\s*functionName: "${name}_createServerFn_handler"`));
+      const headers = { Cookie: cookie, "x-tsr-serverFn": "true", Origin: "http://localhost" };
+      if (!(body instanceof FormData)) headers["Content-Type"] = "application/json";
+      return app.fetch(new Request(`http://localhost/_serverFn/${id}`, {
+        method: "POST", headers, body: body instanceof FormData ? body : JSON.stringify(toJSON({ data: body })),
+      }));
+    };
+    const assignAgenda = () => rpc("assignDashboardAgenda", { itemId: unassignedId, meetingId: councilId });
+    const createMeeting = (date) => {
+      const form = new FormData();
+      form.set("meeting_type_id", councilTypeId);
+      form.set("date", date);
+      form.set("time_of_day", "08:30");
+      form.set("duration_minutes", "45");
+      return rpc("createPlannedMeeting", form);
+    };
+    assert.match(await (await assignAgenda()).text(), /can’t assign/);
+    assert.match(await (await createMeeting("2026-12-20")).text(), /can’t create/);
+    assert.equal(agendaAssignments.length, 0);
+    assert.equal(createdMeetings.length, 0);
+    councilFeature = "ward_council_planning";
+    const newMeetingPage = await app.fetch(new Request("http://localhost/meetings/new", { headers: { Cookie: cookie } }));
+    assert.match(await newMeetingPage.text(), /Fixture Ward Council/);
+    assert.match(await (await openDashboard()).text(), /Fixture unassigned item/);
+    assert.match(await (await assignAgenda()).text(), /success/);
+    assert.deepEqual(agendaAssignments, [{ meeting_id: councilId, sort_order: 30 }]);
+    assert.match(await (await assignAgenda()).text(), /already have been assigned/);
+    assert.doesNotMatch(await (await openDashboard()).text(), /Fixture unassigned item/);
+    assert.match(await (await createMeeting("2026-12-06")).text(), new RegExp(councilId));
+    assert.equal(createdMeetings.length, 0);
+    assert.match(await (await createMeeting("2026-12-20")).text(), new RegExp(newCouncilId));
+    assert.deepEqual(createdMeetings, [{
+      meeting_type_id: councilTypeId, date: "2026-12-20", stage: "planning", time_of_day: "08:30", duration_minutes: 45,
+    }]);
     councilFeature = "ward_council_viewing";
 
     const submissionUrl = "http://localhost/submit/agenda-item";

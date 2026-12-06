@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { MeetingTypeSlug } from "@/lib/types";
+import { seedSacramentProgramItems } from "./sacrament-program-seed";
 import { assignNewMeetingRotations } from "./rotation-assignment";
 
 export async function findOrCreateMeeting(supabase: SupabaseClient, date: string, slug: MeetingTypeSlug): Promise<string | null> {
@@ -55,4 +56,21 @@ export async function seedMeetingElements(
   if (error) {
     console.error(`seedPlannedElementsForMeeting: meeting ${meetingId} failed:`, error.message);
   }
+}
+
+
+export async function initializePlannedMeeting(
+  supabase: SupabaseClient,
+  meetingId: string,
+  typeId: string,
+  slug: string,
+  format = "standard",
+) {
+  const isSacrament = slug === "sacrament-meeting";
+  await Promise.all([
+    assignNewMeetingRotations(supabase, meetingId, typeId, slug),
+    seedMeetingElements(supabase, meetingId, typeId, isSacrament ? format : null),
+    isSacrament && supabase.from("sacrament_planning").insert({ meeting_id: meetingId, special_format: format }),
+    isSacrament && seedSacramentProgramItems(supabase, meetingId, format),
+  ]);
 }

@@ -1,3 +1,4 @@
+import { readNextAgendaSortOrder } from "@/lib/data/agenda-order";
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { agendaSubmissionTitle, parseAgendaSubmission } from "@/lib/data/agenda-submission";
@@ -45,9 +46,8 @@ export const submitAgenda = createServerFn({ method: "POST" })
       if (!slug) return { target };
       const id = await findOrCreateMeeting(supabase, target.date, slug);
       if (!id) return { target };
-      const { data: last, error: orderError } = await supabase.from("agenda_items").select("sort_order")
-        .eq("meeting_id", id).order("sort_order", { ascending: false }).limit(1).maybeSingle();
-      if (orderError) return { target };
+      const sortOrder = await readNextAgendaSortOrder(supabase, id);
+      if (sortOrder === null) return { target };
 
       const { error } = await supabase.from("agenda_items").insert({
         meeting_id: id,
@@ -57,7 +57,7 @@ export const submitAgenda = createServerFn({ method: "POST" })
         submitted_by_name: profile?.display_name || user.email || "(not given)",
         submitted_by_email: profile?.email || user.email || "",
         status: "published",
-        sort_order: (last?.sort_order ?? 0) + 10,
+        sort_order: sortOrder,
       });
       return error ? { target } : { id };
     }));

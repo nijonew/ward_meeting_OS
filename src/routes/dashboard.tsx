@@ -1,11 +1,10 @@
 import { queryOptions, useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { dashboardSearch, getMeetingDashboard, updateDashboardMeeting, type MeetingDashboardUpdate } from "@/src/features/meetings/dashboard.functions";
-import { meetingKey } from "@/src/features/meetings/meeting.queries";
+import { assignDashboardAgenda, dashboardSearch, getMeetingDashboard, updateDashboardMeeting, type MeetingDashboardUpdate } from "@/src/features/meetings/dashboard.functions";
+import { meetingDashboardKey, meetingKey } from "@/src/features/meetings/meeting.queries";
 import { MEETING_TYPE_LABELS } from "@/lib/types";
 
-const dashboardKey = ["meeting-dashboard"] as const;
 const dateFormatter = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
 const dashboardTitle = (search: ReturnType<typeof dashboardSearch>) => search.type
   ? `${MEETING_TYPE_LABELS[search.type]} Planning Dashboard`
@@ -13,7 +12,7 @@ const dashboardTitle = (search: ReturnType<typeof dashboardSearch>) => search.ty
 
 function dashboardQuery(search: ReturnType<typeof dashboardSearch>) {
   return queryOptions({
-    queryKey: [...dashboardKey, search],
+    queryKey: [...meetingDashboardKey, search],
     queryFn: () => getMeetingDashboard({ data: search }),
     staleTime: 0,
     refetchOnMount: false,
@@ -58,13 +57,26 @@ function MeetingDashboard() {
       }
       if (result?.success) setConfirm(null);
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: dashboardKey }),
+        queryClient.invalidateQueries({ queryKey: meetingDashboardKey }),
         queryClient.invalidateQueries({ queryKey: ["calendar"] }),
         queryClient.invalidateQueries({ queryKey: meetingKey(id) }),
         queryClient.invalidateQueries({ queryKey: ["home", "public-program"] }),
       ]);
     },
   });
+
+  const assign = useMutation({
+    mutationFn: (input: { itemId: string; meetingId: string }) => assignDashboardAgenda({ data: input }),
+    onSettled: async (_result, _error, { meetingId }) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: meetingDashboardKey }),
+        queryClient.invalidateQueries({ queryKey: meetingKey(meetingId) }),
+      ]);
+    },
+  });
+  const destinations = data.status === "ready"
+    ? data.meetings.filter((meeting) => meeting.canManage && meeting.meetingType !== "sacrament-meeting" && meeting.stage !== "archived")
+    : [];
 
   return (
     <section className="grid gap-4">
@@ -74,11 +86,46 @@ function MeetingDashboard() {
       ) : (
         <>
           <div className="flex flex-wrap gap-4">
+            {data.canCreate && <Link to="/meetings/new" className="underline">New meeting</Link>}
             {search.type && <Link to="/dashboard" search={{ ...search, type: undefined }} className="underline">Show all types</Link>}
             <Link to="/dashboard" search={{ ...search, past: search.past ? undefined : 1 }} className="underline">
               {search.past ? "Hide past meetings" : "Show past meetings"}
             </Link>
           </div>
+          {data.unassigned.length > 0 && destinations.length > 0 && (
+            <section className="grid gap-2">
+              <h2 className="font-display text-xl">Unassigned agenda items</h2>
+              <ul className="grid gap-2">
+                {data.unassigned.map((item) => (
+                  <li key={item.id} className="grid gap-2 rounded border border-rule bg-surface p-3">
+                    <h3 className="font-semibold">{item.title}</h3>
+                    {item.body && item.body !== item.title && <p>{item.body}</p>}
+                    {item.submitted_by_name && <p className="text-sm text-ink-muted">Submitted by {item.submitted_by_name}</p>}
+                    <form className="flex flex-wrap items-end gap-3" onSubmit={(event) => {
+                      event.preventDefault();
+                      const meetingId = new FormData(event.currentTarget).get("meeting_id");
+                      if (typeof meetingId === "string") assign.mutate({ itemId: item.id, meetingId });
+                    }}>
+                      <label className="grid gap-1">Meeting
+                        <select name="meeting_id" required defaultValue="" disabled={assign.isPending}
+                          className="rounded border border-rule bg-paper px-2 py-1">
+                          <option value="">Choose a meeting</option>
+                          {destinations.map((meeting) => (
+                            <option key={meeting.id} value={meeting.id}>
+                              {meeting.title} · {dateFormatter.format(new Date(`${meeting.date}T00:00:00Z`))}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <button className="underline" disabled={assign.isPending}>Assign agenda item</button>
+                    </form>
+                    {assign.variables?.itemId === item.id && (assign.isError || assign.data?.error) &&
+                      <p role="alert">{assign.data?.error ?? "Could not assign the agenda item."}</p>}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           {data.meetings.length === 0 ? <p>No meetings to show.</p> : (
             <ul className="divide-y divide-rule rounded border border-rule">
               {data.meetings.map((meeting) => (

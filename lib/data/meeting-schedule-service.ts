@@ -1,9 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { candidateDatesForCadence } from "./cadence";
 import { getMountainTimeNow } from "./timezone";
-import { assignNewMeetingRotations } from "./rotation-assignment";
-import { seedMeetingElements } from "./meeting-creation";
-import { seedSacramentProgramItems } from "./sacrament-program-seed";
+import { initializePlannedMeeting } from "./meeting-creation";
 
 export interface ScheduleRule {
   id: string;
@@ -125,37 +123,9 @@ export async function generateScheduledMeetings(supabase: SupabaseClient, throug
     if (error) return { error: error.message };
 
     const slug = slugById.get(rule.meeting_type_id) ?? "";
-    const isSacrament = slug === "sacrament-meeting";
-
     skippedExisting += toCreate.length - (inserted?.length ?? 0);
     for (const row of (inserted ?? []).sort((a, b) => a.date.localeCompare(b.date))) {
-      // These four calls are independent of each other for one and the
-      // same meeting -- none reads back what another just wrote -- so
-      // they run as one parallel wave per row instead of four
-      // sequential round trips (2026-10-31, chasing the user's own
-      // "this app is extremely slow" report, which matters most right
-      // here since a bulk Generate can create many meetings at once).
-      // The outer loop itself still awaits each row before starting the
-      // next, which is what actually matters for correctness --
-      // applyRotationsToNewMeeting advances a shared rotation pointer
-      // that two meetings of the same type can't safely race for, and
-      // that's a cross-ROW constraint, not a within-row one.
-      const sideEffects: PromiseLike<unknown>[] = [
-        assignNewMeetingRotations(supabase, row.id, rule.meeting_type_id, slug),
-        seedMeetingElements(supabase, row.id, rule.meeting_type_id, isSacrament ? "standard" : null),
-      ];
-      if (isSacrament) {
-        // Bulk-generated meetings always start as "standard" -- cadence
-        // rules can't know about a future Stake Conference/General
-        // Conference Sunday; the user corrects special_format manually
-        // (via Meeting Info) for whichever real Sundays need it.
-        sideEffects.push(supabase.from("sacrament_planning").insert({ meeting_id: row.id, special_format: "standard" }));
-        // Speakers & Music pre-fill by template (2026-09-10) -- same
-        // "standard" default every bulk-generated meeting already gets
-        // for special_format above.
-        sideEffects.push(seedSacramentProgramItems(supabase, row.id, "standard"));
-      }
-      await Promise.all(sideEffects);
+      await initializePlannedMeeting(supabase, row.id, rule.meeting_type_id, slug);
       created += 1;
     }
   }
