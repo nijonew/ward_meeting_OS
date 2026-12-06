@@ -59,6 +59,7 @@ test("Start serves public announcements and account routes", async (t) => {
   const submittedItems = [];
   let canManageRabnm = false;
   let canAdminTemplates = false;
+  const newBishopricActions = [];
   const agendaTypeId = "70000000-0000-0000-0000-000000000001";
   const agendaElementId = "70000000-0000-0000-0000-000000000002";
   const agendaEdits = [];
@@ -707,6 +708,13 @@ test("Start serves public announcements and account routes", async (t) => {
       return;
     }
     if (url.pathname === "/rest/v1/meeting_action_items") {
+      if (req.method === "POST") {
+        const chunks = [];
+        for await (const chunk of req) chunks.push(chunk);
+        newBishopricActions.push(JSON.parse(Buffer.concat(chunks).toString()));
+        res.writeHead(201).end();
+        return;
+      }
       res.end(JSON.stringify([{ id: "fixture-action", description: "Confirm the room setup", due_date: null, completed: false }]));
       return;
     }
@@ -1585,6 +1593,22 @@ test("Start serves public announcements and account routes", async (t) => {
     assert.match(sacramentArchive.headers.get("Cache-Control"), /private, no-store/);
     assert.match(await sacramentArchive.text(), /Archived fixture notice/);
     assert.doesNotMatch(await (await openMeetingTool(`meetings/${editableId}/archived`)).text(), /Archived fixture notice/);
+
+    const addBishopricAction = () => {
+      const fields = new FormData();
+      fields.set("meeting_id", bishopricId);
+      fields.set("description", "Set up the meeting");
+      fields.set("due_date", "2099-12-06");
+      fields.set("assigned_to_id", "");
+      return rpc("addCollaborativeActionItem", fields);
+    };
+    assert.match(await (await addBishopricAction()).text(), /can’t add an action item/);
+    assert.equal(newBishopricActions.length, 0);
+    councilFeature = "bishopric_meeting_planning";
+    assert.match(await (await openMeetingTool(`meetings/${bishopricId}/planning`)).text(), /Add action item/);
+    assert.match(await (await addBishopricAction()).text(), /success/);
+    assert.deepEqual(newBishopricActions, [{ meeting_id: bishopricId, description: "Set up the meeting", due_date: "2099-12-06", assigned_to_id: null }]);
+    councilFeature = "ward_council_viewing";
 
     const historyPage = (suffix = "") => app.fetch(new Request(`http://localhost/speaker-prayer-history${suffix}`, { headers: { Cookie: cookie } }));
     const historyChange = (fields) => rpc("changeAssignmentHistory", fields);

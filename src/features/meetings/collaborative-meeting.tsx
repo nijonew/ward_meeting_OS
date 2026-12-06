@@ -2,7 +2,7 @@ import { ConductingRowList } from "@/components/planning/ConductingRowList";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, Navigate } from "@tanstack/react-router";
 import { formatAnnouncementDate } from "@/lib/data/announcement-schedule";
-import { saveCollaborativeNotes, setCollaborativeActionItem, updateCollaborativeAgenda, type CollaborativeAgendaUpdate } from "./collaborative.functions";
+import { addCollaborativeActionItem, saveCollaborativeNotes, setCollaborativeActionItem, updateCollaborativeAgenda, type CollaborativeAgendaUpdate } from "./collaborative.functions";
 import { collaborativeQuery, meetingKey } from "./meeting.queries";
 
 export function CollaborativeMeeting({ id, planning = false }: { id: string; planning?: boolean }) {
@@ -14,6 +14,14 @@ export function CollaborativeMeeting({ id, planning = false }: { id: string; pla
     onSuccess: async (result) => {
       if (result.success) await queryClient.invalidateQueries({ queryKey: meetingKey(id) });
     },
+  });
+
+  const add = useMutation({
+    mutationFn: async (form: FormData) => {
+      const result = await addCollaborativeActionItem({ data: form });
+      if (result.error) throw new Error(result.error);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: meetingKey(id) }),
   });
 
   const toggle = useMutation({
@@ -158,9 +166,32 @@ export function CollaborativeMeeting({ id, planning = false }: { id: string; pla
           )}
         </section>
       )}
-      {data.actionItems.length > 0 && (
+      {(data.actionItems.length > 0 || (data.canEditNotes && data.bishopric)) && (
         <section className="grid gap-2">
           <h2 className="font-display text-xl">Action items</h2>
+          {data.canEditNotes && data.bishopric && (
+            <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => {
+              event.preventDefault();
+              const form = event.currentTarget;
+              if (!add.isPending) add.mutate(new FormData(form), { onSuccess: () => form.reset() });
+            }}>
+              <input name="meeting_id" type="hidden" value={id} />
+              <label className="grid gap-1">Action item
+                <input name="description" required maxLength={2000} className="rounded border border-rule p-2" />
+              </label>
+              <label className="grid gap-1">Assigned to
+                <select name="assigned_to_id" defaultValue="" className="rounded border border-rule p-2">
+                  <option value="">Unassigned</option>
+                  {data.assignees.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+                </select>
+              </label>
+              <label className="grid gap-1">Due date
+                <input name="due_date" type="date" className="rounded border border-rule p-2" />
+              </label>
+              <button type="submit" disabled={add.isPending} className="rounded border border-rule p-2">Add action item</button>
+              {add.isError && <p role="alert" className="text-danger">{add.error.message}</p>}
+            </form>
+          )}
           <ul className="list-disc pl-5">
             {data.actionItems.map((item) => (
               <li key={item.id}>
@@ -171,6 +202,9 @@ export function CollaborativeMeeting({ id, planning = false }: { id: string; pla
                     {item.description}
                   </label>
                 ) : <>{item.description}{item.completed && " · Completed"}</>}
+                {(item.assignee || item.due_date) && <p className="text-sm text-ink-muted">
+                  {[item.assignee, item.due_date && `Due ${formatAnnouncementDate(item.due_date)}`].filter(Boolean).join(", ")}
+                </p>}
               </li>
             ))}
           </ul>

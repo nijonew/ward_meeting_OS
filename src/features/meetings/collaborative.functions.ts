@@ -1,3 +1,4 @@
+import { readMeetingAttendees } from "@/lib/data/rotation-workspace";
 import { readConductingRows } from "@/lib/data/conducting-read";
 import { createServerFn } from "@tanstack/react-start";
 import { collaborativeAccess } from "@/lib/data/collaborative-access";
@@ -54,15 +55,16 @@ export const getCollaborativeMeeting = createServerFn({ method: "GET" })
       ? agendaTable.select("id, title, body, status, notes")
       : agendaTable.select("id, title, body, status"))
       .eq("meeting_id", id).order("sort_order").order("created_at");
-    const [agenda, notes, actionItems] = await Promise.all([
+    const [agenda, notes, actionItems, assignees] = await Promise.all([
       agendaRequest,
       !canReadNotes ? null : bishopric
         ? supabase.from("bishopric_minutes").select("notes:minutes_body, next_meeting_date").eq("meeting_id", id).maybeSingle()
         : supabase.from("council_notes").select("notes, next_meeting_date").eq("meeting_id", id).maybeSingle(),
       canReadNotes && bishopric
-        ? supabase.from("meeting_action_items").select("id, description, completed, due_date")
+        ? supabase.from("meeting_action_items").select("id, description, completed, due_date, assignee:assigned_to_id(name)")
           .eq("meeting_id", id).order("completed").order("due_date")
         : null,
+      canEditNotes && bishopric ? readMeetingAttendees(supabase, meeting.typeId) : [],
     ]);
     if (agenda.error || notes?.error || actionItems?.error) throw new Error("Could not load this meeting’s agenda.");
 
@@ -76,7 +78,10 @@ export const getCollaborativeMeeting = createServerFn({ method: "GET" })
       bishopric,
       agenda: agenda.data.map((item) => ({ ...item, notes: canReadNotes && "notes" in item ? item.notes : null })),
       notes: notes?.data ?? null,
-      actionItems: actionItems?.data ?? [],
+      actionItems: actionItems?.data.map(({ assignee, ...item }) => ({
+        ...item, assignee: (Array.isArray(assignee) ? assignee[0]?.name : (assignee as { name?: string } | null)?.name) ?? null,
+      })) ?? [],
+      assignees,
     } as const;
   });
 
@@ -144,4 +149,28 @@ export const updateCollaborativeAgenda = createServerFn({ method: "POST" })
       .update(update.field === "notes" ? { notes: update.value || null } : { status: update.value })
       .eq("id", update.itemId).eq("meeting_id", update.meetingId).select("id").maybeSingle();
     return error || !data ? { error: "Could not update this agenda item." } : { success: true };
+  });
+
+
+export const addCollaborativeActionItem = createServerFn({ method: "POST" })
+  .validator((form: FormData) => {
+    if (!(form instanceof FormData)) throw new Error("Expected an action item form.");
+    const meetingId = form.get("meeting_id");
+    const description = form.get("description");
+    const date = form.get("due_date");
+    const person = form.get("assigned_to_id");
+    if (!isMeetingId(meetingId) || typeof description !== "string" || !description.trim() || description.length > 2000 ||
+      typeof date !== "string" || (date !== "" && !/^\d{4}-\d{2}-\d{2}$/.test(date)) ||
+      (person !== "" && !isMeetingId(person))) throw new Error("Enter an action item with a valid due date and assignee.");
+    return { meetingId, description: description.trim(), date: date || null, person: person || null };
+  })
+  .handler(async ({ data: { meetingId, description, date, person } }) => {
+    const access = await readCollaborativeAccess(meetingId);
+    if (access.status !== "ready" || !access.canEditNotes || !access.bishopric) return { error: "You can’t add an action item here." };
+    if (person && !(await readMeetingAttendees(access.supabase, access.meeting.typeId)).some(({ id }) => id === person)) {
+      return { error: "Choose a current meeting attendee." };
+    }
+    const { error } = await access.supabase.from("meeting_action_items")
+      .insert({ meeting_id: meetingId, description, assigned_to_id: person, due_date: date });
+    return error ? { error: "Could not add this action item." } : { success: true };
   });
