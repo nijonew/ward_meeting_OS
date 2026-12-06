@@ -17,5 +17,10 @@ export function isAnnouncementExpired(
   if (date < dateIso) return true;
 
   const time = schedule.end_time ?? schedule.start_time;
-  return time != null && time < timeIso;
+  if (time == null) return false;
+  return withSeconds(time) < withSeconds(timeIso);
+}
+
+function withSeconds(time: string) {
+  return time.length === 5 ? `${time}:00` : time;
 }

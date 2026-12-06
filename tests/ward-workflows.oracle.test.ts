@@ -123,10 +123,12 @@ oracleProperty({
   histories: {
     arbitrary: fc.record({
       recurrence: fc.constantFrom(null, "weekly"), start: fc.option(dayIndex), end: fc.option(dayIndex),
-      startTime: fc.constantFrom(null, "08:00:00", "18:00:00"), endTime: fc.constantFrom(null, "08:00:00", "18:00:00"), now: dayIndex,
+      startTime: fc.constantFrom(null, "08:00", "08:00:00", "18:00", "18:00:00"),
+      endTime: fc.constantFrom(null, "08:00", "08:00:00", "18:00", "18:00:00"), now: dayIndex,
     }),
     runs: 150, fixedSeeds: [65],
     fixed: [
+      { name: "minute precision at the deadline", history: { recurrence: null, start: 0, end: 0, startTime: "08:00", endTime: "18:00", now: 0 } },
       { name: "same day before end time", history: { recurrence: null, start: 0, end: 0, startTime: "08:00:00", endTime: "18:00:00", now: 0 } },
       { name: "same day without time", history: { recurrence: null, start: 0, end: null, startTime: null, endTime: null, now: 0 } },
       { name: "same day after end time", history: { recurrence: "weekly", start: 0, end: 1, startTime: "18:00:00", endTime: "08:00:00", now: 1 } },
@@ -134,7 +136,8 @@ oracleProperty({
   },
   model: ({ recurrence, start, end, startTime, endTime, now }) => {
     const deadline = recurrence && end == null ? null : end ?? start;
-    return deadline != null && `${iso(deadline)}T${endTime ?? startTime ?? "23:59:59"}` < `${iso(now)}T18:00:00`;
+    return deadline != null
+      && Date.parse(`${iso(deadline)}T${endTime ?? startTime ?? "23:59:59"}Z`) < Date.parse(`${iso(now)}T18:00:00Z`);
   },
   driver: ({ recurrence, start, end, startTime, endTime, now }, observe) => {
     observe("expired", isAnnouncementExpired({
