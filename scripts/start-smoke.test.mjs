@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { once } from "node:events";
 import test from "node:test";
-import { QueryClient } from "@tanstack/react-query";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { toJSON } from "seroval";
 import nodemailer from "nodemailer";
 import { agendaFieldGroups, buildAgendaPatch } from "../lib/data/agenda-form-fields.ts";
@@ -155,7 +155,7 @@ test("admin table edits invalidate dependent application views", async () => {
 test("meeting generation and cancellation windows refresh the affected schedules", async () => {
   const groups = [
     ["meeting_type_slugs", "sacrament-meeting", [["meeting-dashboard"], ["meetings", "meeting", "public-program"], ["home"]]],
-    ["cancel_youth_activities", "on", [["youth-activity-view", "upcoming", true], ["class-activity-grid", "Deacons"], ["scheduled-events", "upcoming"]]],
+    ["cancel_youth_activities", "on", [["youth-activity-view", "upcoming", true], ["class-activity-page", { class: "Deacons" }], ["scheduled-events", "upcoming"]]],
     ["cancel_second_hour_classes", "on", [["teaching-schedules", "youth"], ["teaching-grid", "youth"]]],
   ];
   const calendar = ["calendar", 2026, 12];
@@ -182,7 +182,7 @@ test("youth schedule writes invalidate class plans, combined activities, and cal
   const client = new QueryClient();
   const affected = [
     ["youth-activity-view", "combined-ym-yw", false], ["youth-activity-view", "upcoming", true],
-    ["class-activity-page", { class: "Deacons" }], ["class-activity-grid", "Deacons", "2026-12-31"],
+    ["class-activity-page", { class: "Deacons" }], ["class-activity-page", { class: "Deacons", through: "2026-12-31" }],
     ["scheduled-events", "upcoming"], ["calendar", 2026, 12],
   ];
   const unrelated = ["reminders"];
@@ -193,6 +193,23 @@ test("youth schedule writes invalidate class plans, combined activities, and cal
   for (const key of affected) assert.equal(client.getQueryState(key)?.isInvalidated, true, key.join("/"));
   assert.equal(client.getQueryState(unrelated)?.isInvalidated, false);
   client.clear();
+});
+
+test("class activity writes refresh the active route query", async () => {
+  const client = new QueryClient();
+  const queryKey = ["class-activity-page", { class: "Deacons", through: "2026-12-31" }];
+  const observer = new QueryObserver(client, {
+    queryKey, staleTime: Infinity, initialData: { rows: ["Original activity"] },
+    queryFn: async () => ({ rows: ["Saved activity"] }),
+  });
+  const unsubscribe = observer.subscribe(() => {});
+  try {
+    await invalidateYouthActivitySchedule(client);
+    assert.deepEqual(observer.getCurrentResult().data, { rows: ["Saved activity"] });
+  } finally {
+    unsubscribe();
+    client.clear();
+  }
 });
 
 test("reminder writes invalidate the list, editor, and admin grid", async () => {

@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
 import { ColumnResizeHandle } from "@/components/ColumnResizeHandle";
 import { YOUTH_DEVELOPMENT_CATEGORIES } from "@/lib/data/youth-activity-constants";
 import { DualScrollbar } from "@/components/DualScrollbar";
@@ -111,51 +111,24 @@ function formatDate(iso: string) {
  * this page) since this component renders one class at a time, each
  * reached by its own full page navigation.
  */
-/**
- * Reads go through a TanStack Query cache (2026-12-02). Deliberately
- * Query only -- no TanStack Table, no virtualization. This grid has no
- * sorting and no filtering to hand to a row model, and renders a few
- * dozen rows, so both would be pure overhead (Table also opts the
- * component out of React Compiler memoization). What was actually
- * costly here was the save: it revalidated this very page, forcing a
- * full server re-render of what you were already looking at. The grid
- * now refetches just its own rows instead.
- */
 export function ClassActivityGridForm({
-  rows: initialRows,
+  rows: serverRows,
   activityClass,
-  throughDate,
+  isFetching,
   userId,
-  fetchRows,
   saveRows,
   remove,
-  preloaded = false,
 }: {
   rows: ClassActivityRow[];
   activityClass: string;
-  /** The page's own "through" date -- part of the cache key, and what
-   *  the refetch action resolves rows for. */
-  throughDate: string;
+  isFetching: boolean;
   /** The signed-in account's own id, so this grid's remembered column
    *  widths are scoped per person rather than shared by whoever last
    *  touched it on the same browser -- see useResizableColumns. */
   userId?: string | null;
-  fetchRows: (className: string, through: string) => Promise<ClassActivityRow[]>;
   saveRows: (form: FormData, baseline: ClassActivityRow[]) => Promise<{ error?: string; success?: boolean }>;
   remove: (id: string) => Promise<{ success?: true; error?: string }>;
-  preloaded?: boolean;
 }) {
-  const queryKey = useMemo(
-    () => ["class-activity-grid", activityClass, throughDate] as const,
-    [activityClass, throughDate]
-  );
-  const { data: serverRows = [], isFetching } = useQuery({
-    queryKey,
-    queryFn: () => fetchRows(activityClass, throughDate),
-    initialData: initialRows,
-    refetchOnMount: !preloaded,
-  });
-
   const [draftBase, setDraftBase] = useState<ClassActivityRow[] | null>(null);
   const dirty = draftBase !== null;
   const rows = draftBase ?? serverRows;
