@@ -296,6 +296,8 @@ test("Start serves public announcements and account routes", async (t) => {
   let failFeedbackInsert = false;
   let failProgramMusic = false;
   let failAnnouncementRead = false;
+  let failCalendarMeetings = false;
+  let failPersonalCalendar = false;
   let placementRuns = 0;
   let failPlacement = false;
   let archiveRows = [];
@@ -649,7 +651,15 @@ test("Start serves public announcements and account routes", async (t) => {
       return;
     }
     if (url.pathname === "/rest/v1/meetings") {
+      if (failPersonalCalendar && url.searchParams.get("select") === "id,date,cancelled,cancellation_note,meeting_types!inner(slug)") {
+        res.writeHead(500).end(JSON.stringify({ code: "XX000", message: "Fixture personal meetings failure" }));
+        return;
+      }
       if (url.searchParams.get("select") === "id,date,cancellation_note,meeting_types!inner(slug)" && url.searchParams.get("cancelled") === "eq.true") {
+        if (failCalendarMeetings) {
+          res.writeHead(500).end(JSON.stringify({ code: "XX000", message: "Fixture calendar meeting failure" }));
+          return;
+        }
         res.end(JSON.stringify([{ id: cancelledId, date: "2026-12-06", cancellation_note: "snow" }]));
         return;
       }
@@ -1435,6 +1445,11 @@ test("Start serves public announcements and account routes", async (t) => {
     assert.match(calendarHtml, /Fixture ward event/);
     assert.match(calendarHtml, /href="\/events\?view=ward"/);
     assert.ok(calendarHtml.includes(`href="/meetings/${cancelledId}/public"`));
+    failCalendarMeetings = true;
+    const failedCalendar = await app.fetch(new Request("http://localhost/calendar?y=2026&m=12"));
+    assert.equal(failedCalendar.status, 500);
+    assert.match(await failedCalendar.text(), />Try again<\/button>/);
+    failCalendarMeetings = false;
     assert.doesNotMatch(calendarHtml, />Youth Activity</);
     const wardEvents = requests.find(({ url }) => url.pathname === "/rest/v1/ward_events");
     assert.deepEqual(wardEvents.url.searchParams.getAll("event_date"), ["gte.2026-11-29", "lte.2027-01-02"]);
@@ -1498,6 +1513,11 @@ test("Start serves public announcements and account routes", async (t) => {
     assert.equal(privateCalendar.status, 200);
     assert.equal(privateCalendar.headers.get("Cache-Control"), "private, no-store");
     assert.match(await privateCalendar.text(), /Fixture youth event/);
+    failPersonalCalendar = true;
+    const failedPrivateCalendar = await app.fetch(new Request("http://localhost/calendar?y=2026&m=12", { headers: { Cookie: cookie } }));
+    assert.equal(failedPrivateCalendar.status, 500);
+    assert.match(await failedPrivateCalendar.text(), />Try again<\/button>/);
+    failPersonalCalendar = false;
 
     const publicAgain = await app.fetch(new Request("http://localhost/calendar?y=2026&m=12"));
     assert.doesNotMatch(await publicAgain.text(), /Fixture youth event/);

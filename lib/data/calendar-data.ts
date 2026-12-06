@@ -59,8 +59,8 @@ async function getCancelledSacramentMeetings(supabase: SupabaseClient, start: st
     .eq("cancelled", true)
     .gte("date", start)
     .lte("date", end);
-  if (error || !data) return [];
-  return data as unknown as SacramentMeetingRow[];
+  if (error) throw new Error("Could not load Sacrament Meeting cancellations.");
+  return (data ?? []) as unknown as SacramentMeetingRow[];
 }
 
 /**
@@ -299,8 +299,8 @@ async function getPersonalMeetingOccurrences(
     .in("meeting_types.slug", slugs)
     .gte("date", rangeStartIso)
     .lte("date", rangeEndIso);
-  if (error || !data) return [];
-  return data as unknown as PersonalMeetingRow[];
+  if (error) throw new Error("Could not load your scheduled meetings.");
+  return (data ?? []) as unknown as PersonalMeetingRow[];
 }
 
 /**
