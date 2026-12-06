@@ -124,26 +124,34 @@ oracleProperty({
     arbitrary: fc.record({
       recurrence: fc.constantFrom(null, "weekly"), start: fc.option(dayIndex), end: fc.option(dayIndex),
       startTime: fc.constantFrom(null, "08:00", "08:00:00", "18:00", "18:00:00"),
-      endTime: fc.constantFrom(null, "08:00", "08:00:00", "18:00", "18:00:00"), now: dayIndex,
+      endTime: fc.constantFrom(null, "08:00", "08:00:00", "18:00", "18:00:00"),
+      now: dayIndex, clock: fc.constantFrom("17:59:59", "18:00", "18:00:00", "18:00:01"),
     }),
     runs: 150, fixedSeeds: [65],
     fixed: [
-      { name: "minute precision at the deadline", history: { recurrence: null, start: 0, end: 0, startTime: "08:00", endTime: "18:00", now: 0 } },
-      { name: "same day before end time", history: { recurrence: null, start: 0, end: 0, startTime: "08:00:00", endTime: "18:00:00", now: 0 } },
-      { name: "same day without time", history: { recurrence: null, start: 0, end: null, startTime: null, endTime: null, now: 0 } },
-      { name: "same day after end time", history: { recurrence: "weekly", start: 0, end: 1, startTime: "18:00:00", endTime: "08:00:00", now: 1 } },
+      { name: "minute precision at the deadline", history: { recurrence: null, start: 0, end: 0, startTime: "08:00", endTime: "18:00", now: 0, clock: "18:00:00" } },
+      ...([
+        { name: "one second before deadline", clock: "17:59:59" },
+        { name: "same instant with a minute precision clock", clock: "18:00" },
+        { name: "one second after deadline", clock: "18:00:01" },
+      ] as const).map(({ name, clock }) => ({
+        name, history: { recurrence: null, start: 0, end: 0, startTime: null, endTime: "18:00:00" as const, now: 0, clock },
+      })),
+      { name: "same day before end time", history: { recurrence: null, start: 0, end: 0, startTime: "08:00:00", endTime: "18:00:00", now: 0, clock: "18:00:00" } },
+      { name: "same day without time", history: { recurrence: null, start: 0, end: null, startTime: null, endTime: null, now: 0, clock: "18:00:00" } },
+      { name: "same day after end time", history: { recurrence: "weekly", start: 0, end: 1, startTime: "18:00:00", endTime: "08:00:00", now: 1, clock: "18:00:00" } },
     ],
   },
-  model: ({ recurrence, start, end, startTime, endTime, now }) => {
+  model: ({ recurrence, start, end, startTime, endTime, now, clock }) => {
     const deadline = recurrence && end == null ? null : end ?? start;
     return deadline != null
-      && Date.parse(`${iso(deadline)}T${endTime ?? startTime ?? "23:59:59"}Z`) < Date.parse(`${iso(now)}T18:00:00Z`);
+      && Date.parse(`${iso(deadline)}T${endTime ?? startTime ?? "23:59:59"}Z`) < Date.parse(`${iso(now)}T${clock}Z`);
   },
-  driver: ({ recurrence, start, end, startTime, endTime, now }, observe) => {
+  driver: ({ recurrence, start, end, startTime, endTime, now, clock }, observe) => {
     observe("expired", isAnnouncementExpired({
       recurrence, start_date: start == null ? null : iso(start), end_date: end == null ? null : iso(end),
       start_time: startTime, end_time: endTime,
-    }, { dateIso: iso(now), timeIso: "18:00:00" }));
+    }, { dateIso: iso(now), timeIso: clock }));
   },
   check: (_input, trace, expected) => differs("expired", "announcement expiry", trace[0]?.value, expected) ?? pass,
 });
