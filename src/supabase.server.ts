@@ -1,5 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
-import { getCookies, setCookie } from "@tanstack/react-start/server";
+import { getCookies, getRequest, setCookie } from "@tanstack/react-start/server";
 import { createClient } from "@supabase/supabase-js";
 
 export function getSupabaseConfig() {
@@ -24,8 +24,9 @@ export function createSessionClient() {
     cookies: {
       getAll: () => Object.entries(getCookies()).map(([name, value]) => ({ name, value })),
       setAll: (cookies) => {
+        const secure = new URL(getRequest().url).protocol === "https:";
         for (const { name, value, options } of cookies) {
-          setCookie(name, value, { ...options, httpOnly: true });
+          setCookie(name, value, { ...options, httpOnly: true, secure });
         }
       },
     },

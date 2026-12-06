@@ -18,6 +18,8 @@ test("Vercel output serves the Start app and includes its assets and schedule", 
   const functionConfig = await readJson(".vc-config.json", serverPackage);
   assert.equal(functionConfig.runtime, "nodejs24.x");
 
+  const user = { id: "35b53f92-6bd2-4c81-8107-6afaed7feba0", email: "member@example.test", aud: "authenticated" };
+  const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
   const backend = createServer((request, response) => {
     const { pathname } = new URL(request.url, "http://localhost");
     response.setHeader("Content-Type", "application/json");
@@ -25,6 +27,9 @@ test("Vercel output serves the Start app and includes its assets and schedule", 
       response.end(JSON.stringify([{ ward_name: "Vercel Fixture" }]));
     } else if (pathname === "/rest/v1/announcements") {
       response.end("[]");
+    } else if (pathname === "/auth/v1/verify" && request.method === "POST") {
+      const token = `${encode({ alg: "HS256" })}.${encode({ sub: user.id, exp: Math.floor(Date.now() / 1000) + 3600 })}.Zml4dHVyZQ`;
+      response.end(JSON.stringify({ access_token: token, refresh_token: "fixture", expires_in: 3600, user }));
     } else {
       response.writeHead(404).end("{}");
     }
@@ -70,4 +75,21 @@ test("Vercel output serves the Start app and includes its assets and schedule", 
 
   const cron = await app.fetch(new Request(`${origin}${config.crons[0].path}`));
   assert.equal(cron.status, 401);
+
+  const dashboard = await app.fetch(new Request(`${origin}/meetings/35b53f92-6bd2-4c81-8107-6afaed7feba0/planning`));
+  const login = new URL(dashboard.headers.get("Location"), origin);
+  assert.equal(login.pathname, "/login");
+  assert.equal(login.searchParams.get("next"), "/meetings/35b53f92-6bd2-4c81-8107-6afaed7feba0/planning");
+
+  const confirmation = await app.fetch(new Request(`${origin}/auth/confirm?token_hash=fixture&type=recovery`));
+  assert.equal(confirmation.status, 303);
+  assert.equal(confirmation.headers.get("Location"), `${origin}/auth/update-password`);
+  assert.equal(confirmation.headers.get("Cache-Control"), "private, no-store");
+  assert.equal(confirmation.headers.get("Referrer-Policy"), "no-referrer");
+  const [sessionCookie] = confirmation.headers.getSetCookie();
+  assert.match(sessionCookie, /^sb-.*-auth-token=/);
+  const attributes = sessionCookie.split("; ").slice(1);
+  assert.ok(attributes.includes("Secure"));
+  assert.ok(attributes.includes("HttpOnly"));
+  assert.ok(attributes.includes("SameSite=Lax"));
 });
