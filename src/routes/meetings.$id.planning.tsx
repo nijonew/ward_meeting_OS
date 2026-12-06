@@ -1,9 +1,12 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, createFileRoute, notFound, redirect, useRouter } from "@tanstack/react-router";
-import type { FormEvent, ReactNode } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
+import { DragHandle } from "@/components/drag-reorder/DragHandle";
+import { DragReorderGroup } from "@/components/drag-reorder/DragReorderGroup";
+import { useSortableRow } from "@/lib/hooks/use-sortable-row";
 import { allProgramItemOptions } from "@/lib/data/sacrament-program-shared";
 import { formatAnnouncementDate } from "@/lib/data/announcement-schedule";
-import { addMeetingProgramItem, getMeetingPlanning, saveMeetingMusic, saveMeetingPublication, saveMeetingSpeaker } from "../features/meetings/planning.functions";
+import { addMeetingProgramItem, getMeetingPlanning, removeMeetingProgramItem, reorderMeetingProgram, saveMeetingMusic, saveMeetingPublication, saveMeetingSpeaker } from "../features/meetings/planning.functions";
 
 export const Route = createFileRoute("/meetings/$id/planning")({
   loader: async ({ params }) => {
@@ -50,6 +53,60 @@ function PlanningForm({ id, save, children, submitLabel = "Save" }: { id: string
   );
 }
 
+function ProgramOrder({ id, itemIds, children }: {
+  id: string;
+  itemIds: string[];
+  children: (itemId: string) => ReactNode;
+}) {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const [revision, setRevision] = useState(0);
+  const reorder = useMutation({
+    mutationFn: (newOrder: string[]) => reorderMeetingProgram({ data: { id, expectedOrder: itemIds, newOrder } }),
+    onSettled: async () => {
+      try {
+        await queryClient.invalidateQueries({ queryKey: ["meetings", id] });
+        await router.invalidate();
+      } finally {
+        setRevision((current) => current + 1);
+      }
+    },
+  });
+
+  return (
+    <>
+      {(reorder.data?.error || reorder.isError) && <p role="alert">{reorder.data?.error ?? "Could not reorder the program."}</p>}
+      <DragReorderGroup key={revision} ids={itemIds} onReorder={(order) => reorder.mutate(order)}>
+        {(order) => order.map((itemId) => (
+          <ProgramEntry key={itemId} itemId={itemId} meetingId={id} busy={reorder.isPending}>
+            {children(itemId)}
+          </ProgramEntry>
+        ))}
+      </DragReorderGroup>
+    </>
+  );
+}
+
+function ProgramEntry({ itemId, meetingId, busy, children }: {
+  itemId: string;
+  meetingId: string;
+  busy: boolean;
+  children: ReactNode;
+}) {
+  const { rowProps, handleProps } = useSortableRow(itemId);
+  return (
+    <div {...rowProps} className="grid grid-cols-[auto_1fr] items-start gap-2">
+      <DragHandle {...handleProps} disabled={busy} />
+      <div className="min-w-0 space-y-2">
+        {children}
+        <PlanningForm id={meetingId} save={(form) => removeMeetingProgramItem({ data: form })} submitLabel="Remove item">
+          <input type="hidden" name="item_id" value={itemId} />
+        </PlanningForm>
+      </div>
+    </div>
+  );
+}
+
 function PlanningPage() {
   const { id } = Route.useParams();
   const data = Route.useLoaderData();
@@ -92,7 +149,11 @@ function PlanningPage() {
           </label>
         </PlanningForm>
         {data.program.length === 0 && <p>No teaching items are scheduled.</p>}
-        {data.program.map((item) => item.kind === "speaker" || item.kind === "youth_speaker" ? (
+        <ProgramOrder id={id} itemIds={data.program.map((item) => item.id)}>
+          {(itemId) => {
+            const item = data.program.find(({ id }) => id === itemId);
+            if (!item) return null;
+            return item.kind === "speaker" || item.kind === "youth_speaker" ? (
           <PlanningForm key={item.id} id={id} save={(form) => saveMeetingSpeaker({ data: form })}>
             <input type="hidden" name="slot" value={item.itemKey} />
             <label className="flex w-full flex-col gap-1">
@@ -141,7 +202,9 @@ function PlanningPage() {
               </>
             )}
           </PlanningForm>
-        ) : <p key={item.id}>{item.label}</p>)}
+        ) : <p>{item.label}</p>;
+          }}
+        </ProgramOrder>
       </section>
     </section>
   );

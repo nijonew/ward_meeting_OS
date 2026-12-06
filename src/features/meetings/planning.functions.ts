@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { resolveHymnTitle } from "@/lib/data/hymnal-shared";
-import { appendProgramItem } from "@/lib/data/program-item-write";
+import { appendProgramItem, editProgramItems } from "@/lib/data/program-item-write";
 import { writeProgramMusic } from "@/lib/data/program-music-write";
 import { meetingFeature } from "@/lib/data/meeting-features";
 import { readActivePeople } from "@/lib/data/people-read";
@@ -174,4 +174,31 @@ export const saveMeetingMusic = createServerFn({ method: "POST" })
       hymnNumber, pieceName: title, performer, accompanistId,
     });
     return result.error ? { error: "Could not save the music." } : { success: true };
+  });
+
+export const removeMeetingProgramItem = createServerFn({ method: "POST" })
+  .validator((form: FormData) => {
+    const { id, form: fields } = readPlanningForm(form);
+    const itemId = fields.get("item_id");
+    if (typeof itemId !== "string" || !uuid.test(itemId)) throw new Error("Invalid program item.");
+    return { id, itemId };
+  })
+  .handler(async ({ data: { id, itemId } }) => {
+    const context = await planningContext(id);
+    if (context.status !== "ready") return { error: "You can’t edit this meeting." };
+    return editProgramItems(context.supabase, id, { operation: "remove", itemId });
+  });
+
+export const reorderMeetingProgram = createServerFn({ method: "POST" })
+  .validator((input: { id: string; expectedOrder: string[]; newOrder: string[] }) => {
+    const id = readMeetingId(input.id);
+    const validOrder = (order: unknown): order is string[] =>
+      Array.isArray(order) && order.every((value) => typeof value === "string" && uuid.test(value));
+    if (!validOrder(input.expectedOrder) || !validOrder(input.newOrder)) throw new Error("Invalid program order.");
+    return { ...input, id };
+  })
+  .handler(async ({ data: { id, expectedOrder, newOrder } }) => {
+    const context = await planningContext(id);
+    if (context.status !== "ready") return { error: "You can’t edit this meeting." };
+    return editProgramItems(context.supabase, id, { operation: "reorder", expectedOrder, newOrder });
   });

@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { differs, oracleProperty, pass } from "@tanstack/oracles";
-import { appendProgramItem } from "../lib/data/program-item-write";
+import { appendProgramItem, editProgramItems } from "../lib/data/program-item-write";
 import { writeProgramMusic, type ProgramMusicType } from "../lib/data/program-music-write";
 
 oracleProperty({
@@ -61,41 +61,56 @@ oracleProperty({
 });
 
 oracleProperty({
-  id: "teaching-program-append",
-  owns: ["lib/data/program-item-write.ts#appendProgramItem"],
+  id: "teaching-program-edit-requests",
+  owns: ["lib/data/program-item-write.ts#editProgramItems", "lib/data/program-item-write.ts#appendProgramItem"],
   law: {
-    statement: "A valid item is appended after the current items. A repeatable hymn gets an unused slot. An invalid item or failed read results in no write.",
-    authority: "The teaching-program editor preserves ordered items and unique meeting-item keys.",
-    limits: "Checks requests for empty and populated programs. It does not model simultaneous database writers.",
+    statement: "Each valid edit calls the atomic program function with its meeting, operation, and complete edit input. Invalid additions send no request.",
+    authority: "The teaching program edits use migration 122 and preserve meeting scope.",
+    limits: "The fixture checks the client contract. The SQL test checks ordering, locking rules, and permission decisions in PostgreSQL.",
   },
   histories: [
-    { item: "testimony", existing: false, failure: false, order: 10, key: "testimony" },
-    { item: "speaker_1", existing: true, failure: false, order: 90, key: "speaker_1" },
-    { item: "intermediate_hymn", existing: true, failure: false, order: 90, key: "intermediate_hymn_5" },
-    { item: "unexpected_item", existing: true, failure: false, order: 0, key: null },
-    { item: "speaker_1", existing: true, failure: true, order: 0, key: null },
-  ],
-  model: ({ key, order }) => key ? { meeting_id: "fixture-meeting", item_key: key, sort_order: order } : null,
-  driver: async ({ item, existing, failure }, observe) => {
-    let payload = null;
+    { operation: "append", item: "testimony", error: null },
+    { operation: "append", item: "intermediate_hymn", error: "23505" },
+    { operation: "append", item: "unexpected_item", error: null },
+    { operation: "remove", item: "item-1", error: "P0002" },
+    { operation: "reorder", item: "", error: "40001" },
+    { operation: "reorder", item: "", error: null },
+    { operation: "remove", item: "item-2", error: "42501" },
+  ] as const,
+  model: ({ operation, item, error }) => {
+    if (item === "unexpected_item") return { request: null, outcome: "Choose a valid program item." };
+    const required = {
+      append: { p_item_key: item },
+      remove: { p_item_id: item },
+      reorder: { p_expected_order: ["item-1", "item-2"], p_new_order: ["item-2", "item-1"] },
+    };
+    const outcome = !error ? "saved"
+      : error === "42501" ? "Could not save the teaching program."
+        : "The teaching program changed. Reload it and try again.";
+    return {
+      request: {
+        path: "/rest/v1/rpc/edit_sacrament_program",
+        payload: { p_meeting_id: "fixture-meeting", p_operation: operation, ...required[operation] },
+      },
+      outcome,
+    };
+  },
+  driver: async ({ operation, item, error }, observe) => {
+    let request = null;
     const supabase = createClient("http://127.0.0.1:6543", "fixture-key", {
       auth: { persistSession: false },
       global: {
-        fetch: async (_input, options) => {
-          if (options?.method === "GET") {
-            if (failure) return Response.json({ message: "Fixture read error" }, { status: 500 });
-            return Response.json(existing ? [
-              { item_key: "intermediate_hymn_2", sort_order: 80 },
-              { item_key: "intermediate_hymn_4", sort_order: 50 },
-            ] : []);
-          }
-          payload = JSON.parse(String(options?.body));
-          return new Response(null, { status: 204 });
+        fetch: async (input, options) => {
+          request = { path: new URL(String(input)).pathname, payload: JSON.parse(String(options?.body)) };
+          return error ? Response.json({ code: error }, { status: 400 }) : new Response(null, { status: 204 });
         },
       },
     });
-    await appendProgramItem(supabase, "fixture-meeting", item);
-    observe("append", payload);
+    const result = operation === "append" ? await appendProgramItem(supabase, "fixture-meeting", item)
+      : await editProgramItems(supabase, "fixture-meeting", operation === "remove"
+        ? { operation, itemId: item }
+        : { operation, expectedOrder: ["item-1", "item-2"], newOrder: ["item-2", "item-1"] });
+    observe("edit", { request, outcome: result.error ?? "saved" });
   },
-  check: (_history, trace, expected) => differs("append", "append item", trace[0]?.value, expected) ?? pass,
+  check: (_history, trace, expected) => differs("edit", "atomic edit request", trace[0]?.value, expected) ?? pass,
 });

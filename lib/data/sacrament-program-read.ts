@@ -6,7 +6,7 @@ export async function readSacramentProgramItems(supabase: SupabaseClient, meetin
     .from("sacrament_program_items")
     .select("id, item_key, sort_order")
     .eq("meeting_id", meetingId)
-    .order("sort_order", { ascending: true });
+    .order("sort_order", { ascending: true }).order("id", { ascending: true });
 
   if (error || !data) return [];
   return data.map((row) => ({ id: row.id, itemKey: row.item_key, sortOrder: row.sort_order }));

@@ -3,10 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getSessionUser, hasFeature } from "@/lib/supabase/get-session-user";
-import { kindOfItemKey } from "@/lib/data/sacrament-program";
 import { lookupHymnTitle } from "@/lib/data/hymnal";
-import { writeSortOrder } from "@/lib/data/reorder";
-import { appendProgramItem } from "@/lib/data/program-item-write";
+import { appendProgramItem, editProgramItems } from "@/lib/data/program-item-write";
 import { writeProgramMusic } from "@/lib/data/program-music-write";
 import { writeProgramSpeaker } from "@/lib/data/program-speaker-write";
 
@@ -85,25 +83,8 @@ export async function removeProgramItem(itemId: string, meetingId: string): Prom
   if (!("userId" in auth)) return auth;
   const supabase = await createClient();
 
-  const { data: item } = await supabase
-    .from("sacrament_program_items")
-    .select("item_key")
-    .eq("id", itemId)
-    .maybeSingle();
-
-  const { error } = await supabase.from("sacrament_program_items").delete().eq("id", itemId);
-  if (error) return { error: error.message };
-
-  if (item) {
-    const kind = kindOfItemKey(item.item_key);
-    if (kind === "speaker") {
-      await supabase.from("sacrament_speakers_adults").delete().eq("meeting_id", meetingId).eq("slot", item.item_key);
-    } else if (kind === "youth_speaker") {
-      await supabase.from("sacrament_speakers_youth").delete().eq("meeting_id", meetingId).eq("slot", item.item_key);
-    } else if (kind === "musical_number" || kind === "intermediate_hymn") {
-      await supabase.from("sacrament_music").delete().eq("meeting_id", meetingId).eq("slot", item.item_key);
-    }
-  }
+  const result = await editProgramItems(supabase, meetingId, { operation: "remove", itemId });
+  if (result.error) return result;
 
   revalidateBoth(meetingId);
   return { success: true };
@@ -111,13 +92,13 @@ export async function removeProgramItem(itemId: string, meetingId: string): Prom
 
 /** Replaces the old swap-adjacent moveProgramItem (2026-10-31, "apply
  *  broadly everywhere!") -- writes the whole new order at once. */
-export async function setProgramItemOrder(meetingId: string, orderedIds: string[]): Promise<ActionResult> {
+export async function setProgramItemOrder(meetingId: string, expectedOrder: string[], newOrder: string[]): Promise<ActionResult> {
   const auth = await requireBishopric();
   if (!("userId" in auth)) return auth;
   const supabase = await createClient();
 
-  const { error } = await writeSortOrder(supabase, "sacrament_program_items", "id", orderedIds, { meeting_id: meetingId });
-  if (error) return { error };
+  const result = await editProgramItems(supabase, meetingId, { operation: "reorder", expectedOrder, newOrder });
+  if (result.error) return result;
 
   revalidateBoth(meetingId);
   return { success: true };
