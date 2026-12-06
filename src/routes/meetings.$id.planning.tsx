@@ -183,7 +183,7 @@ function PlanningPage() {
   if (data.status === "signed-out") return <Navigate to="/login" search={{ error: undefined }} />;
   if (data.status === "public") return <Navigate to="/meetings/$id/public" params={{ id }} />;
   if (data.status === "conducting") return <Navigate to="/meetings/$id/conducting" params={{ id }} />;
-  if (data.status === "collaborative") return <CollaborativeMeeting id={id} planning />;
+  if (data.status === "collaborative") return <CollaborativeMeeting key={id} id={id} planning />;
   if (data.status === "read-only" || (data.status === "archived" && !data.isSacrament)) {
     return <Navigate to="/meetings/$id/archived" params={{ id }} />;
   }
@@ -196,7 +196,7 @@ function PlanningPage() {
   if (data.status !== "ready") return null;
 
   return (
-    <section className="flex flex-col gap-5">
+    <section key={id} className="flex flex-col gap-5">
       <div>
         <h1 className="font-display text-3xl">{data.meeting.title}</h1>
         <p className="text-sm text-ink-muted">{formatAnnouncementDate(data.meeting.date)}{data.meeting.cancelled && " · Cancelled"}</p>
@@ -205,7 +205,7 @@ function PlanningPage() {
         {data.canConduct && <Link to="/meetings/$id/conducting" params={{ id }}>Conducting</Link>}
         <Link to="/meetings/$id/public" params={{ id }}>Public program</Link>
       </nav>
-      <PlanningForm key={data.specialFormat} id={id} save={(form) => saveSacramentMeetingFormat({ data: form })} submitLabel="Apply format">
+      <PlanningForm key={data.specialFormat} id={id} tables={["sacrament_planning"]} save={(form) => saveSacramentMeetingFormat({ data: form })} submitLabel="Apply format">
         <label className="grid gap-1 text-sm">Meeting format
           <select name="special_format" defaultValue={data.specialFormat} className="rounded border border-rule bg-paper p-2">
             {SPECIAL_FORMATS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
