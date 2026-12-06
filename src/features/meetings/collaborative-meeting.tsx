@@ -1,0 +1,115 @@
+import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { Link, Navigate } from "@tanstack/react-router";
+import { formatAnnouncementDate } from "@/lib/data/announcement-schedule";
+import { saveCollaborativeNotes, setCollaborativeActionItem } from "./collaborative.functions";
+import { collaborativeQuery, meetingKey } from "./meeting.queries";
+
+export function CollaborativeMeeting({ id, planning = false }: { id: string; planning?: boolean }) {
+  const queryClient = useQueryClient();
+  const query = collaborativeQuery(id);
+  const { data } = useSuspenseQuery(query);
+  const save = useMutation({
+    mutationFn: (form: FormData) => saveCollaborativeNotes({ data: form }),
+    onSuccess: async (result) => {
+      if (result.success) await queryClient.invalidateQueries({ queryKey: meetingKey(id) });
+    },
+  });
+
+  const toggle = useMutation({
+    mutationFn: (input: { meetingId: string; itemId: string; completed: boolean }) => setCollaborativeActionItem({ data: input }),
+    onMutate: async ({ itemId, completed }) => {
+      await queryClient.cancelQueries({ queryKey: query.queryKey, exact: true });
+      const previous = queryClient.getQueryData(query.queryKey);
+      if (previous?.status !== "ready") return;
+      const updated = queryClient.setQueryData<typeof previous>(query.queryKey, {
+        ...previous,
+        actionItems: previous.actionItems.map((item) => item.id === itemId ? { ...item, completed } : item),
+      });
+      return { previous, updated };
+    },
+    onSettled: async (result, error, _variables, snapshot) => {
+      if ((error || result?.error) && snapshot && queryClient.getQueryData(query.queryKey) === snapshot.updated) {
+        queryClient.setQueryData(query.queryKey, snapshot.previous);
+      }
+      await queryClient.invalidateQueries({ queryKey: meetingKey(id) });
+    },
+  });
+
+  if (data.status === "signed-out") return <Navigate to="/login" search={{ error: undefined }} />;
+  if (data.status === "sacrament") return <Link to="/meetings/$id/public" params={{ id }}>Public program</Link>;
+  if (data.status !== "ready") return <p>This meeting isn’t available to view.</p>;
+
+  const { meeting, notes } = data;
+  return (
+    <section className="flex flex-col gap-6">
+      <div>
+        <h1 className="font-display text-3xl">{meeting.title}</h1>
+        <p>{formatAnnouncementDate(meeting.date)}{meeting.cancelled && " · Cancelled"}</p>
+      </div>
+      {data.canPlan && meeting.stage !== "archived" && !planning && (
+        <Link className="underline" to="/meetings/$id/planning" params={{ id }}>Planning</Link>
+      )}
+      <section className="grid gap-2">
+        <h2 className="font-display text-xl">Agenda items</h2>
+        {data.agenda.length === 0 ? <p>No agenda items.</p> : (
+          <ul className="grid gap-2">
+            {data.agenda.map((item) => (
+              <li key={item.id} className="rounded border border-rule bg-surface p-3">
+                <h3 className="font-semibold">{item.title}</h3>
+                {item.body && <p className="whitespace-pre-wrap">{item.body}</p>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      {data.canReadNotes && (
+        <section className="grid gap-2">
+          <h2 className="font-display text-xl">{data.bishopric ? "Minutes" : "Council notes"}</h2>
+          {data.canEditNotes ? (
+            <form className="grid gap-3" onSubmit={(event) => {
+              event.preventDefault();
+              save.mutate(new FormData(event.currentTarget));
+            }}>
+              <input type="hidden" name="meeting_id" value={id} />
+              <label className="grid gap-1">
+                {data.bishopric ? "Meeting minutes" : "Meeting notes"}
+                <textarea className="rounded border border-rule bg-surface p-2" name="notes" rows={6} defaultValue={notes?.notes ?? ""} />
+              </label>
+              <label className="grid gap-1">
+                Next meeting
+                <input className="rounded border border-rule bg-surface p-2" type="date" name="next_meeting_date" defaultValue={notes?.next_meeting_date ?? ""} />
+              </label>
+              <button className="justify-self-start rounded bg-accent px-3 py-1 text-paper" disabled={save.isPending}>Save notes</button>
+              {(save.isError || save.data?.error) && <p role="alert">{save.data?.error ?? "Could not save notes."}</p>}
+              {save.data?.success && <p role="status">Saved</p>}
+            </form>
+          ) : (
+            <div className="grid gap-2">
+              <p className="whitespace-pre-wrap">{notes?.notes || "No notes."}</p>
+              {notes?.next_meeting_date && <p>Next meeting {formatAnnouncementDate(notes.next_meeting_date)}</p>}
+            </div>
+          )}
+        </section>
+      )}
+      {data.actionItems.length > 0 && (
+        <section className="grid gap-2">
+          <h2 className="font-display text-xl">Action items</h2>
+          <ul className="list-disc pl-5">
+            {data.actionItems.map((item) => (
+              <li key={item.id}>
+                {data.canEditNotes ? (
+                  <label className="inline-flex items-center gap-2">
+                    <input type="checkbox" checked={item.completed} disabled={toggle.isPending}
+                      onChange={(event) => toggle.mutate({ meetingId: id, itemId: item.id, completed: event.currentTarget.checked })} />
+                    {item.description}
+                  </label>
+                ) : <>{item.description}{item.completed && " · Completed"}</>}
+              </li>
+            ))}
+          </ul>
+          {(toggle.data?.error || toggle.isError) && <p role="alert">{toggle.data?.error ?? "Could not update this action item."}</p>}
+        </section>
+      )}
+    </section>
+  );
+}

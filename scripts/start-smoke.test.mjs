@@ -4,6 +4,8 @@ import { once } from "node:events";
 import test from "node:test";
 
 const programId = "9ac06f74-5280-42a8-8fdb-aac325bbbc20";
+const bishopricId = "9ac06f74-5280-42a8-8fdb-aac325bbbc24";
+const councilId = "9ac06f74-5280-42a8-8fdb-aac325bbbc23";
 const editableId = "9ac06f74-5280-42a8-8fdb-aac325bbbc22";
 const cancelledId = "9ac06f74-5280-42a8-8fdb-aac325bbbc21";
 
@@ -22,6 +24,8 @@ test("Start serves public announcements and account routes", async () => {
   const requests = [];
   let canConduct = false;
   let canPlan = true;
+  let councilFeature = "ward_council_viewing";
+  let councilStage = "planning";
   const upstream = createServer((req, res) => {
     const url = new URL(req.url, "http://localhost");
     requests.push({ method: req.method, url });
@@ -44,6 +48,14 @@ test("Start serves public announcements and account routes", async () => {
     }
     if (url.pathname === "/rest/v1/meetings") {
       const id = url.searchParams.get("id");
+      if (id === `eq.${councilId}` || id === `eq.${bishopricId}`) {
+        const bishopric = id === `eq.${bishopricId}`;
+        res.end(JSON.stringify([{
+          id: bishopric ? bishopricId : councilId, date: "2026-12-06", stage: councilStage, cancelled: false,
+          meeting_types: { slug: bishopric ? "bishopric-meeting" : "ward-council", name: bishopric ? "Fixture Bishopric Meeting" : "Fixture Ward Council" },
+        }]));
+        return;
+      }
       const cancelled = id === `eq.${cancelledId}`;
       const inactive = id === `eq.${programId}`;
       const editable = id === `eq.${editableId}`;
@@ -81,6 +93,22 @@ test("Start serves public announcements and account routes", async () => {
       ]));
       return;
     }
+    if (url.pathname === "/rest/v1/agenda_items") {
+      res.end(JSON.stringify([{ id: "fixture-agenda-item", title: "Fixture council agenda", body: "Plan the next service project." }]));
+      return;
+    }
+    if (url.pathname === "/rest/v1/bishopric_minutes") {
+      res.end(JSON.stringify([{ notes: "Fixture bishopric minutes", next_meeting_date: null }]));
+      return;
+    }
+    if (url.pathname === "/rest/v1/meeting_action_items") {
+      res.end(JSON.stringify([{ id: "fixture-action", description: "Confirm the room setup", due_date: null, completed: false }]));
+      return;
+    }
+    if (url.pathname === "/rest/v1/council_notes") {
+      res.end(JSON.stringify([{ notes: "Fixture council notes", next_meeting_date: "2026-12-13" }]));
+      return;
+    }
     if (url.pathname === "/rest/v1/sacrament_music") {
       res.end(JSON.stringify([{ id: "fixture-hymn", type: "opening_hymn", piece_name: "Fixture Opening Hymn" }]));
       return;
@@ -103,7 +131,7 @@ test("Start serves public announcements and account routes", async () => {
       return;
     }
     if (url.pathname === "/rest/v1/people") {
-      const featureKeys = [canPlan ? "sacrament_planning" : null, canConduct ? "sacrament_conducting" : null].filter(Boolean);
+      const featureKeys = [canPlan ? "sacrament_planning" : null, canConduct ? "sacrament_conducting" : null, councilFeature].filter(Boolean);
       res.end(JSON.stringify([{ id: "fixture-person", name: "Fixture Member",
         callings: [{ active: true, calling_features: featureKeys.map((feature_key) => ({ feature_key })) }],
       }]));
@@ -266,6 +294,33 @@ test("Start serves public announcements and account routes", async () => {
     const archivedHtml = await archivedPlanning.text();
     assert.match(archivedHtml, /Archived meeting/);
     assert.doesNotMatch(archivedHtml, /name="ready_for_public"/);
+
+    const councilUrl = `http://localhost/meetings/${councilId}`;
+    const councilPlanning = await app.fetch(new Request(`${councilUrl}/planning`, { headers: { Cookie: cookie } }));
+    assert.equal(new URL(councilPlanning.headers.get("Location"), councilUrl).pathname, `/meetings/${councilId}/archived`);
+    const councilView = await app.fetch(new Request(`${councilUrl}/archived`, { headers: { Cookie: cookie } }));
+    const councilHtml = await councilView.text();
+    assert.match(councilHtml, /Fixture council agenda/);
+    assert.doesNotMatch(councilHtml, /Fixture council notes/);
+    assert.ok(!requests.some(({ url }) => url.pathname === "/rest/v1/council_notes"));
+
+    councilStage = "archived";
+    const councilArchive = await app.fetch(new Request(`${councilUrl}/archived`, { headers: { Cookie: cookie } }));
+    const councilArchiveHtml = await councilArchive.text();
+    assert.match(councilArchiveHtml, /Fixture council notes/);
+    assert.doesNotMatch(councilArchiveHtml, /Save notes/);
+
+    councilStage = "planning";
+    councilFeature = "ward_council_planning";
+    const councilEdit = await app.fetch(new Request(`${councilUrl}/planning`, { headers: { Cookie: cookie } }));
+    assert.match(await councilEdit.text(), /Save notes/);
+
+    councilFeature = "bishopric_meeting_planning";
+    const bishopricEdit = await app.fetch(new Request(`http://localhost/meetings/${bishopricId}/planning`, { headers: { Cookie: cookie } }));
+    const bishopricHtml = await bishopricEdit.text();
+    assert.match(bishopricHtml, /Fixture bishopric minutes/);
+    assert.match(bishopricHtml, /Confirm the room setup/);
+    assert.match(bishopricHtml, /type="checkbox"/);
 
     const invalidProgram = await app.fetch(new Request("http://localhost/meetings/not-an-id/public"));
     assert.equal(invalidProgram.status, 404);

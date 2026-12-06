@@ -9,7 +9,8 @@ import { editableAgendaFields } from "@/lib/data/agenda-form-fields";
 import { allProgramItemOptions } from "@/lib/data/sacrament-program-shared";
 import { formatAnnouncementDate } from "@/lib/data/announcement-schedule";
 import { addMeetingProgramItem, removeMeetingProgramItem, reorderMeetingProgram, saveMeetingAgenda, saveMeetingMusic, saveMeetingPublication, saveMeetingSpeaker } from "../features/meetings/planning.functions";
-import { meetingKey, planningQuery } from "../features/meetings/meeting.queries";
+import { CollaborativeMeeting } from "../features/meetings/collaborative-meeting";
+import { collaborativeQuery, meetingKey, planningQuery } from "../features/meetings/meeting.queries";
 import { reorderProgram } from "../features/meetings/optimistic-program-order";
 
 export const Route = createFileRoute("/meetings/$id/planning")({
@@ -19,6 +20,10 @@ export const Route = createFileRoute("/meetings/$id/planning")({
     if (result.status === "missing") throw notFound();
     if (result.status === "public") throw redirect({ to: "/meetings/$id/public", params });
     if (result.status === "conducting") throw redirect({ to: "/meetings/$id/conducting", params });
+    if (result.status === "read-only" || (result.status === "archived" && !result.isSacrament)) {
+      throw redirect({ to: "/meetings/$id/archived", params });
+    }
+    if (result.status === "collaborative") await context.queryClient.fetchQuery(collaborativeQuery(params.id));
   },
   headers: () => ({ "Cache-Control": "private, no-store" }),
   head: () => ({ meta: [{ title: "Meeting planning" }] }),
@@ -128,7 +133,10 @@ function PlanningPage() {
   if (data.status === "signed-out") return <Navigate to="/login" search={{ error: undefined }} />;
   if (data.status === "public") return <Navigate to="/meetings/$id/public" params={{ id }} />;
   if (data.status === "conducting") return <Navigate to="/meetings/$id/conducting" params={{ id }} />;
-  if (data.status === "unavailable") return <p>Planning is unavailable for this meeting.</p>;
+  if (data.status === "collaborative") return <CollaborativeMeeting id={id} planning />;
+  if (data.status === "read-only" || (data.status === "archived" && !data.isSacrament)) {
+    return <Navigate to="/meetings/$id/archived" params={{ id }} />;
+  }
   if (data.status === "archived") return (
     <section className="flex flex-col gap-3">
       <h1 className="font-display text-3xl">Archived meeting</h1>

@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { setResponseHeader } from "@tanstack/react-start/server";
+import { readPrivateMeeting } from "./private-meeting.server";
 import { editableAgendaFields } from "@/lib/data/agenda-form-fields";
 import { writeAgendaGrid } from "@/lib/data/agenda-grid-write";
 import { readSacramentAgenda } from "./sacrament-agenda.server";
@@ -12,9 +12,7 @@ import { writeProgramSpeaker } from "@/lib/data/program-speaker-write";
 import { readSacramentPlanningData } from "@/lib/data/sacrament-planning-read";
 import { readSacramentProgramItems } from "@/lib/data/sacrament-program-read";
 import { resolveProgramItems } from "@/lib/data/sacrament-program-shared";
-import { hasFeature, readSessionUser } from "@/lib/supabase/session-user";
-import type { MeetingTypeSlug } from "@/lib/types";
-import { createSessionClient } from "@/src/supabase.server";
+import { hasFeature } from "@/lib/supabase/session-user";
 
 const uuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 
@@ -24,34 +22,23 @@ function readMeetingId(input: unknown) {
 }
 
 async function planningContext(id: string) {
-  setResponseHeader("Cache-Control", "private, no-store");
-  const supabase = createSessionClient();
-  const { user, profile } = await readSessionUser(supabase);
-  if (!user) return { status: "signed-out" } as const;
-
-  const { data, error } = await supabase.from("meetings")
-    .select("id, date, stage, cancelled, meeting_type_id, meeting_types!inner(slug, name)")
-    .eq("id", id).maybeSingle();
-  if (error) throw new Error("Could not load this meeting.");
-  if (!data) return { status: "missing" } as const;
-  const relation: { slug: string; name: string } | { slug: string; name: string }[] | null = data.meeting_types;
-  const type = Array.isArray(relation) ? relation[0] : relation;
-  if (!type) return { status: "missing" } as const;
-
-  const slug = type.slug as MeetingTypeSlug;
+  const context = await readPrivateMeeting(id);
+  if (context.status !== "ready") return context;
+  const { user, profile, supabase, meeting } = context;
+  const { slug } = meeting;
   const isSacrament = slug === "sacrament-meeting";
   if (!hasFeature(profile, meetingFeature(slug, "planning"))) {
-    if (!isSacrament) return { status: "unavailable" } as const;
+    if (!isSacrament) return { status: "read-only" } as const;
     return { status: hasFeature(profile, "sacrament_conducting") ? "conducting" : "public" } as const;
   }
-  if (data.stage === "archived") return { status: "archived", isSacrament } as const;
-  if (!isSacrament) return { status: "unavailable" } as const;
+  if (meeting.stage === "archived") return { status: "archived", isSacrament } as const;
+  if (!isSacrament) return { status: "collaborative" } as const;
   return {
     status: "ready",
     supabase,
     userId: user.id,
-    meetingTypeId: data.meeting_type_id as string,
-    meeting: { title: type.name, date: data.date as string, cancelled: Boolean(data.cancelled) },
+    meetingTypeId: meeting.typeId,
+    meeting: { title: meeting.title, date: meeting.date, cancelled: meeting.cancelled },
     canConduct: hasFeature(profile, "sacrament_conducting"),
   } as const;
 }

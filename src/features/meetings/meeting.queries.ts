@@ -1,4 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
+import { getCollaborativeMeeting } from "./collaborative.functions";
 import { getConductingScript } from "./conducting.functions";
 import { getMeetingPlanning } from "./planning.functions";
 import { getHomePublicProgram, getPublicProgram } from "./public-program.functions";
@@ -9,6 +10,15 @@ export function planningQuery(id: string) {
   return queryOptions({
     queryKey: [...meetingKey(id), "planning"],
     queryFn: () => getMeetingPlanning({ data: id }),
+    staleTime: 0,
+    refetchOnMount: false,
+  });
+}
+
+export function collaborativeQuery(id: string) {
+  return queryOptions({
+    queryKey: [...meetingKey(id), "collaborative"],
+    queryFn: () => getCollaborativeMeeting({ data: id }),
     staleTime: 0,
     refetchOnMount: false,
   });
