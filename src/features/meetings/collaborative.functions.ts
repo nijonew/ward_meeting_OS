@@ -5,6 +5,7 @@ import { collaborativeAccess } from "@/lib/data/collaborative-access";
 import { meetingFeature } from "@/lib/data/meeting-features";
 import { readVisibleMeetingTypesForUser } from "@/lib/data/meeting-type-permissions";
 import { hasFeature } from "@/lib/supabase/session-user";
+import { readCollaborativeReview } from "./collaborative-review.server";
 import { isMeetingId, readPrivateMeeting } from "./private-meeting.server";
 
 async function readCollaborativeAccess(id: string) {
@@ -13,7 +14,8 @@ async function readCollaborativeAccess(id: string) {
 
   const { meeting, user, profile, supabase } = context;
   const canPlan = hasFeature(profile, meetingFeature(meeting.slug, "planning"));
-  if (meeting.slug === "sacrament-meeting") return { ...context, status: "sacrament", canPlan } as const;
+  const slug = meeting.slug;
+  if (slug === "sacrament-meeting") return { ...context, status: "sacrament", canPlan } as const;
 
   const canView = !canPlan && (await readVisibleMeetingTypesForUser(supabase, user.id, profile?.features, profile?.personId))
     .includes(meeting.slug);
@@ -27,6 +29,7 @@ async function readCollaborativeAccess(id: string) {
 
   return {
     ...context,
+    meeting: { ...meeting, slug },
     canPlan,
     canChangeAgendaStatus,
     canManageAgenda: meeting.stage !== "archived" && hasFeature(profile, meetingFeature(meeting.slug, "agenda_items")),
@@ -72,7 +75,7 @@ export const getCollaborativeMeeting = createServerFn({ method: "GET" })
       ? agendaTable.select("id, title, body, status, notes")
       : agendaTable.select("id, title, body, status"))
       .eq("meeting_id", id).order("sort_order").order("created_at").order("id");
-    const [agenda, notes, actionItems, assignees, past, previousMinutes] = await Promise.all([
+    const [agenda, notes, actionItems, assignees, past, previousMinutes, review] = await Promise.all([
       agendaRequest,
       !canReadNotes ? null : bishopric
         ? supabase.from("bishopric_minutes").select("notes:minutes_body, next_meeting_date").eq("meeting_id", id).maybeSingle()
@@ -86,6 +89,7 @@ export const getCollaborativeMeeting = createServerFn({ method: "GET" })
         .eq("meetings.meeting_type_id", meeting.typeId).lt("meetings.date", meeting.date)
         .order("meetings(date)", { ascending: false }).order("id").limit(30) : null,
       canReadNotes ? readPreviousMinutes(access) : null,
+      readCollaborativeReview(supabase, id, meeting.slug),
     ]);
     if (agenda.error || notes?.error || actionItems?.error || past?.error) throw new Error("Could not load this meeting’s agenda.");
 
@@ -104,6 +108,7 @@ export const getCollaborativeMeeting = createServerFn({ method: "GET" })
       agenda: agenda.data.map((item) => ({ ...item, notes: canReadNotes && "notes" in item ? item.notes : null })),
       notes: notes?.data ?? null,
       previousMinutes,
+      review,
       actionItems: actionItems?.data.map(({ assignee, ...item }) => ({
         ...item, assignee: (Array.isArray(assignee) ? assignee[0]?.name : (assignee as { name?: string } | null)?.name) ?? null,
       })) ?? [],
@@ -222,6 +227,35 @@ export const editCollaborativeAgendaStructure = createServerFn({ method: "POST" 
     const { error } = await access.supabase.rpc("edit_collaborative_agenda", {
       p_meeting_id: edit.meetingId, p_action: edit.action,
       ...(edit.action === "carry" ? { p_source_id: edit.sourceId } : { p_expected: edit.expected, p_order: edit.order }),
+    });
+    return error ? { error: error.message } : { success: true };
+  });
+
+type ReviewOrder = { meetingId: string; expected: string[]; order: string[]; version: Record<string, number> };
+
+export const saveCollaborativeReviewOrder = createServerFn({ method: "POST" })
+  .validator((input: ReviewOrder) => {
+    if (!isMeetingId(input?.meetingId) || !Array.isArray(input.expected) || !Array.isArray(input.order) ||
+      !input.expected.every(isMeetingId) || !input.order.every(isMeetingId) ||
+      !input.version || typeof input.version !== "object" ||
+      !Object.entries(input.version).every(([id, position]) => isMeetingId(id) && Number.isInteger(position))) {
+      throw new Error("Choose a valid announcement order.");
+    }
+    return input;
+  })
+  .handler(async ({ data }) => {
+    const access = await readCollaborativeAccess(data.meetingId);
+    if (access.status !== "ready" || !access.canPlan || access.meeting.stage === "archived") {
+      return { error: "You can’t reorder these announcements." };
+    }
+    const { items } = await readCollaborativeReview(access.supabase, data.meetingId, access.meeting.slug);
+    const requested = new Set(data.order);
+    if (items.length !== data.expected.length || items.some(({ id }, index) => id !== data.expected[index]) ||
+      requested.size !== data.order.length || requested.size !== items.length || items.some(({ id }) => !requested.has(id))) {
+      return { error: "The announcements changed. Reload them before reordering." };
+    }
+    const { error } = await access.supabase.rpc("save_collaborative_announcement_order", {
+      p_meeting_id: data.meetingId, p_version: data.version, p_order: data.order,
     });
     return error ? { error: error.message } : { success: true };
   });

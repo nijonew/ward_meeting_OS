@@ -7,7 +7,7 @@ import { ConductingRowList } from "@/components/planning/ConductingRowList";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, Navigate } from "@tanstack/react-router";
 import { formatAnnouncementDate } from "@/lib/data/announcement-schedule";
-import { addCollaborativeActionItem, editCollaborativeAgendaStructure, saveCollaborativeNotes, setCollaborativeActionItem, updateCollaborativeAgenda, type CollaborativeAgendaUpdate } from "./collaborative.functions";
+import { addCollaborativeActionItem, editCollaborativeAgendaStructure, saveCollaborativeNotes, saveCollaborativeReviewOrder, setCollaborativeActionItem, updateCollaborativeAgenda, type CollaborativeAgendaUpdate } from "./collaborative.functions";
 import { collaborativeQuery, meetingKey } from "./meeting.queries";
 
 export function CollaborativeMeeting({ id, planning = false }: { id: string; planning?: boolean }) {
@@ -47,6 +47,28 @@ export function CollaborativeMeeting({ id, planning = false }: { id: string; pla
         queryClient.setQueryData(query.queryKey, snapshot.previous);
       }
       await queryClient.invalidateQueries({ queryKey: meetingKey(id) });
+    },
+  });
+
+  const reviewOrder = useMutation({
+    mutationFn: async (input: Parameters<typeof saveCollaborativeReviewOrder>[0]["data"]) => {
+      const result = await saveCollaborativeReviewOrder({ data: input });
+      if (result.error) throw new Error(result.error);
+    },
+    onMutate: async ({ order }) => {
+      await queryClient.cancelQueries({ queryKey: query.queryKey, exact: true });
+      const previous = queryClient.getQueryData(query.queryKey);
+      if (previous?.status !== "ready") return;
+      const updated = queryClient.setQueryData<typeof previous>(query.queryKey, {
+        ...previous, review: { ...previous.review, items: reorderProgram(previous.review.items, order) },
+      });
+      return { previous, updated };
+    },
+    onSettled: async (_result, error, _input, snapshot) => {
+      if (error && snapshot && queryClient.getQueryData(query.queryKey) === snapshot.updated) {
+        queryClient.setQueryData(query.queryKey, snapshot.previous);
+      }
+      await queryClient.invalidateQueries({ queryKey: query.queryKey });
     },
   });
 
@@ -122,6 +144,26 @@ export function CollaborativeMeeting({ id, planning = false }: { id: string; pla
       </div>
       {data.canPlan && meeting.stage !== "archived" && !planning && (
         <Link className="underline" to="/meetings/$id/planning" params={{ id }}>Planning</Link>
+      )}
+      {(data.review.items.length > 0 || reviewOrder.isError) && (
+        <section className="grid gap-2">
+          <h2 className="font-display text-xl">Announcements to review</h2>
+          <DragReorderGroup ids={data.review.items.map(({ id }) => id)} optimistic={false} onReorder={(order) => {
+            if (planning && data.canPlan && meeting.stage !== "archived" && !reviewOrder.isPending) {
+              reviewOrder.mutate({
+                meetingId: id, order, expected: data.review.items.map(({ id }) => id), version: data.review.version,
+              });
+            }
+          }}>
+            {() => <ul className="grid gap-2">
+              {data.review.items.map((item) =>
+                <AgendaListItem key={item.id} id={item.id} canReorder={planning && data.canPlan && meeting.stage !== "archived"} busy={reviewOrder.isPending}>
+                  {item.title}
+                </AgendaListItem>)}
+            </ul>}
+          </DragReorderGroup>
+          {reviewOrder.isError && <p role="alert">{reviewOrder.error.message}</p>}
+        </section>
       )}
       {data.previousMinutes && (
         <section className="grid gap-2">

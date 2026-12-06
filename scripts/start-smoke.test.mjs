@@ -150,6 +150,9 @@ test("Start serves public announcements and account routes", async (t) => {
   let scheduleRule = null;
   const generatedMeetings = [];
   const priorAgendaId = "e10ab5f0-a35f-4704-94bf-e00d200034fe";
+  const reviewEarly = "a4a1abbb-d52c-44cf-9a12-285d09c4601d";
+  const reviewLate = "c0fb1747-2d21-4d89-9bd4-24eb4eedfdc2";
+  let savedReview = [];
   const agendaStructureEdits = [];
   let canEditCouncilAgenda = false;
   let councilFeature = "ward_council_viewing";
@@ -231,7 +234,28 @@ test("Start serves public announcements and account routes", async (t) => {
       res.end("null");
       return;
     }
+    if (url.pathname === "/rest/v1/collaborative_announcement_order") {
+      res.end(JSON.stringify(savedReview));
+      return;
+    }
+    if (url.pathname === "/rest/v1/rpc/save_collaborative_announcement_order") {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const { p_order } = JSON.parse(Buffer.concat(chunks).toString());
+      savedReview = p_order.map((announcement_id, index) => ({ announcement_id, sort_order: (index + 1) * 10 }));
+      res.end("null");
+      return;
+    }
     if (url.pathname === "/rest/v1/announcements") {
+      if (url.searchParams.get("select") === "id,title,where_announced,start_date,start_time,end_date,end_time,recurrence") {
+        const council = { where_announced: "Ward Council Meeting", start_time: null, end_date: null, end_time: null, recurrence: null };
+        res.end(JSON.stringify([
+          { ...council, id: reviewLate, title: "Fixture late review", start_date: "2099-06-02" },
+          { ...council, id: reviewEarly, title: "Fixture early review", start_date: "2099-06-01" },
+          { ...council, id: priorAgendaId, title: "Fixture expired review", start_date: "2000-01-01" },
+        ]));
+        return;
+      }
       if (req.headers.apikey === "fixture-service-key") {
         if (req.method === "GET") {
           res.end(JSON.stringify(archiveRows.filter(({ status }) => status === "published")));
@@ -1644,6 +1668,10 @@ test("Start serves public announcements and account routes", async (t) => {
     const reset = requests.find(({ url }) => url.pathname === "/auth/v1/recover");
     assert.equal(reset?.url.searchParams.get("redirect_to"),
       "https://ward-fixture.example/auth/callback?next=%2Fauth%2Fupdate-password");
+    const reorderReview = (expected) => rpc("saveCollaborativeReviewOrder", {
+      meetingId: councilId, expected, order: [reviewLate, reviewEarly], version: {},
+    });
+    assert.match(await (await reorderReview([reviewEarly, reviewLate])).text(), /reorder these announcements/);
     const carryAgendaItem = () => rpc("editCollaborativeAgendaStructure", {
       meetingId: councilId, action: "carry", sourceId: priorAgendaId,
     });
@@ -1654,6 +1682,12 @@ test("Start serves public announcements and account routes", async (t) => {
     const agendaPlanning = await (await openMeetingTool(`meetings/${councilId}/planning`)).text();
     assert.match(agendaPlanning, /Fixture earlier agenda/);
     assert.match(agendaPlanning, /Fixture prior council minutes/);
+    assert.match(agendaPlanning, /Fixture early review[\s\S]*Fixture late review/);
+    assert.doesNotMatch(agendaPlanning, /Fixture expired review/);
+    assert.match(await (await reorderReview([reviewEarly])).text(), /announcements changed/);
+    assert.equal(savedReview.length, 0);
+    assert.match(await (await reorderReview([reviewEarly, reviewLate])).text(), /success/);
+    assert.match(await (await openMeetingTool(`meetings/${councilId}/planning`)).text(), /Fixture late review[\s\S]*Fixture early review/);
     assert.match(agendaPlanning, /Copy to this agenda/);
     assert.equal((await carryAgendaItem()).status, 200);
     assert.deepEqual(agendaStructureEdits, [{

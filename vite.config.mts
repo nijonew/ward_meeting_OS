@@ -21,7 +21,7 @@ export default defineConfig(({ command, mode }) => {
     },
     plugins: [
       tanstackStart(),
-      mode === "vercel" && nitro({ preset: "vercel", vercel: { config: { crons: vercel.crons } } }),
+      mode === "vercel" && nitro({ preset: "vercel", vercel: { config: { version: 3, crons: vercel.crons } } }),
       react(),
       tailwindcss(),
     ],
