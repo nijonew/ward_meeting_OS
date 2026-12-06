@@ -13,6 +13,7 @@ const historyEntryId = "9ac06f74-5280-42a8-8fdb-aac325bbbc35";
 const rabnmId = "9ac06f74-5280-42a8-8fdb-aac325bbbc36";
 const wardEventId = "9ac06f74-5280-42a8-8fdb-aac325bbbc37";
 const wardRuleId = "9ac06f74-5280-42a8-8fdb-aac325bbbc38";
+const youthActivityId = "9ac06f74-5280-42a8-8fdb-aac325bbbc39";
 const reminderId = "9ac06f74-5280-42a8-8fdb-aac325bbbc30";
 const privateReminderId = "9ac06f74-5280-42a8-8fdb-aac325bbbc31";
 const reminderCallingId = "9ac06f74-5280-42a8-8fdb-aac325bbbc32";
@@ -67,6 +68,8 @@ test("Start serves public announcements and account routes", async () => {
   let canConduct = false;
   let canPlan = true;
   let canManageSchedule = false;
+  let canManageYouthActivities = false;
+  const youthActivityWrites = [];
   let canManageWardEvents = false;
   let wardEvent = null;
   let wardEventRule = null;
@@ -523,13 +526,31 @@ test("Start serves public announcements and account routes", async () => {
         res.end(JSON.stringify([{ id: historyPersonId, name: "Fixture history speaker", age_group: "adult", speaking_note: "Fixture note" }]));
         return;
       }
-      const featureKeys = [canPlan ? "sacrament_planning" : null, canConduct ? "sacrament_conducting" : null, canManageSchedule ? "meeting_schedule" : null, canManageCancellations ? "meeting_cancellations" : null, canAddAnnouncement ? "announcement_adding" : null, canManageAnnouncements ? "announcement_management" : null, canAdminAnnouncements ? "table_admin_announcements" : null, canEnterMusic ? "sacrament_music" : null, canSeeHistory ? "speaker_prayer_history" : null, canManageRabnm ? "sacrament_rabnm" : null, canTeachDeacons ? "teaching_schedule_deacons" : null, canManageWardEvents ? "ward_event_planning" : null, councilFeature].filter(Boolean);
+      const featureKeys = [canPlan ? "sacrament_planning" : null, canConduct ? "sacrament_conducting" : null, canManageSchedule ? "meeting_schedule" : null, canManageCancellations ? "meeting_cancellations" : null, canAddAnnouncement ? "announcement_adding" : null, canManageAnnouncements ? "announcement_management" : null, canAdminAnnouncements ? "table_admin_announcements" : null, canEnterMusic ? "sacrament_music" : null, canSeeHistory ? "speaker_prayer_history" : null, canManageRabnm ? "sacrament_rabnm" : null, canTeachDeacons ? "teaching_schedule_deacons" : null, canManageWardEvents ? "ward_event_planning" : null, canManageYouthActivities ? "youth_activity_planning" : null, councilFeature].filter(Boolean);
       res.end(JSON.stringify([{ id: "fixture-person", name: "Fixture Member",
         callings: [{ active: true, calling_features: featureKeys.map((feature_key) => ({ feature_key })) }],
       }]));
       return;
     }
+    if (url.pathname === "/rest/v1/youth_activity_cancellations") {
+      res.end("[]");
+      return;
+    }
     if (url.pathname === "/rest/v1/youth_activities") {
+      if (req.method === "POST") {
+        const chunks = [];
+        for await (const chunk of req) chunks.push(chunk);
+        const payload = JSON.parse(Buffer.concat(chunks).toString());
+        if (!Array.isArray(payload)) youthActivityWrites.push(payload);
+        res.writeHead(201).end();
+        return;
+      }
+      if (url.searchParams.get("select")?.includes("advisor_lead")) {
+        res.end(JSON.stringify([{ id: youthActivityId, activity_date: "2099-12-09", title: "Fixture combined outing",
+          group_name: "Combined YM/YW", planned_group: null, status: "published", cancelled: false, confirmed: false,
+        }]));
+        return;
+      }
       res.end(JSON.stringify([{ activity_date: "2026-12-09", title: "Fixture youth event", group_name: "Combined YM/YW" }]));
       return;
     }
@@ -738,6 +759,34 @@ test("Start serves public announcements and account routes", async () => {
         method: "POST", headers, body: body instanceof FormData ? body : JSON.stringify(toJSON({ data: body })),
       }));
     };
+    const openYouth = (suffix, signedIn = true) => app.fetch(new Request(`http://localhost/youth-activities${suffix}`, {
+      headers: signedIn ? { Cookie: cookie } : {},
+    }));
+    const changeYouth = (group) => {
+      const form = new FormData();
+      for (const [key, value] of Object.entries({
+        action: "add", title: "Fixture youth outing", activity_date: "2099-12-16", group_name: group,
+      })) form.set(key, value);
+      return rpc("changeYouthActivity", form);
+    };
+    const signedOutYouth = await openYouth("/upcoming", false);
+    assert.equal(new URL(signedOutYouth.headers.get("Location"), "http://localhost").pathname, "/login");
+    assert.match(await (await openYouth("")).text(), /Upcoming youth activities/);
+    const readonlyYouth = await (await openYouth("/combined-ym-yw?readonly=1")).text();
+    assert.match(readonlyYouth, /Fixture combined outing/);
+    assert.doesNotMatch(readonlyYouth, /Add and publish/);
+    assert.match(await (await changeYouth("Combined YM/YW")).text(), /can’t manage/);
+    assert.equal(youthActivityWrites.length, 0);
+    canManageYouthActivities = true;
+    assert.match(await (await openYouth("/combined-ym-yw")).text(), /Add and publish/);
+    assert.match(await (await openYouth("/upcoming")).text(), /Deacons/);
+    assert.match(await (await changeYouth("Unknown")).text(), /valid group/);
+    assert.match(await (await changeYouth("Combined YM/YW")).text(), /success/);
+    assert.equal(youthActivityWrites[0].group_name, "Combined YM/YW");
+    assert.equal(youthActivityWrites.length, 7);
+    assert.ok(youthActivityWrites.slice(1).every((row) => row.title === "Fixture youth outing" && row.group_name !== "Combined YM/YW"));
+    canManageYouthActivities = false;
+
     const openEvents = (path, signedIn = true) => app.fetch(new Request(`http://localhost/${path}`, { headers: signedIn ? { Cookie: cookie } : {} }));
     const eventToday = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Denver", dateStyle: "short" }).format(new Date());
     const changeEvent = (action, fields = {}) => {

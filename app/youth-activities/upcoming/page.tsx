@@ -1,3 +1,5 @@
+import { addYouthActivity, deleteYouthActivity, pushCombinedActivityToClasses, saveActivityGrid } from "@/app/youth-activities/actions";
+import { fetchActivitiesForView } from "@/app/youth-activities/query-actions";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { AppHeader } from "@/components/AppHeader";
@@ -99,10 +101,16 @@ export default async function UpcomingActivitiesPage() {
         </p>
       </section>
 
-      {canManage && <AddActivityForm />}
+      {canManage && <AddActivityForm add={addYouthActivity} />}
 
       <div className="rounded border border-rule bg-surface p-6">
-        <ActivitiesTable
+        <ActivitiesTable actions={{
+            fetch: fetchActivitiesForView,
+            add: addYouthActivity,
+            remove: deleteYouthActivity,
+            push: pushCombinedActivityToClasses,
+            save: async (form) => { "use server"; return saveActivityGrid({}, form); },
+          }}
           activities={upcoming}
           view="upcoming"
           showPlanningGroupColumn

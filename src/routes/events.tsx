@@ -29,6 +29,7 @@ function ScheduledEvents() {
           </Link>)}
         </nav>
       )}
+      {data.verified && <Link to="/youth-activities" search={{ readonly: 1 }} className="w-fit underline">Youth activities</Link>}
       {data.canManage && <Link to="/ward-events" className="w-fit underline">Manage ward events</Link>}
       {!data.verified && search.view === "youth" ? <p>A verified account is required to view youth events.</p>
         : !data.events.length ? <p>Nothing scheduled yet.</p> : (

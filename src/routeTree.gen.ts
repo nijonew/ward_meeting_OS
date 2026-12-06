@@ -42,6 +42,8 @@ import { Route as SubmitIndexRouteImport } from './routes/submit.index'
 import { Route as SubmitAgendaItemRouteImport } from './routes/submit.agenda-item'
 import { Route as SubmitAnnouncementRouteImport } from './routes/submit.announcement'
 import { Route as SubmitReminderRouteImport } from './routes/submit.reminder'
+import { Route as YouthActivitiesIndexRouteImport } from './routes/youth-activities.index'
+import { Route as YouthActivitiesViewRouteImport } from './routes/youth-activities.$view'
 import { Route as AnnouncementsIdEditRouteImport } from './routes/announcements_.$id.edit'
 import { Route as ApiCronSweepAnnouncementsRouteImport } from './routes/api.cron.sweep-announcements'
 import { Route as MeetingsIdIndexRouteImport } from './routes/meetings.$id.index'
@@ -218,6 +220,16 @@ const SubmitReminderRoute = SubmitReminderRouteImport.update({
   path: '/submit/reminder',
   getParentRoute: () => rootRouteImport,
 } as any)
+const YouthActivitiesIndexRoute = YouthActivitiesIndexRouteImport.update({
+  id: '/youth-activities/',
+  path: '/youth-activities/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const YouthActivitiesViewRoute = YouthActivitiesViewRouteImport.update({
+  id: '/youth-activities/$view',
+  path: '/youth-activities/$view',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AnnouncementsIdEditRoute = AnnouncementsIdEditRouteImport.update({
   id: '/announcements_/$id/edit',
   path: '/announcements/$id/edit',
@@ -290,10 +302,12 @@ export interface FileRoutesByFullPath {
   '/submit/agenda-item': typeof SubmitAgendaItemRoute
   '/submit/announcement': typeof SubmitAnnouncementRoute
   '/submit/reminder': typeof SubmitReminderRoute
+  '/youth-activities/$view': typeof YouthActivitiesViewRoute
   '/admin/': typeof AdminIndexRoute
   '/announcements/': typeof AnnouncementsIndexRoute
   '/speaker-prayer-history/': typeof SpeakerPrayerHistoryIndexRoute
   '/submit/': typeof SubmitIndexRoute
+  '/youth-activities/': typeof YouthActivitiesIndexRoute
   '/announcements/$id/edit': typeof AnnouncementsIdEditRoute
   '/api/cron/sweep-announcements': typeof ApiCronSweepAnnouncementsRoute
   '/meetings/$id/archived': typeof MeetingsIdArchivedRoute
@@ -333,10 +347,12 @@ export interface FileRoutesByTo {
   '/submit/agenda-item': typeof SubmitAgendaItemRoute
   '/submit/announcement': typeof SubmitAnnouncementRoute
   '/submit/reminder': typeof SubmitReminderRoute
+  '/youth-activities/$view': typeof YouthActivitiesViewRoute
   '/admin': typeof AdminIndexRoute
   '/announcements': typeof AnnouncementsIndexRoute
   '/speaker-prayer-history': typeof SpeakerPrayerHistoryIndexRoute
   '/submit': typeof SubmitIndexRoute
+  '/youth-activities': typeof YouthActivitiesIndexRoute
   '/announcements/$id/edit': typeof AnnouncementsIdEditRoute
   '/api/cron/sweep-announcements': typeof ApiCronSweepAnnouncementsRoute
   '/meetings/$id/archived': typeof MeetingsIdArchivedRoute
@@ -377,10 +393,12 @@ export interface FileRoutesById {
   '/submit/agenda-item': typeof SubmitAgendaItemRoute
   '/submit/announcement': typeof SubmitAnnouncementRoute
   '/submit/reminder': typeof SubmitReminderRoute
+  '/youth-activities/$view': typeof YouthActivitiesViewRoute
   '/admin/': typeof AdminIndexRoute
   '/announcements/': typeof AnnouncementsIndexRoute
   '/speaker-prayer-history/': typeof SpeakerPrayerHistoryIndexRoute
   '/submit/': typeof SubmitIndexRoute
+  '/youth-activities/': typeof YouthActivitiesIndexRoute
   '/announcements_/$id/edit': typeof AnnouncementsIdEditRoute
   '/api/cron/sweep-announcements': typeof ApiCronSweepAnnouncementsRoute
   '/meetings/$id/archived': typeof MeetingsIdArchivedRoute
@@ -422,10 +440,12 @@ export interface FileRouteTypes {
     | '/submit/agenda-item'
     | '/submit/announcement'
     | '/submit/reminder'
+    | '/youth-activities/$view'
     | '/admin/'
     | '/announcements/'
     | '/speaker-prayer-history/'
     | '/submit/'
+    | '/youth-activities/'
     | '/announcements/$id/edit'
     | '/api/cron/sweep-announcements'
     | '/meetings/$id/archived'
@@ -465,10 +485,12 @@ export interface FileRouteTypes {
     | '/submit/agenda-item'
     | '/submit/announcement'
     | '/submit/reminder'
+    | '/youth-activities/$view'
     | '/admin'
     | '/announcements'
     | '/speaker-prayer-history'
     | '/submit'
+    | '/youth-activities'
     | '/announcements/$id/edit'
     | '/api/cron/sweep-announcements'
     | '/meetings/$id/archived'
@@ -508,10 +530,12 @@ export interface FileRouteTypes {
     | '/submit/agenda-item'
     | '/submit/announcement'
     | '/submit/reminder'
+    | '/youth-activities/$view'
     | '/admin/'
     | '/announcements/'
     | '/speaker-prayer-history/'
     | '/submit/'
+    | '/youth-activities/'
     | '/announcements_/$id/edit'
     | '/api/cron/sweep-announcements'
     | '/meetings/$id/archived'
@@ -552,10 +576,12 @@ export interface RootRouteChildren {
   SubmitAgendaItemRoute: typeof SubmitAgendaItemRoute
   SubmitAnnouncementRoute: typeof SubmitAnnouncementRoute
   SubmitReminderRoute: typeof SubmitReminderRoute
+  YouthActivitiesViewRoute: typeof YouthActivitiesViewRoute
   AdminIndexRoute: typeof AdminIndexRoute
   AnnouncementsIndexRoute: typeof AnnouncementsIndexRoute
   SpeakerPrayerHistoryIndexRoute: typeof SpeakerPrayerHistoryIndexRoute
   SubmitIndexRoute: typeof SubmitIndexRoute
+  YouthActivitiesIndexRoute: typeof YouthActivitiesIndexRoute
   AnnouncementsIdEditRoute: typeof AnnouncementsIdEditRoute
   ApiCronSweepAnnouncementsRoute: typeof ApiCronSweepAnnouncementsRoute
   MeetingsIdArchivedRoute: typeof MeetingsIdArchivedRoute
@@ -799,6 +825,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SubmitReminderRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/youth-activities/': {
+      id: '/youth-activities/'
+      path: '/youth-activities'
+      fullPath: '/youth-activities/'
+      preLoaderRoute: typeof YouthActivitiesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/youth-activities/$view': {
+      id: '/youth-activities/$view'
+      path: '/youth-activities/$view'
+      fullPath: '/youth-activities/$view'
+      preLoaderRoute: typeof YouthActivitiesViewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/announcements_/$id/edit': {
       id: '/announcements_/$id/edit'
       path: '/announcements/$id/edit'
@@ -888,10 +928,12 @@ const rootRouteChildren: RootRouteChildren = {
   SubmitAgendaItemRoute: SubmitAgendaItemRoute,
   SubmitAnnouncementRoute: SubmitAnnouncementRoute,
   SubmitReminderRoute: SubmitReminderRoute,
+  YouthActivitiesViewRoute: YouthActivitiesViewRoute,
   AdminIndexRoute: AdminIndexRoute,
   AnnouncementsIndexRoute: AnnouncementsIndexRoute,
   SpeakerPrayerHistoryIndexRoute: SpeakerPrayerHistoryIndexRoute,
   SubmitIndexRoute: SubmitIndexRoute,
+  YouthActivitiesIndexRoute: YouthActivitiesIndexRoute,
   AnnouncementsIdEditRoute: AnnouncementsIdEditRoute,
   ApiCronSweepAnnouncementsRoute: ApiCronSweepAnnouncementsRoute,
   MeetingsIdArchivedRoute: MeetingsIdArchivedRoute,

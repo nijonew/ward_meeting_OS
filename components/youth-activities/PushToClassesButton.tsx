@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { pushCombinedActivityToClasses } from "@/app/youth-activities/actions";
+
 
 /**
  * "a button to command that the combined activity overwrite the
@@ -21,14 +21,14 @@ import { pushCombinedActivityToClasses } from "@/app/youth-activities/actions";
  * shown on *this* page -- without it, there'd be no feedback at all
  * that anything happened.
  */
-export function PushToClassesButton({ activityId, label }: { activityId: string; label: string }) {
+export function PushToClassesButton({ activityId, label, push }: { activityId: string; label: string; push: (id: string) => Promise<{ success: true } | { error: string }> }) {
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<{ text: string; isError: boolean } | null>(null);
 
   const onClick = () => {
     setMessage(null);
     startTransition(async () => {
-      const result = await pushCombinedActivityToClasses(activityId);
+      const result = await push(activityId);
       if ("error" in result) {
         setMessage({ text: result.error, isError: true });
       } else {

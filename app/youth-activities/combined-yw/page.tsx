@@ -1,3 +1,5 @@
+import { addYouthActivity, deleteYouthActivity, pushCombinedActivityToClasses, saveActivityGrid } from "@/app/youth-activities/actions";
+import { fetchActivitiesForView } from "@/app/youth-activities/query-actions";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { AppHeader } from "@/components/AppHeader";
@@ -52,10 +54,16 @@ export default async function CombinedYwActivitiesPage({
         <h1 className="rise-in mt-2 font-display text-3xl leading-tight sm:text-4xl">Combined Young Women Activities</h1>
       </section>
 
-      {canManage && <AddActivityForm groupName="Combined YW" />}
+      {canManage && <AddActivityForm add={addYouthActivity} groupName="Combined YW" />}
 
       <div className="rounded border border-rule bg-surface p-6">
-        <ActivitiesTable
+        <ActivitiesTable actions={{
+            fetch: fetchActivitiesForView,
+            add: addYouthActivity,
+            remove: deleteYouthActivity,
+            push: pushCombinedActivityToClasses,
+            save: async (form) => { "use server"; return saveActivityGrid({}, form); },
+          }}
           activities={activities}
           view="combined-yw"
           showGroupColumn={false}
