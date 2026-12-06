@@ -1,6 +1,8 @@
+import { ROTATION_KEYS, ROTATION_LABELS, resolveWeeklyTargets, wednesdaysWithOccurrence, type RotationKey } from "./youth-schedule-rules";
+export { ROTATION_KEYS, ROTATION_LABELS, type RotationKey } from "./youth-schedule-rules";
 import { createClient } from "@/lib/supabase/server";
 import { getMountainTimeNow } from "@/lib/data/timezone";
-import { weeklyDates } from "@/lib/data/cadence";
+import { weeklyDates, toISODate } from "@/lib/data/cadence";
 import { ACTIVITY_CLASSES, combinedTypeForClass } from "@/lib/data/class-activities-shared";
 import { WEEKLY_ACTIVITY_WEEK_NUMBERS, type YouthWeeklyGroup } from "@/lib/data/youth-weekly-activity-constants";
 
@@ -69,15 +71,6 @@ import { WEEKLY_ACTIVITY_WEEK_NUMBERS, type YouthWeeklyGroup } from "@/lib/data/
  * generation for every other month.
  */
 
-export const ROTATION_KEYS = ["combined_ym", "combined_ym_yw", "combined_yw"] as const;
-export type RotationKey = (typeof ROTATION_KEYS)[number];
-
-export const ROTATION_LABELS: Record<RotationKey, string> = {
-  combined_ym: "Combined YM",
-  combined_ym_yw: "Combined YM/YW",
-  combined_yw: "Combined YW",
-};
-
 export interface WeeklyActivityTypeRow {
   id: string;
   youth_group: YouthWeeklyGroup;
@@ -107,51 +100,10 @@ export async function getWeeklyActivityTypes(): Promise<{ ym: WeeklyActivityType
   return { ym: byGroup("YM"), yw: byGroup("YW") };
 }
 
-/** Which real activity/activities a given week-of-month (1-5) needs,
- *  derived from that week's own YM/YW types -- see this file's own
- *  top comment for the full reasoning. Either side flagging
- *  "combined_ym_yw" always wins outright (one joint activity,
- *  regardless of what the other side says); otherwise each side's
- *  own "combined_<x>" independently produces its own target, so a
- *  week can resolve to 0, 1, or 2 real activities. */
-function resolveWeeklyTargets(ymType: string, ywType: string): { key: RotationKey; groupName: string }[] {
-  if (ymType === "combined_ym_yw" || ywType === "combined_ym_yw") {
-    return [{ key: "combined_ym_yw", groupName: "Combined YM/YW" }];
-  }
-
-  const targets: { key: RotationKey; groupName: string }[] = [];
-  if (ymType === "combined_ym") targets.push({ key: "combined_ym", groupName: "Combined YM" });
-  if (ywType === "combined_yw") targets.push({ key: "combined_yw", groupName: "Combined YW" });
-  return targets;
-}
-
 interface RotationState {
   id: string;
   /** month-of-year (1-12) -> assigned group, or null if not yet chosen. */
   byMonth: Map<number, string | null>;
-}
-
-function toISODate(d: Date): string {
-  return d.toISOString().slice(0, 10);
-}
-
-/** Every Wednesday between start and end (inclusive), tagged with which
- *  occurrence (1st..5th) of that weekday it is within its own month. */
-function wednesdaysWithOccurrence(start: Date, end: Date): { date: string; nth: number }[] {
-  const results: { date: string; nth: number }[] = [];
-  const d = new Date(start);
-  while (d.getDay() !== 3) d.setDate(d.getDate() + 1); // 3 = Wednesday
-
-  const occurrenceInMonth = new Map<string, number>(); // "YYYY-M" -> count so far
-
-  while (d <= end) {
-    const monthKey = `${d.getFullYear()}-${d.getMonth()}`;
-    const nth = (occurrenceInMonth.get(monthKey) ?? 0) + 1;
-    occurrenceInMonth.set(monthKey, nth);
-    results.push({ date: toISODate(d), nth });
-    d.setDate(d.getDate() + 7);
-  }
-  return results;
 }
 
 export interface GenerateYouthActivitiesResult {
@@ -266,7 +218,7 @@ function autoGenerateThroughDate(): string {
   const { dateIso } = getMountainTimeNow();
   const d = new Date(`${dateIso}T00:00:00`);
   d.setDate(d.getDate() + AUTO_GENERATE_WEEKS_AHEAD * 7);
-  return d.toISOString().slice(0, 10);
+  return toISODate(d);
 }
 
 /**

@@ -1,0 +1,98 @@
+import { differs, oracleProperty, pass } from "@tanstack/oracles";
+import fc from "fast-check";
+import { resolveHymnTitle, resolveHymnUrl } from "../lib/data/hymnal-shared";
+import { meetingFeature, type MeetingFeatureAction } from "../lib/data/meeting-features";
+import { assembleView, type RawSacramentData } from "../lib/data/public-program-data";
+import { hasFeature } from "../lib/supabase/session-user";
+
+const meetingTypes = ["sacrament-meeting", "bishopric-meeting", "ward-council", "youth-council"] as const;
+const actions: MeetingFeatureAction[] = ["viewing", "planning", "template", "agenda_items", "notes"];
+
+oracleProperty({
+  id: "meeting-permissions-scoped-by-type-and-action",
+  owns: ["lib/data/meeting-features.ts#meetingFeature", "lib/supabase/session-user.ts#hasFeature"],
+  law: {
+    statement: "A grant for one meeting type and action authorizes exactly that pair, and a missing profile authorizes none.",
+    authority: "Migration 060 defines individual grants for meeting type and action.",
+    limits: "Tests exact feature matching. Route enforcement and database policies require integration tests.",
+  },
+  histories: meetingTypes.flatMap((type) => actions.flatMap((action) =>
+    meetingTypes.flatMap((grantType) => actions.map((grantAction) => ({ type, action, grantType, grantAction }))),
+  )),
+  model: ({ type, action, grantType, grantAction }) => ({
+    authorized: type === grantType && action === grantAction,
+    anonymous: false,
+  }),
+  driver: ({ type, action, grantType, grantAction }, observe) => {
+    const key = meetingFeature(type, action);
+    const grant = meetingFeature(grantType, grantAction);
+    observe("access", {
+      authorized: hasFeature({ features: new Set([grant]), isLinked: true, display_name: null, email: null, personId: "fixture" }, key),
+      anonymous: hasFeature(null, key),
+    });
+  },
+  check: (_input, trace, expected) => differs("access", "meeting scope", trace[0]?.value, expected) ?? pass,
+});
+
+oracleProperty({
+  id: "hymn-book-lookup",
+  owns: ["lib/data/hymnal-shared.ts#resolveHymnTitle", "lib/data/hymnal-shared.ts#resolveHymnUrl"],
+  law: {
+    statement: "A bare hymn number resolves in the adult books. A C-prefixed number resolves in the children's book. Missing entries have no title or link.",
+    authority: "Music reference numbering and public program links.",
+    limits: "Uses numeric hymn references and fixtures with overlapping hymn numbers.",
+  },
+  histories: {
+    arbitrary: fc.record({ number: fc.integer({ min: 1, max: 500 }), style: fc.constantFrom("adult", "upper", "lower", "missing") }),
+    runs: 120, fixedSeeds: [101],
+  },
+  model: ({ style }) => style === "missing" ? [null, null]
+    : style === "adult" ? ["Adult song", "https://example.test/adult"]
+      : ["Children’s song", "https://example.test/children"],
+  driver: ({ number, style }, observe) => {
+    const index = [
+      { songbook: "childrens_songbook", number: String(number), title: "Children’s song", url: "https://example.test/children" },
+      { songbook: "hymnal_1985", number: String(number), title: "Adult song", url: "https://example.test/adult" },
+    ];
+    const input = style === "adult" ? ` ${number} `
+      : style === "missing" ? String(number + 1)
+        : style === "upper" ? `C${number}` : `c ${number}`;
+    observe("reference", [resolveHymnTitle(input, index), resolveHymnUrl(input, index)]);
+  },
+  check: (_input, trace, expected) => differs("reference", "hymnal disambiguation", trace[0]?.value, expected) ?? pass,
+});
+
+oracleProperty({
+  id: "public-program-teaching-order",
+  owns: ["lib/data/public-program-data.ts#assembleView"],
+  law: {
+    statement: "The public program preserves the configured order of teaching items. A speaker without a confirmed record does not render.",
+    authority: "Sacrament speakers and music workflow and public program order.",
+    limits: "Checks rendering data after the server has filtered confirmed speakers. Tests do not model other program sections.",
+  },
+  histories: {
+    arbitrary: fc.record({
+      order: fc.shuffledSubarray(["speaker_1", "primary_program", "testimony", "speaker_2"], { minLength: 1 }),
+      confirmed: fc.boolean(),
+    }),
+    runs: 100, fixedSeeds: [46],
+  },
+  model: ({ order, confirmed }) => order.flatMap((key) => {
+    if (key === "primary_program") return ["Primary Program"];
+    if (key === "testimony") return ["Testimonies"];
+    return key === "speaker_1" && confirmed ? ["Guest speaker"] : [];
+  }),
+  driver: ({ order, confirmed }, observe) => {
+    const raw: RawSacramentData = {
+      specialFormat: "standard", assignments: [],
+      adults: confirmed ? [{ slot: "speaker_1", speaker_id: null, guest_speaker_name: "Guest speaker", topic: null }] : [],
+      youth: [], music: [], rabnm: [], rabnmPeopleByRabnmId: new Map(), nameById: new Map(),
+    };
+    const view = assembleView({ title: "Sacrament Meeting", date: "2026-12-06" }, raw,
+      order.map((itemKey, index) => ({ id: itemKey, itemKey, sortOrder: index * 10 })), [], new Map());
+    observe("teaching", view.items
+      .filter(({ heading }) => ["Speaker", "Testimonies", "Primary Program"].includes(heading))
+      .map(({ heading, detail }) => detail ?? heading));
+  },
+  check: (_input, trace, expected) => differs("teaching", "program order", trace[0]?.value, expected) ?? pass,
+});

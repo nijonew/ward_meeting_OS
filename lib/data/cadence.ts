@@ -64,7 +64,8 @@ export function dailyDates(start: Date, end: Date): string[] {
 export function weeklyDates(start: Date, end: Date, dayOfWeek: number): string[] {
   const dates: string[] = [];
   const d = new Date(start);
-  while (d.getDay() !== dayOfWeek) d.setDate(d.getDate() + 1);
+  if (!Number.isInteger(dayOfWeek) || dayOfWeek < 0 || dayOfWeek > 6 || !Number.isFinite(d.getTime())) return dates;
+  d.setDate(d.getDate() + (dayOfWeek - d.getDay() + 7) % 7);
   while (d <= end) {
     dates.push(toISODate(d));
     d.setDate(d.getDate() + 7);
@@ -266,27 +267,27 @@ export function readCadenceFields(formData: FormData):
   let anchor_nth_occurrence: number | null = null;
   let offset_days: number | null = null;
 
-  if (cadence === "weekly") {
-    const raw = formData.get("day_of_week");
-    if (raw === null || raw === "") return { error: "Choose a day of the week." };
-    day_of_week = Number(raw);
-  } else if (cadence === "nth_weekday") {
-    const dayRaw = formData.get("day_of_week");
-    const nthRaw = formData.get("nth_occurrence");
-    if (dayRaw === null || dayRaw === "") return { error: "Choose a day of the week." };
-    if (nthRaw === null || nthRaw === "") return { error: "Choose 1st through 5th." };
-    day_of_week = Number(dayRaw);
-    nth_occurrence = Number(nthRaw);
+  function readInteger(name: string, min = Number.MIN_SAFE_INTEGER, max = Number.MAX_SAFE_INTEGER) {
+    const value = formData.get(name);
+    if (typeof value !== "string" || value.trim() === "") return null;
+    const number = Number(value);
+    return Number.isSafeInteger(number) && number >= min && number <= max ? number : null;
+  }
+
+  if (cadence === "weekly" || cadence === "nth_weekday") {
+    day_of_week = readInteger("day_of_week", 0, 6);
+    if (day_of_week === null) return { error: "Choose a day of the week." };
+    if (cadence === "nth_weekday") {
+      nth_occurrence = readInteger("nth_occurrence", 1, 5);
+      if (nth_occurrence === null) return { error: "Choose 1st through 5th." };
+    }
   } else if (cadence === "relative") {
-    const anchorDayRaw = formData.get("anchor_day_of_week");
-    const anchorNthRaw = formData.get("anchor_nth_occurrence");
-    const offsetRaw = formData.get("offset_days");
-    if (anchorDayRaw === null || anchorDayRaw === "") return { error: "Choose the anchor day of the week." };
-    if (anchorNthRaw === null || anchorNthRaw === "") return { error: "Choose the anchor's 1st through 5th." };
-    if (offsetRaw === null || offsetRaw === "") return { error: "Enter a day offset." };
-    anchor_day_of_week = Number(anchorDayRaw);
-    anchor_nth_occurrence = Number(anchorNthRaw);
-    offset_days = Number(offsetRaw);
+    anchor_day_of_week = readInteger("anchor_day_of_week", 0, 6);
+    anchor_nth_occurrence = readInteger("anchor_nth_occurrence", 1, 5);
+    offset_days = readInteger("offset_days", -2147483648, 2147483647);
+    if (anchor_day_of_week === null) return { error: "Choose the anchor day of the week." };
+    if (anchor_nth_occurrence === null) return { error: "Choose the anchor's 1st through 5th." };
+    if (offset_days === null) return { error: "Enter a whole-number day offset." };
   } else {
     return { error: "Unknown cadence." };
   }
