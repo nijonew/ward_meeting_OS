@@ -68,3 +68,34 @@ oracleProperty({
   },
   check: (_input, trace, expected) => differs("neighbors", "valid adjacent months", trace[0]?.value, expected) ?? pass,
 });
+
+oracleProperty({
+  id: "calendar-month-selection",
+  owns: ["lib/data/calendar-month.ts#calendarMonth", "lib/data/calendar-month.ts#isCalendarYear"],
+  law: {
+    statement: "The calendar uses the current year or month when that part of the selection is missing or invalid. The heading names the displayed month and year, and Today is available whenever the displayed month differs from the current month.",
+    authority: "The calendar search defaults, the month heading, and the Today link in Calendar.tsx.",
+    limits: "Uses the Gregorian calendar and the app's English month headings. The supplied date fixes the current month.",
+  },
+  histories: [
+    { label: "December 2026", isCurrent: true },
+    { y: "2026", m: "12", label: "December 2026", isCurrent: true },
+    { y: 2026, m: 1, label: "January 2026", isCurrent: false },
+    { y: 2025, m: 12, label: "December 2025", isCurrent: false },
+    { asOf: "2026-07-01", m: 12, label: "December 2026", isCurrent: false },
+    { y: 2025, m: 0, label: "December 2025", isCurrent: false },
+    { y: 2025, m: 13, label: "December 2025", isCurrent: false },
+    { y: 2025, m: 1.5, label: "December 2025", isCurrent: false },
+    { y: 99, m: 2, label: "February 2026", isCurrent: false },
+    { y: 9999, m: 8, label: "August 2026", isCurrent: false },
+    { y: "later", m: "soon", label: "December 2026", isCurrent: true },
+    { y: 100, m: 1, label: "January 100", isCurrent: false },
+    { y: 9998, m: 12, label: "December 9998", isCurrent: false },
+  ],
+  model: ({ label, isCurrent }) => ({ monthLabel: label, isCurrentMonth: isCurrent }),
+  driver: ({ asOf = today, y, m }, observe) => {
+    const { monthLabel, isCurrentMonth } = calendarMonth(asOf, y, m);
+    observe("selection", { monthLabel, isCurrentMonth });
+  },
+  check: (_input, trace, expected) => differs("selection", "month heading and Today link", trace[0]?.value, expected) ?? pass,
+});
