@@ -5,6 +5,7 @@ import { resolveForClass } from "../lib/data/class-activities-shared";
 import { announcementOccurrenceDates, groupAndSortAnnouncements } from "../lib/data/announcement-schedule";
 import { isAnnouncementExpired } from "../lib/data/announcement-expiry";
 import { canManageReminder, formatReminderRecurrencePhrase, nextReminderOccurrence, reminderDisplayStatus, type Reminder } from "../lib/data/reminder-rules";
+import { parseReminderFormData } from "../lib/data/reminder-form";
 import { resolveWeeklyTargets, wednesdaysWithOccurrence } from "../lib/data/youth-schedule-rules";
 
 const dayMs = 86_400_000;
@@ -486,4 +487,31 @@ oracleProperty({
     observe("saved weekday", { occurrence, label: formatReminderRecurrencePhrase(saved) });
   },
   check: (_input, trace, expected) => differs("saved weekday", "saved weekly occurrence", trace[0]?.value, expected) ?? pass,
+});
+
+const annualMonthLengths = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+oracleProperty({
+  id: "reminder-annual-dates-exist",
+  owns: ["lib/data/reminder-form.ts#parseReminderFormData"],
+  law: {
+    statement: "An annual reminder can use any month and day that exists in at least one year, including February 29. A monthly reminder can use any day from 1 to 31.",
+    authority: "Annual reminders are scheduled on a selected calendar date and only occur when that date exists.",
+    limits: "Checks the form parser for valid integer month and day fields. Other form fields are valid.",
+  },
+  histories: [
+    ...annualMonthLengths.flatMap((_, index) => [28, 29, 30, 31].map((day) =>
+      ({ type: "annual", month: index + 1, day }))),
+    { type: "monthly_day_of_month", month: 2, day: 31 },
+  ],
+  model: ({ type, month, day }) => type !== "annual" || day <= annualMonthLengths[month - 1],
+  driver: ({ type, month, day }, observe) => {
+    const fields = new FormData();
+    for (const [key, value] of Object.entries({
+      title: "Fixture reminder", scope: "personal", is_recurring: "on", start_date: "2026-01-01",
+      recurrence_type: type, recurrence_month: String(month), recurrence_day_of_month: String(day),
+    })) fields.set(key, value);
+    observe("accepted", !("error" in parseReminderFormData(fields)));
+  },
+  check: (_input, trace, expected) => differs("accepted", "real annual date", trace[0]?.value, expected) ?? pass,
 });

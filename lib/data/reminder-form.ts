@@ -93,6 +93,10 @@ export function parseReminderFormData(formData: FormData): ParsedReminderFields 
       if (recurrenceType === "annual") {
         month = integerField(formData.get("recurrence_month"), 1, 12);
         if (month === null) return { error: "Choose a month." };
+        // Use a leap year so February 29 is allowed while dates such as April 31 are rejected.
+        if (dayOfMonth > new Date(Date.UTC(2000, month, 0)).getUTCDate()) {
+          return { error: "Choose a day that exists in that month." };
+        }
       }
     }
   } else {
