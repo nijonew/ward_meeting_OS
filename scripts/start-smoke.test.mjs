@@ -951,6 +951,10 @@ test("Start serves public announcements and account routes", async (t) => {
       res.end("[]");
       return;
     }
+    if (url.pathname === "/auth/v1/recover" && req.method === "POST") {
+      res.end("{}");
+      return;
+    }
     if (url.pathname === "/auth/v1/verify" && req.method === "POST") {
       const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
       const user = { id: "9ac06f74-5280-42a8-8fdb-aac325bbbc19", aud: "authenticated" };
@@ -963,14 +967,16 @@ test("Start serves public announcements and account routes", async (t) => {
   upstream.listen(0, "127.0.0.1");
   await once(upstream, "listening");
 
-  const previousUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const previousAppUrl = process.env.APP_URL;
+  process.env.APP_URL = "https://ward-fixture.example";
+  const previousUrl = process.env.SUPABASE_URL;
   const previousCronSecret = process.env.CRON_SECRET;
   const previousServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   delete process.env.CRON_SECRET;
   process.env.SUPABASE_SERVICE_ROLE_KEY = "fixture-service-key";
-  const previousKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  process.env.NEXT_PUBLIC_SUPABASE_URL = `http://127.0.0.1:${upstream.address().port}`;
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "fixture-key";
+  const previousKey = process.env.SUPABASE_ANON_KEY;
+  process.env.SUPABASE_URL = `http://127.0.0.1:${upstream.address().port}`;
+  process.env.SUPABASE_ANON_KEY = "fixture-key";
 
   try {
     const { default: app } = await import("../dist/server/server.mjs");
@@ -1610,6 +1616,12 @@ test("Start serves public announcements and account routes", async (t) => {
     assert.deepEqual(newBishopricActions, [{ meeting_id: bishopricId, description: "Set up the meeting", due_date: "2099-12-06", assigned_to_id: null }]);
     councilFeature = "ward_council_viewing";
 
+    const resetForm = new FormData();
+    resetForm.set("email", "local-reset@example.test");
+    assert.match(await (await rpc("requestPasswordReset", resetForm)).text(), /success/);
+    const reset = requests.find(({ url }) => url.pathname === "/auth/v1/recover");
+    assert.equal(reset?.url.searchParams.get("redirect_to"),
+      "https://ward-fixture.example/auth/callback?next=%2Fauth%2Fupdate-password");
     const historyPage = (suffix = "") => app.fetch(new Request(`http://localhost/speaker-prayer-history${suffix}`, { headers: { Cookie: cookie } }));
     const historyChange = (fields) => rpc("changeAssignmentHistory", fields);
     const addHistory = (date) => historyChange({ action: "add", personId: historyPersonId, role: "speaker", date, notes: "Fixture assignment" });
@@ -1725,7 +1737,7 @@ test("Start serves public announcements and account routes", async (t) => {
     assert.equal((await callCron("Bearer incorrect")).status, 401);
     assert.equal(requests.length, beforeCron);
 
-    const imageUrl = (name) => `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/announcement-images/${name}`;
+    const imageUrl = (name) => `${process.env.SUPABASE_URL}/storage/v1/object/public/announcement-images/${name}`;
     const lapsed = { ...announcement, start_date: "2000-01-01", status: "published" };
     archiveRows = [
       { ...lapsed, id: "sweep-expired", image_url: imageUrl("expired.png") },
@@ -1970,10 +1982,12 @@ test("Start serves public announcements and account routes", async (t) => {
     else process.env.CRON_SECRET = previousCronSecret;
     if (previousServiceKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
     else process.env.SUPABASE_SERVICE_ROLE_KEY = previousServiceKey;
-    if (previousUrl === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL;
-    else process.env.NEXT_PUBLIC_SUPABASE_URL = previousUrl;
-    if (previousKey === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    else process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = previousKey;
+    if (previousAppUrl === undefined) delete process.env.APP_URL;
+    else process.env.APP_URL = previousAppUrl;
+    if (previousUrl === undefined) delete process.env.SUPABASE_URL;
+    else process.env.SUPABASE_URL = previousUrl;
+    if (previousKey === undefined) delete process.env.SUPABASE_ANON_KEY;
+    else process.env.SUPABASE_ANON_KEY = previousKey;
     await new Promise((resolve, reject) => upstream.close((error) => error ? reject(error) : resolve()));
   }
 });

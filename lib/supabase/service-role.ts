@@ -22,8 +22,10 @@ import { createClient } from "@supabase/supabase-js";
  * exactly one route today (`app/api/cron/sweep-announcements`), which
  * itself requires a secret bearer token before it does anything.
  */
-export function createServiceRoleClient() {
-  return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+export function createServiceRoleClient(url: string | undefined) {
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) throw new Error("Set the Supabase URL and service role key for the announcement job.");
+  return createClient(url, key, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
 }

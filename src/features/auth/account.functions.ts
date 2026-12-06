@@ -1,3 +1,4 @@
+import { getAppOrigin } from "@/lib/runtime-config.server";
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { createSessionClient } from "@/src/supabase.server";
@@ -22,9 +23,7 @@ function passwordError(password: string, confirm: string) {
 }
 
 function callbackUrl(next: "/" | "/auth/update-password") {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
-  if (!siteUrl) throw new Error("Configure NEXT_PUBLIC_SITE_URL for auth emails.");
-  const callback = new URL("/auth/callback", siteUrl);
+  const callback = new URL("/auth/callback", getAppOrigin());
   callback.searchParams.set("next", next);
   return callback.toString();
 }

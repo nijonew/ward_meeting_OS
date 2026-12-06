@@ -1,3 +1,4 @@
+import { getAppOrigin } from "@/lib/runtime-config.server";
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import {
@@ -40,8 +41,7 @@ export const getMeetingReminderDraft = createServerFn({ method: "GET" })
       readEmailableAttendees(access.supabase, meeting.meetingTypeId),
       getSiteDetails(),
     ]);
-    const siteUrl = process.env.APP_URL || process.env.NEXT_PUBLIC_SITE_URL || "https://ward-meeting-os.vercel.app";
-    const draft = formatReminderDraft(meeting, assignments, wardName, siteUrl);
+    const draft = formatReminderDraft(meeting, assignments, wardName, getAppOrigin());
     return {
       status: "ready", ...draft, attendees,
       assignedIds: [...new Set(assignments.flatMap(({ personId }) => personId ? [personId] : []))],
