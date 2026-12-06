@@ -1,3 +1,4 @@
+import { addRabnmPlanningItem, removeRabnmPlanningItem } from "./actions";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { AppHeader } from "@/components/AppHeader";
@@ -73,6 +74,8 @@ export default async function RabnmPlanningPage() {
             label={category.label}
             items={pool[category.value]}
             people={people}
+            add={addRabnmPlanningItem}
+            remove={removeRabnmPlanningItem}
           />
         ))}
       </div>

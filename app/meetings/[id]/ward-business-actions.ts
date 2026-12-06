@@ -289,37 +289,10 @@ export async function pullRabnmPlanningIntoMeeting(meetingId: string, planningId
   if (denied) return denied;
 
   const supabase = await createClient();
-  const { data: planning, error: fetchError } = await supabase
-    .from("sacrament_rabnm_planning")
-    .select("type, detail, event_date, baby_name, announced_meeting_id, sacrament_rabnm_planning_people(person_id)")
-    .eq("id", planningId)
-    .single();
-
-  if (fetchError || !planning) {
-    return { error: fetchError?.message ?? "Could not load this planning record." };
-  }
-  if (planning.announced_meeting_id) {
-    return { error: "This has already been announced in a meeting." };
-  }
-
-  const personRows = (planning.sacrament_rabnm_planning_people ?? []) as { person_id: string }[];
-  const inserted = await insertSacramentRabnmLink({
-    meetingId,
-    type: planning.type,
-    detail: planning.detail,
-    eventDate: planning.event_date,
-    babyName: planning.baby_name,
-    personIds: personRows.map((p) => p.person_id),
-    linkColumn: "rabnm_planning_id",
-    linkId: planningId,
+  const { error } = await supabase.rpc("edit_rabnm_plan", {
+    p_action: "place", p_plan_id: planningId, p_meeting_id: meetingId,
   });
-  if ("error" in inserted) return inserted;
-
-  const { error: updateError } = await supabase
-    .from("sacrament_rabnm_planning")
-    .update({ announced_meeting_id: meetingId, updated_at: new Date().toISOString() })
-    .eq("id", planningId);
-  if (updateError) return { error: updateError.message };
+  if (error) return { error: error.message };
 
   revalidateRabnmPlanning(meetingId);
   return { success: true };
@@ -337,14 +310,10 @@ export async function removeRabnmPlanningFromMeeting(meetingId: string, planning
   if (denied) return denied;
 
   const supabase = await createClient();
-  const removed = await removeSacramentRabnmLink(meetingId, "rabnm_planning_id", planningId);
-  if ("error" in removed) return removed;
-
-  const { error: updateError } = await supabase
-    .from("sacrament_rabnm_planning")
-    .update({ announced_meeting_id: null, updated_at: new Date().toISOString() })
-    .eq("id", planningId);
-  if (updateError) return { error: updateError.message };
+  const { error } = await supabase.rpc("edit_rabnm_plan", {
+    p_action: "return", p_plan_id: planningId, p_meeting_id: meetingId,
+  });
+  if (error) return { error: error.message };
 
   revalidateRabnmPlanning(meetingId);
   return { success: true };

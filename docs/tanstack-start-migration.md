@@ -59,3 +59,5 @@ Run `psql -X -d <disposable-empty-database> -f tests/sql/teaching-program.sql` f
 The migration ends with TanStack Start as the app runtime. Remove the Next.js dependency, scripts, configuration, App Router tree, proxy, Next cache and navigation calls, and server-action directives after their callers have moved. Use Start routes, middleware, and server functions for request handling and typed navigation.
 
 Use TanStack Query or TanStack DB for app data synchronization. A Router loader may warm a Query, and the route reads the same Query key. Planning writes invalidate the affected meeting's Query keys. Teaching-program reorder updates the Query cache immediately and rolls back on failure. TanStack DB is an option for collections that need reactive local queries or coordinated optimistic writes. Keep Supabase as the persistence and authorization boundary.
+
+Apply `123_atomic_recognition_planning.sql` before deploying changes to the Ward Business queue. Both runtimes use this function to add, remove, place, and return queued items. The database keeps each queue item, its people, and its meeting assignment in step.

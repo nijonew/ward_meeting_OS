@@ -1,0 +1,86 @@
+import { createServerFn } from "@tanstack/react-start";
+import { setResponseHeader } from "@tanstack/react-start/server";
+import { readActivePeople } from "@/lib/data/people-read";
+import { readRabnmPlanning } from "@/lib/data/sacrament-rabnm-planning-read";
+import { RABNM_PLANNING_TYPES } from "@/lib/data/sacrament-constants";
+import { hasFeature, readSessionUser } from "@/lib/supabase/session-user";
+import { isMeetingId, readPrivateMeeting } from "@/src/features/meetings/private-meeting.server";
+import { createSessionClient } from "@/src/supabase.server";
+
+async function rabnmAccess() {
+  setResponseHeader("Cache-Control", "private, no-store");
+  const supabase = createSessionClient();
+  const { user, profile } = await readSessionUser(supabase);
+  if (!user) return { status: "signed-out" } as const;
+  if (!hasFeature(profile, "sacrament_rabnm")) return { status: "denied" } as const;
+  return { status: "ready", supabase } as const;
+}
+
+export const getRabnmQueue = createServerFn({ method: "GET" }).handler(async () => {
+  const access = await rabnmAccess();
+  if (access.status !== "ready") return access;
+  const [pool, people] = await Promise.all([readRabnmPlanning(access.supabase), readActivePeople(access.supabase)]);
+  return { status: "ready", pool, people } as const;
+});
+
+export const getRabnmForMeeting = createServerFn({ method: "GET" })
+  .validator((id: string) => {
+    if (!isMeetingId(id)) throw new Error("Invalid meeting.");
+    return id;
+  })
+  .handler(async ({ data: id }) => {
+    const access = await readPrivateMeeting(id);
+    if (access.status !== "ready" || access.meeting.slug !== "sacrament-meeting" || access.meeting.stage === "archived"
+      || !hasFeature(access.profile, "sacrament_rabnm") || !hasFeature(access.profile, "sacrament_planning")) {
+      return { status: "denied" } as const;
+    }
+    const [pool, assigned] = await Promise.all([readRabnmPlanning(access.supabase), readRabnmPlanning(access.supabase, id)]);
+    return { status: "ready", pool, assigned } as const;
+  });
+
+export const changeRabnmQueue = createServerFn({ method: "POST" })
+  .validator((form: FormData) => {
+    if (!(form instanceof FormData)) throw new Error("Expected a planning form.");
+    return form;
+  })
+  .handler(async ({ data: form }): Promise<{ success?: true; error?: string }> => {
+    const access = await rabnmAccess();
+    if (access.status !== "ready") return { error: "You can’t manage recognitions and advancements." };
+
+    const action = form.get("action");
+    const id = form.get("plan_id");
+    const meeting = form.get("meeting_id");
+    let args;
+    if (action === "remove" && isMeetingId(id)) {
+      args = { p_action: action, p_plan_id: id };
+    } else if ((action === "place" || action === "return") && isMeetingId(id) && isMeetingId(meeting)) {
+      const context = await readPrivateMeeting(meeting);
+      if (context.status !== "ready" || context.meeting.slug !== "sacrament-meeting" || context.meeting.stage === "archived"
+        || !hasFeature(context.profile, "sacrament_planning")) return { error: "You can’t edit this meeting." };
+      args = { p_action: action, p_plan_id: id, p_meeting_id: meeting };
+    } else if (action === "create") {
+      const type = String(form.get("type") ?? "");
+      const people = [...new Set(form.getAll("person_ids"))];
+      const event = String(form.get("event_date") ?? "");
+      const planned = String(form.get("planned_meeting_date") ?? "");
+      if (!RABNM_PLANNING_TYPES.some(({ value }) => value === type)) return { error: "Choose a valid category." };
+      if (!people.every(isMeetingId)) return { error: "Choose valid people." };
+      for (const value of [event, planned]) {
+        if (!value) continue;
+        const date = new Date(`${value}T00:00:00Z`);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
+          return { error: "Enter valid dates." };
+        }
+      }
+      args = {
+        p_action: action, p_type: type, p_detail: String(form.get("detail") ?? "").trim() || null,
+        p_event_date: event || null, p_planned_date: planned || null,
+        p_baby_name: type === "baby_blessing" ? String(form.get("baby_name") ?? "").trim() || null : null,
+        p_person_ids: people,
+      };
+    } else {
+      return { error: "Choose a valid planning action." };
+    }
+    const { error } = await access.supabase.rpc("edit_rabnm_plan", args);
+    return error ? { error: ["22023", "P0002", "42501"].includes(error.code) ? error.message : "Could not save the planning change." } : { success: true };
+  });

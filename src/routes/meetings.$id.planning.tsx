@@ -1,3 +1,5 @@
+import { MeetingRabnm } from "@/src/features/rabnm/meeting-rabnm";
+import { meetingRabnmQuery } from "@/src/features/rabnm/rabnm.queries";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, createFileRoute, notFound, redirect, Navigate } from "@tanstack/react-router";
 import type { FormEvent, ReactNode } from "react";
@@ -23,6 +25,7 @@ export const Route = createFileRoute("/meetings/$id/planning")({
     if (result.status === "read-only" || (result.status === "archived" && !result.isSacrament)) {
       throw redirect({ to: "/meetings/$id/archived", params });
     }
+    if (result.status === "ready" && result.canManageRabnm) await context.queryClient.fetchQuery(meetingRabnmQuery(params.id));
     if (result.status === "collaborative") await context.queryClient.fetchQuery(collaborativeQuery(params.id));
   },
   headers: () => ({ "Cache-Control": "private, no-store" }),
@@ -169,6 +172,7 @@ function PlanningPage() {
           Ready for public viewing
         </label>
       </PlanningForm>
+      {data.canManageRabnm && <MeetingRabnm id={id} />}
       <section className="flex flex-col gap-3">
         <h2 className="font-display text-xl">Teaching program</h2>
         <PlanningForm id={id} save={(form) => addMeetingProgramItem({ data: form })} submitLabel="Add item">

@@ -10,6 +10,7 @@ const bishopricId = "9ac06f74-5280-42a8-8fdb-aac325bbbc24";
 const newCouncilId = "9ac06f74-5280-42a8-8fdb-aac325bbbc25";
 const historyPersonId = "9ac06f74-5280-42a8-8fdb-aac325bbbc34";
 const historyEntryId = "9ac06f74-5280-42a8-8fdb-aac325bbbc35";
+const rabnmId = "9ac06f74-5280-42a8-8fdb-aac325bbbc36";
 const reminderId = "9ac06f74-5280-42a8-8fdb-aac325bbbc30";
 const privateReminderId = "9ac06f74-5280-42a8-8fdb-aac325bbbc31";
 const reminderCallingId = "9ac06f74-5280-42a8-8fdb-aac325bbbc32";
@@ -37,6 +38,9 @@ const announcement = {
 test("Start serves public announcements and account routes", async () => {
   const requests = [];
   const submittedItems = [];
+  let canManageRabnm = false;
+  let rabnmPlan = null;
+  const rabnmActions = [];
   let managedAnnouncement = null;
   let canAddAnnouncement = false;
   let canManageAnnouncements = false;
@@ -72,6 +76,28 @@ test("Start serves public announcements and account routes", async () => {
     const url = new URL(req.url, "http://localhost");
     requests.push({ method: req.method, url });
     res.setHeader("Content-Type", "application/json");
+    if (url.pathname === "/rest/v1/rpc/edit_rabnm_plan") {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const payload = JSON.parse(Buffer.concat(chunks).toString());
+      rabnmActions.push(payload);
+      if (payload.p_action === "create") rabnmPlan = {
+        id: rabnmId, type: payload.p_type, detail: payload.p_detail, baby_name: payload.p_baby_name,
+        event_date: payload.p_event_date, planned_meeting_date: payload.p_planned_date,
+        announced_meeting_id: null, sacrament_rabnm_planning_people: [],
+      };
+      if (payload.p_action === "place") rabnmPlan.announced_meeting_id = payload.p_meeting_id;
+      if (payload.p_action === "return") rabnmPlan.announced_meeting_id = null;
+      if (payload.p_action === "remove") rabnmPlan = null;
+      res.end(JSON.stringify(rabnmId));
+      return;
+    }
+    if (url.pathname === "/rest/v1/sacrament_rabnm_planning") {
+      const meeting = url.searchParams.get("announced_meeting_id");
+      const matches = rabnmPlan && meeting === (rabnmPlan.announced_meeting_id ? `eq.${rabnmPlan.announced_meeting_id}` : "is.null");
+      res.end(JSON.stringify(matches ? [rabnmPlan] : []));
+      return;
+    }
     if (url.pathname === "/rest/v1/ward_settings") {
       res.end(JSON.stringify([{ ward_name: "Fixture" }]));
       return;
@@ -447,7 +473,7 @@ test("Start serves public announcements and account routes", async () => {
         res.end(JSON.stringify([{ id: historyPersonId, name: "Fixture history speaker", age_group: "adult", speaking_note: "Fixture note" }]));
         return;
       }
-      const featureKeys = [canPlan ? "sacrament_planning" : null, canConduct ? "sacrament_conducting" : null, canManageSchedule ? "meeting_schedule" : null, canManageCancellations ? "meeting_cancellations" : null, canAddAnnouncement ? "announcement_adding" : null, canManageAnnouncements ? "announcement_management" : null, canAdminAnnouncements ? "table_admin_announcements" : null, canEnterMusic ? "sacrament_music" : null, canSeeHistory ? "speaker_prayer_history" : null, councilFeature].filter(Boolean);
+      const featureKeys = [canPlan ? "sacrament_planning" : null, canConduct ? "sacrament_conducting" : null, canManageSchedule ? "meeting_schedule" : null, canManageCancellations ? "meeting_cancellations" : null, canAddAnnouncement ? "announcement_adding" : null, canManageAnnouncements ? "announcement_management" : null, canAdminAnnouncements ? "table_admin_announcements" : null, canEnterMusic ? "sacrament_music" : null, canSeeHistory ? "speaker_prayer_history" : null, canManageRabnm ? "sacrament_rabnm" : null, councilFeature].filter(Boolean);
       res.end(JSON.stringify([{ id: "fixture-person", name: "Fixture Member",
         callings: [{ active: true, calling_features: featureKeys.map((feature_key) => ({ feature_key })) }],
       }]));
@@ -662,6 +688,33 @@ test("Start serves public announcements and account routes", async () => {
         method: "POST", headers, body: body instanceof FormData ? body : JSON.stringify(toJSON({ data: body })),
       }));
     };
+    const openRabnm = () => app.fetch(new Request("http://localhost/rabnm-planning", { headers: { Cookie: cookie } }));
+    const updateRabnm = (action, fields = {}) => {
+      const form = new FormData();
+      for (const [key, value] of Object.entries({ action, plan_id: rabnmId, type: "baby_blessing", baby_name: "Fixture baby", ...fields })) {
+        form.set(key, value);
+      }
+      return rpc("changeRabnmQueue", form);
+    };
+    assert.match(await (await openRabnm()).text(), /doesn’t have access/);
+    assert.match(await (await updateRabnm("create")).text(), /can’t manage/);
+    assert.equal(rabnmActions.length, 0);
+    canManageRabnm = true;
+    assert.match(await (await updateRabnm("create", { event_date: "2026-02-30" })).text(), /valid dates/);
+    assert.match(await (await updateRabnm("create")).text(), /success/);
+    assert.match(await (await openRabnm()).text(), /Fixture baby/);
+    assert.match(await (await updateRabnm("place", { meeting_id: programId })).text(), /can’t edit/);
+    const openRabnmMeeting = () => app.fetch(new Request(`http://localhost/meetings/${editableId}/planning`, { headers: { Cookie: cookie } }));
+    assert.match(await (await openRabnmMeeting()).text(), /Add to meeting/);
+    assert.match(await (await updateRabnm("place", { meeting_id: editableId })).text(), /success/);
+    assert.match(await (await openRabnmMeeting()).text(), /Return to queue/);
+    assert.doesNotMatch(await (await openRabnm()).text(), /Fixture baby/);
+    assert.match(await (await updateRabnm("return", { meeting_id: editableId })).text(), /success/);
+    assert.match(await (await openRabnm()).text(), /Fixture baby/);
+    assert.match(await (await updateRabnm("remove")).text(), /success/);
+    assert.equal(rabnmPlan, null);
+    canManageRabnm = false;
+
     const historyPage = (suffix = "") => app.fetch(new Request(`http://localhost/speaker-prayer-history${suffix}`, { headers: { Cookie: cookie } }));
     const historyChange = (fields) => rpc("changeAssignmentHistory", fields);
     const addHistory = (date) => historyChange({ action: "add", personId: historyPersonId, role: "speaker", date, notes: "Fixture assignment" });

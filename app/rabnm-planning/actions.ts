@@ -42,25 +42,11 @@ export async function addRabnmPlanningItem(formData: FormData): Promise<ActionRe
   const personIds = formData.getAll("person_ids").map(String).filter(Boolean);
 
   const supabase = await createClient();
-  const { data: row, error: insertError } = await supabase
-    .from("sacrament_rabnm_planning")
-    .insert({
-      type,
-      detail,
-      event_date: eventDate,
-      planned_meeting_date: plannedMeetingDate,
-      baby_name: babyName,
-    })
-    .select("id")
-    .single();
-  if (insertError || !row) return { error: insertError?.message ?? "Could not add this item." };
-
-  if (personIds.length > 0) {
-    const { error: peopleError } = await supabase
-      .from("sacrament_rabnm_planning_people")
-      .insert(personIds.map((personId) => ({ rabnm_planning_id: row.id, person_id: personId })));
-    if (peopleError) return { error: peopleError.message };
-  }
+  const { error } = await supabase.rpc("edit_rabnm_plan", {
+    p_action: "create", p_type: type, p_detail: detail, p_event_date: eventDate,
+    p_planned_date: plannedMeetingDate, p_baby_name: babyName, p_person_ids: personIds,
+  });
+  if (error) return { error: error.message };
 
   revalidateAll();
   return { success: true };
@@ -78,7 +64,7 @@ export async function removeRabnmPlanningItem(id: string): Promise<ActionResult>
   if (denied) return denied;
 
   const supabase = await createClient();
-  const { error } = await supabase.from("sacrament_rabnm_planning").delete().eq("id", id).is("announced_meeting_id", null);
+  const { error } = await supabase.rpc("edit_rabnm_plan", { p_action: "remove", p_plan_id: id });
   if (error) return { error: error.message };
 
   revalidateAll();

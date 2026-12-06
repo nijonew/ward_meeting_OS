@@ -16,6 +16,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as MeetingCancellationsRouteImport } from './routes/meeting-cancellations'
 import { Route as MeetingScheduleRouteImport } from './routes/meeting-schedule'
 import { Route as MusicRouteImport } from './routes/music'
+import { Route as RabnmPlanningRouteImport } from './routes/rabnm-planning'
 import { Route as RemindersRouteImport } from './routes/reminders'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminTableRouteImport } from './routes/admin.$table'
@@ -76,6 +77,11 @@ const MeetingScheduleRoute = MeetingScheduleRouteImport.update({
 const MusicRoute = MusicRouteImport.update({
   id: '/music',
   path: '/music',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RabnmPlanningRoute = RabnmPlanningRouteImport.update({
+  id: '/rabnm-planning',
+  path: '/rabnm-planning',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RemindersRoute = RemindersRouteImport.update({
@@ -220,6 +226,7 @@ export interface FileRoutesByFullPath {
   '/meeting-cancellations': typeof MeetingCancellationsRoute
   '/meeting-schedule': typeof MeetingScheduleRoute
   '/music': typeof MusicRoute
+  '/rabnm-planning': typeof RabnmPlanningRoute
   '/reminders': typeof RemindersRoute
   '/admin/$table': typeof AdminTableRoute
   '/announcements/grid': typeof AnnouncementsGridRoute
@@ -255,6 +262,7 @@ export interface FileRoutesByTo {
   '/meeting-cancellations': typeof MeetingCancellationsRoute
   '/meeting-schedule': typeof MeetingScheduleRoute
   '/music': typeof MusicRoute
+  '/rabnm-planning': typeof RabnmPlanningRoute
   '/reminders': typeof RemindersRoute
   '/admin/$table': typeof AdminTableRoute
   '/announcements/grid': typeof AnnouncementsGridRoute
@@ -291,6 +299,7 @@ export interface FileRoutesById {
   '/meeting-cancellations': typeof MeetingCancellationsRoute
   '/meeting-schedule': typeof MeetingScheduleRoute
   '/music': typeof MusicRoute
+  '/rabnm-planning': typeof RabnmPlanningRoute
   '/reminders': typeof RemindersRoute
   '/admin/$table': typeof AdminTableRoute
   '/announcements/grid': typeof AnnouncementsGridRoute
@@ -328,6 +337,7 @@ export interface FileRouteTypes {
     | '/meeting-cancellations'
     | '/meeting-schedule'
     | '/music'
+    | '/rabnm-planning'
     | '/reminders'
     | '/admin/$table'
     | '/announcements/grid'
@@ -363,6 +373,7 @@ export interface FileRouteTypes {
     | '/meeting-cancellations'
     | '/meeting-schedule'
     | '/music'
+    | '/rabnm-planning'
     | '/reminders'
     | '/admin/$table'
     | '/announcements/grid'
@@ -398,6 +409,7 @@ export interface FileRouteTypes {
     | '/meeting-cancellations'
     | '/meeting-schedule'
     | '/music'
+    | '/rabnm-planning'
     | '/reminders'
     | '/admin/$table'
     | '/announcements/grid'
@@ -434,6 +446,7 @@ export interface RootRouteChildren {
   MeetingCancellationsRoute: typeof MeetingCancellationsRoute
   MeetingScheduleRoute: typeof MeetingScheduleRoute
   MusicRoute: typeof MusicRoute
+  RabnmPlanningRoute: typeof RabnmPlanningRoute
   RemindersRoute: typeof RemindersRoute
   AdminTableRoute: typeof AdminTableRoute
   AnnouncementsGridRoute: typeof AnnouncementsGridRoute
@@ -511,6 +524,13 @@ declare module '@tanstack/react-router' {
       path: '/music'
       fullPath: '/music'
       preLoaderRoute: typeof MusicRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/rabnm-planning': {
+      id: '/rabnm-planning'
+      path: '/rabnm-planning'
+      fullPath: '/rabnm-planning'
+      preLoaderRoute: typeof RabnmPlanningRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reminders': {
@@ -706,6 +726,7 @@ const rootRouteChildren: RootRouteChildren = {
   MeetingCancellationsRoute: MeetingCancellationsRoute,
   MeetingScheduleRoute: MeetingScheduleRoute,
   MusicRoute: MusicRoute,
+  RabnmPlanningRoute: RabnmPlanningRoute,
   RemindersRoute: RemindersRoute,
   AdminTableRoute: AdminTableRoute,
   AnnouncementsGridRoute: AnnouncementsGridRoute,

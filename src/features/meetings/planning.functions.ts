@@ -40,6 +40,7 @@ async function planningContext(id: string) {
     meetingTypeId: meeting.typeId,
     meeting: { title: meeting.title, date: meeting.date, cancelled: meeting.cancelled },
     canConduct: hasFeature(profile, "sacrament_conducting"),
+    canManageRabnm: hasFeature(profile, "sacrament_rabnm"),
   } as const;
 }
 
@@ -49,7 +50,7 @@ export const getMeetingPlanning = createServerFn({ method: "GET" })
     if (!id) return { status: "missing" } as const;
     const context = await planningContext(id);
     if (context.status !== "ready") return context;
-    const { supabase, meeting, canConduct, meetingTypeId } = context;
+    const { supabase, meeting, canConduct, canManageRabnm, meetingTypeId } = context;
     const [planning, items, people] = await Promise.all([
       readSacramentPlanningData(supabase, id),
       readSacramentProgramItems(supabase, id),
@@ -61,6 +62,7 @@ export const getMeetingPlanning = createServerFn({ method: "GET" })
       status: "ready",
       meeting,
       canConduct,
+      canManageRabnm,
       readyForPublic: planning.planning?.ready_for_public ?? false,
       program,
       agenda,
