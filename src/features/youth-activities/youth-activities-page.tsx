@@ -43,6 +43,8 @@ export function YouthActivitiesPage({ view, readOnly }: { view: ActivityView; re
       const result = await changeYouthActivity({ data: form });
       await Promise.all([
         client.invalidateQueries({ queryKey: ["youth-activities"] }),
+        client.invalidateQueries({ queryKey: ["class-activity-grid"] }),
+        client.invalidateQueries({ queryKey: ["class-activity-page"], refetchType: "none" }),
         client.invalidateQueries({ queryKey: ["youth-activity-view"], refetchType: "none" }),
         client.invalidateQueries({ queryKey: ["scheduled-events"] }),
         client.invalidateQueries({ queryKey: ["calendar"] }),
@@ -62,7 +64,7 @@ export function YouthActivitiesPage({ view, readOnly }: { view: ActivityView; re
       {data.status !== "ready" ? <p>An admin needs to verify your account before you can see youth activities.</p> : (
         <>
           {data.canManage && <AddActivityForm groupName={page.group} add={(form) => change("add", form)} />}
-          <ActivitiesTable key={`${view}:${scope}`} activities={data.rows} view={view} cacheScope={scope} showEditLinks={false}
+          <ActivitiesTable key={`${view}:${scope}`} activities={data.rows} view={view} cacheScope={scope} showEditLinks={data.canManage && view === "upcoming"}
             showGroupColumn={view === "upcoming"} showPlanningGroupColumn
             showOverwriteColumn={data.canManage && view !== "upcoming"} editable={data.canManage && view !== "upcoming"}
             deletable={data.canManage} storageKey={`activities-${view}`} userId={data.userId} actions={{

@@ -55,6 +55,7 @@ import { Route as MeetingsIdPlanningRouteImport } from './routes/meetings.$id.pl
 import { Route as MeetingsIdPublicRouteImport } from './routes/meetings.$id.public'
 import { Route as RemindersIdEditRouteImport } from './routes/reminders_.$id.edit'
 import { Route as YouthActivitiesManageIndexRouteImport } from './routes/youth-activities.manage.index'
+import { Route as YouthActivitiesManageClassesRouteImport } from './routes/youth-activities.manage.classes'
 import { Route as YouthActivitiesManageRotationsRouteImport } from './routes/youth-activities.manage.rotations'
 
 const IndexRoute = IndexRouteImport.update({
@@ -292,6 +293,12 @@ const YouthActivitiesManageIndexRoute =
     path: '/youth-activities/manage/',
     getParentRoute: () => rootRouteImport,
   } as any)
+const YouthActivitiesManageClassesRoute =
+  YouthActivitiesManageClassesRouteImport.update({
+    id: '/youth-activities/manage/classes',
+    path: '/youth-activities/manage/classes',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const YouthActivitiesManageRotationsRoute =
   YouthActivitiesManageRotationsRouteImport.update({
     id: '/youth-activities/manage/rotations',
@@ -344,6 +351,7 @@ export interface FileRoutesByFullPath {
   '/meetings/$id/planning': typeof MeetingsIdPlanningRoute
   '/meetings/$id/public': typeof MeetingsIdPublicRoute
   '/reminders/$id/edit': typeof RemindersIdEditRoute
+  '/youth-activities/manage/classes': typeof YouthActivitiesManageClassesRoute
   '/youth-activities/manage/rotations': typeof YouthActivitiesManageRotationsRoute
   '/meetings/$id/': typeof MeetingsIdIndexRoute
   '/youth-activities/manage/': typeof YouthActivitiesManageIndexRoute
@@ -393,6 +401,7 @@ export interface FileRoutesByTo {
   '/meetings/$id/planning': typeof MeetingsIdPlanningRoute
   '/meetings/$id/public': typeof MeetingsIdPublicRoute
   '/reminders/$id/edit': typeof RemindersIdEditRoute
+  '/youth-activities/manage/classes': typeof YouthActivitiesManageClassesRoute
   '/youth-activities/manage/rotations': typeof YouthActivitiesManageRotationsRoute
   '/meetings/$id': typeof MeetingsIdIndexRoute
   '/youth-activities/manage': typeof YouthActivitiesManageIndexRoute
@@ -443,6 +452,7 @@ export interface FileRoutesById {
   '/meetings/$id/planning': typeof MeetingsIdPlanningRoute
   '/meetings/$id/public': typeof MeetingsIdPublicRoute
   '/reminders_/$id/edit': typeof RemindersIdEditRoute
+  '/youth-activities/manage/classes': typeof YouthActivitiesManageClassesRoute
   '/youth-activities/manage/rotations': typeof YouthActivitiesManageRotationsRoute
   '/meetings/$id/': typeof MeetingsIdIndexRoute
   '/youth-activities/manage/': typeof YouthActivitiesManageIndexRoute
@@ -494,6 +504,7 @@ export interface FileRouteTypes {
     | '/meetings/$id/planning'
     | '/meetings/$id/public'
     | '/reminders/$id/edit'
+    | '/youth-activities/manage/classes'
     | '/youth-activities/manage/rotations'
     | '/meetings/$id/'
     | '/youth-activities/manage/'
@@ -543,6 +554,7 @@ export interface FileRouteTypes {
     | '/meetings/$id/planning'
     | '/meetings/$id/public'
     | '/reminders/$id/edit'
+    | '/youth-activities/manage/classes'
     | '/youth-activities/manage/rotations'
     | '/meetings/$id'
     | '/youth-activities/manage'
@@ -592,6 +604,7 @@ export interface FileRouteTypes {
     | '/meetings/$id/planning'
     | '/meetings/$id/public'
     | '/reminders_/$id/edit'
+    | '/youth-activities/manage/classes'
     | '/youth-activities/manage/rotations'
     | '/meetings/$id/'
     | '/youth-activities/manage/'
@@ -642,6 +655,7 @@ export interface RootRouteChildren {
   MeetingsIdPlanningRoute: typeof MeetingsIdPlanningRoute
   MeetingsIdPublicRoute: typeof MeetingsIdPublicRoute
   RemindersIdEditRoute: typeof RemindersIdEditRoute
+  YouthActivitiesManageClassesRoute: typeof YouthActivitiesManageClassesRoute
   YouthActivitiesManageRotationsRoute: typeof YouthActivitiesManageRotationsRoute
   MeetingsIdIndexRoute: typeof MeetingsIdIndexRoute
   YouthActivitiesManageIndexRoute: typeof YouthActivitiesManageIndexRoute
@@ -971,6 +985,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof YouthActivitiesManageIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/youth-activities/manage/classes': {
+      id: '/youth-activities/manage/classes'
+      path: '/youth-activities/manage/classes'
+      fullPath: '/youth-activities/manage/classes'
+      preLoaderRoute: typeof YouthActivitiesManageClassesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/youth-activities/manage/rotations': {
       id: '/youth-activities/manage/rotations'
       path: '/youth-activities/manage/rotations'
@@ -1026,6 +1047,7 @@ const rootRouteChildren: RootRouteChildren = {
   MeetingsIdPlanningRoute: MeetingsIdPlanningRoute,
   MeetingsIdPublicRoute: MeetingsIdPublicRoute,
   RemindersIdEditRoute: RemindersIdEditRoute,
+  YouthActivitiesManageClassesRoute: YouthActivitiesManageClassesRoute,
   YouthActivitiesManageRotationsRoute: YouthActivitiesManageRotationsRoute,
   MeetingsIdIndexRoute: MeetingsIdIndexRoute,
   YouthActivitiesManageIndexRoute: YouthActivitiesManageIndexRoute,

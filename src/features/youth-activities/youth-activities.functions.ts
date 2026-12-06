@@ -1,3 +1,5 @@
+import { readClassActivityGrid, type ClassActivityRow } from "@/lib/data/class-activity-grid-read";
+import { deleteClassGridActivity, saveClassGrid } from "@/lib/data/class-activity-write";
 import * as cadence from "@/lib/data/youth-activity-cadence-service";
 import { ACTIVITY_CLASSES, classesForCombinedGroup } from "@/lib/data/class-activities-shared";
 import { YM_WEEKLY_TYPES, YW_WEEKLY_TYPES, WEEKLY_ACTIVITY_WEEK_NUMBERS } from "@/lib/data/youth-weekly-activity-constants";
@@ -27,6 +29,13 @@ async function activitySession() {
   return { status: "ready", supabase, userId: user.id, canManage: hasFeature(profile, "youth_activity_planning") } as const;
 }
 
+async function prepareActivities(supabase: ReturnType<typeof createSessionClient>) {
+  await autoGenerateCombinedYouthActivities(supabase);
+  await applyMeetingCancellations(supabase);
+  await sweepYouthActivityCancellations(supabase);
+  await fillYouthActivityPlaceholders(supabase);
+}
+
 export const getYouthActivityAccess = createServerFn({ method: "GET" }).handler(async () => {
   const access = await activitySession();
   return access.status === "ready" ? { status: "ready", canManage: access.canManage } as const : access;
@@ -42,12 +51,7 @@ export const getYouthActivityView = createServerFn({ method: "GET" })
     if (access.status !== "ready") return access;
     const { supabase } = access;
     const canManage = access.canManage && !input.readonly;
-    if (canManage && input.prepare) {
-      await autoGenerateCombinedYouthActivities(supabase);
-      await applyMeetingCancellations(supabase);
-      await sweepYouthActivityCancellations(supabase);
-      await fillYouthActivityPlaceholders(supabase);
-    }
+    if (canManage && input.prepare) await prepareActivities(supabase);
 
     const today = getMountainTimeNow().dateIso;
     let query = supabase.from("youth_activities")
@@ -199,4 +203,56 @@ export const changeYouthCancellationWindow = createServerFn({ method: "POST" })
     const result = await addYouthActivityCancellation(access.supabase, form);
     if ("success" in result) await sweepYouthActivityCancellations(access.supabase);
     return result;
+  });
+
+
+export function classActivitySearch(search: Record<string, unknown>) {
+  const date = typeof search.through === "string" ? new Date(`${search.through}T00:00:00Z`) : null;
+  const through = typeof search.through === "string" && /^\d{4}-\d{2}-\d{2}$/.test(search.through)
+    && date && Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === search.through ? search.through : undefined;
+  return { class: typeof search.class === "string" && search.class ? search.class : undefined, through };
+}
+
+export const getClassActivityPlan = createServerFn({ method: "GET" })
+  .validator((input: ReturnType<typeof classActivitySearch> & { prepare?: boolean }) => ({ ...classActivitySearch(input), prepare: input.prepare === true }))
+  .handler(async ({ data }) => {
+    const access = await activitySession();
+    if (access.status !== "ready") return { status: access.status } as const;
+    if (!access.canManage) return { status: "denied" } as const;
+    if (!data.class) return { status: "index" } as const;
+    if (!ACTIVITY_CLASSES.includes(data.class)) return { status: "missing" } as const;
+
+    const horizon = new Date(`${getMountainTimeNow().dateIso}T00:00:00Z`);
+    horizon.setUTCMonth(horizon.getUTCMonth() + 6);
+    const through = data.through ?? horizon.toISOString().slice(0, 10);
+    if (data.prepare) await prepareActivities(access.supabase);
+    return { status: "ready", rows: await readClassActivityGrid(access.supabase, data.class, through), through, userId: access.userId } as const;
+  });
+
+function parseActivityBaseline(input: string): ClassActivityRow[] | null {
+  let rows: unknown;
+  try { rows = JSON.parse(input); } catch { return null; }
+  if (!Array.isArray(rows) || rows.length > 150 || rows.some((row) => !row || typeof row !== "object"
+    || !classActivitySearch({ through: row.activityDate }).through
+    || (row.activityId !== null && !isMeetingId(row.activityId))
+    || typeof row.confirmed !== "boolean"
+    || [row.title, row.location, row.developmentCategory, row.planningGroup, row.sourceGroupName].some((value) => typeof value !== "string"))) return null;
+  return rows;
+}
+
+export const changeClassActivityPlan = createServerFn({ method: "POST" })
+  .validator((form: FormData) => {
+    if (!(form instanceof FormData)) throw new Error("Expected a class activity form.");
+    return form;
+  })
+  .handler(async ({ data: form }): Promise<{ success?: true; error?: string }> => {
+    const access = await activitySession();
+    if (access.status !== "ready" || !access.canManage) return { error: "You can’t manage class activities." };
+    const className = String(form.get("activity_class") ?? "");
+    if (!ACTIVITY_CLASSES.includes(className)) return { error: "Choose a valid class." };
+    const id = form.get("activity_id");
+    if (form.get("action") === "delete" && isMeetingId(id)) return deleteClassGridActivity(access.supabase, className, id);
+    const baseline = parseActivityBaseline(String(form.get("baseline") ?? ""));
+    if (form.get("action") !== "save" || !baseline) return { error: "Reload the class schedule before saving." };
+    return saveClassGrid(access.supabase, className, form, baseline);
   });

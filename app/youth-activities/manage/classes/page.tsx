@@ -1,3 +1,5 @@
+import { fetchClassActivityRows } from "./query-actions";
+import { deleteClassActivity, saveClassActivityGrid } from "./actions";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppHeader } from "@/components/AppHeader";
@@ -124,7 +126,10 @@ export default async function ManageClassActivitiesPage({
         {rows.length === 0 ? (
           <p className="mt-4 text-sm text-ink-muted">No Wednesdays in this range.</p>
         ) : (
-          <ClassActivityGridForm rows={rows} activityClass={rawClass} throughDate={throughDate} userId={user.id} />
+          <ClassActivityGridForm rows={rows} activityClass={rawClass} throughDate={throughDate} userId={user.id}
+            fetchRows={fetchClassActivityRows}
+            saveRows={async (form, baseline) => { "use server"; return saveClassActivityGrid(rawClass, form, baseline); }}
+            remove={async (id) => { "use server"; return deleteClassActivity(rawClass, id); }} />
         )}
       </div>
     </main>

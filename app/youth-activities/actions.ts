@@ -4,7 +4,6 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { generateCombinedYouthActivities } from "@/lib/data/youth-activity-schedule";
 import * as service from "@/lib/data/youth-activity-write";
-import type { CombinedActivitySource } from "@/lib/data/youth-activity-write";
 import { getSessionUser, hasFeature } from "@/lib/supabase/get-session-user";
 
 export type ActionResult = { success: true } | { error: string };
@@ -55,45 +54,6 @@ export async function generateYouthActivities(
 
   revalidateActivityListings();
   return { created: result.created, skippedExisting: result.skippedExisting };
-}
-
-export type { CombinedActivitySource } from "@/lib/data/youth-activity-write";
-
-
-/**
- * "I also want to have a button to command that the combined activity
- * overwrite the activity on the same date of the appropriate groups
- * (all YM/YW for combined YM/YW, only the YW for combined YW, only the
- * YM for combined YM)" -- the user's own request, 2026-10-11. Copies a
- * Combined activity's content (title/time/location/category/leads/
- * notes) onto each attending class's own individual row for that same
- * date -- creating it if none exists yet, overwriting it if one does.
- * Deliberately does NOT copy `planning_group` (a combined-only concept
- * -- an individual class's own activity has no one else to name as
- * responsible) or the confirmed/cancelled lifecycle flags (left as
- * whatever they already were, or their defaults for a newly-created
- * row, so a class's own planning state stays independently
- * manageable after the copy).
- *
- * Shared between `pushCombinedActivityToClasses` (the manual
- * "Overwrite" button), `addYouthActivity` (auto-overwrite at creation
- * time, 2026-10-16), and `saveActivityGrid`/`saveClassActivityGrid`
- * (auto-overwrite on every edit too, 2026-11-04 -- see each call
- * site's own comment) so none of the four can drift apart. A no-op,
- * returning success immediately, when `source.group_name` isn't one
- * of the three Combined values -- callers that need to treat that as a
- * real error (the manual button should never actually hit this case,
- * but stays defensive) check for it themselves before calling in.
- *
- * This is a "stamp a copy out to each class" action, distinct from
- * `getClassActivityGrid`'s own live fallback display (a class with no
- * individual row yet already shows the Combined row's content there
- * automatically) -- after this runs, each target class has a real row
- * of its own, so further edits from its own page only affect that one
- * class, not the shared Combined row or any other class's copy.
- */
-export async function overwriteClassesFromCombined(supabase: Awaited<ReturnType<typeof createClient>>, source: CombinedActivitySource) {
-  return service.overwriteClassesFromCombined(supabase, source);
 }
 
 /**

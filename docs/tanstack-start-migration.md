@@ -65,3 +65,5 @@ Apply `123_atomic_recognition_planning.sql` before deploying changes to the Ward
 Apply `124_atomic_teaching_schedule.sql` before deploying the Start teaching planners. Each save checks the original rows before committing the full batch. The lesson views use the same class data as the planners.
 
 Apply `125_atomic_ward_event_generation.sql` before deploying the Ward Events generator. Both runtimes use this function to serialize generation and skip dates and titles already on record, including drafts.
+
+Apply `126_atomic_youth_activity_edits.sql` before deploying the youth activity editors. Both runtimes use it to commit Combined activities and class copies together. A class save checks that the displayed source is still current before changing it.

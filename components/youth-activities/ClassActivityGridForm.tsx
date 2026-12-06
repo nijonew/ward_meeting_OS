@@ -2,8 +2,6 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { fetchClassActivityRows } from "@/app/youth-activities/manage/classes/query-actions";
-import { saveClassActivityGrid, deleteClassActivity } from "@/app/youth-activities/manage/classes/actions";
 import { ColumnResizeHandle } from "@/components/ColumnResizeHandle";
 import { YOUTH_DEVELOPMENT_CATEGORIES } from "@/lib/data/youth-activity-constants";
 import { DualScrollbar } from "@/components/DualScrollbar";
@@ -56,6 +54,7 @@ function DeleteClassActivityButton({
   activityId,
   label,
   onDeleted,
+  remove,
 }: {
   activityId: string;
   label: string;
@@ -64,6 +63,7 @@ function DeleteClassActivityButton({
    *  the grid owns its own rows via TanStack Query now, and a delete
    *  changes row membership, which nothing local can infer. */
   onDeleted: () => void;
+  remove: (id: string) => Promise<{ success?: true; error?: string }>;
 }) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -72,7 +72,7 @@ function DeleteClassActivityButton({
     if (!window.confirm(`Permanently delete "${label}"? This cannot be undone.`)) return;
     setError(null);
     startTransition(async () => {
-      const result = await deleteClassActivity(activityId);
+      const result = await remove(activityId);
       if (result.error) {
         setError(result.error);
         return;
@@ -153,6 +153,10 @@ export function ClassActivityGridForm({
   activityClass,
   throughDate,
   userId,
+  fetchRows,
+  saveRows,
+  remove,
+  preloaded = false,
 }: {
   rows: ClassActivityRow[];
   activityClass: string;
@@ -163,27 +167,34 @@ export function ClassActivityGridForm({
    *  widths are scoped per person rather than shared by whoever last
    *  touched it on the same browser -- see useResizableColumns. */
   userId?: string | null;
+  fetchRows: (className: string, through: string) => Promise<ClassActivityRow[]>;
+  saveRows: (form: FormData, baseline: ClassActivityRow[]) => Promise<{ error?: string; success?: boolean }>;
+  remove: (id: string) => Promise<{ success?: true; error?: string }>;
+  preloaded?: boolean;
 }) {
   const queryClient = useQueryClient();
   const queryKey = useMemo(
     () => ["class-activity-grid", activityClass, throughDate] as const,
     [activityClass, throughDate]
   );
-  const { data: rows = [], isFetching } = useQuery({
+  const { data: serverRows = [], isFetching } = useQuery({
     queryKey,
-    queryFn: () => fetchClassActivityRows(activityClass, throughDate),
+    queryFn: () => fetchRows(activityClass, throughDate),
     initialData: initialRows,
+    refetchOnMount: !preloaded,
   });
 
-  const [dirty, setDirty] = useState(false);
+  const [draftBase, setDraftBase] = useState<ClassActivityRow[] | null>(null);
+  const dirty = draftBase !== null;
+  const rows = draftBase ?? serverRows;
   // Fields stay uncontrolled -- see this component's own note above on
   // why Query alone was the right scope here.
   const save = useMutation({
-    mutationFn: (formData: FormData) => saveClassActivityGrid(initialState, formData),
-    onSuccess: (result) => {
+    mutationFn: (formData: FormData) => saveRows(formData, rows),
+    onSuccess: async (result) => {
       if (!result?.success) return;
-      setDirty(false);
-      void queryClient.invalidateQueries({ queryKey });
+      await queryClient.invalidateQueries({ queryKey });
+      setDraftBase(null);
       // A save here can also stamp a Combined row's content out to other
       // classes, and these rows are the same youth_activities the four
       // ActivitiesTable views cache -- so drop those too, by key prefix.
@@ -209,10 +220,11 @@ export function ClassActivityGridForm({
         // source of truth -- read it at submit time and hand it to the
         // mutation, instead of letting Next run the action directly (which
         // would revalidate this whole page).
-        save.mutate(new FormData(e.currentTarget));
+        if (dirty && !pending) save.mutate(new FormData(e.currentTarget));
       }}
-      onChange={() => setDirty(true)}
+      onChange={() => setDraftBase((current) => current ?? serverRows)}
     >
+      <fieldset disabled={pending}>
       <div className="mt-4">
         <DualScrollbar>
         <table className="border-collapse text-sm" style={{ tableLayout: "fixed", width: totalTableWidth }}>
@@ -240,7 +252,7 @@ export function ClassActivityGridForm({
             {rows.map((row) => {
               const prefix = `${row.activityDate}::${row.sourceGroupName}`;
               return (
-                <tr key={row.activityDate} className="border-t border-rule-strong/40 even:bg-accent-soft hover:bg-accent/15">
+                <tr key={JSON.stringify(row)} className="border-t border-rule-strong/40 even:bg-accent-soft hover:bg-accent/15">
                   <td className="px-2 py-2 align-top text-xs text-ink">
                     {formatDate(row.activityDate)}
                     {row.isCombined && (
@@ -297,6 +309,7 @@ export function ClassActivityGridForm({
                     {!row.isCombined && row.activityId && (
                       <DeleteClassActivityButton
                         activityId={row.activityId}
+                        remove={remove}
                         label={row.title || "this activity"}
                         onDeleted={() => {
                           void queryClient.invalidateQueries({ queryKey });
@@ -321,10 +334,11 @@ export function ClassActivityGridForm({
         >
           {pending ? "Saving..." : "Save All Changes"}
         </button>
-        {state.error && <p className="text-sm text-danger">{state.error}</p>}
+        {(state.error || save.isError) && <p role="alert" className="text-sm text-danger">{state.error ?? "Could not save activities."}</p>}
         {!pending && !dirty && state.success && !state.error && <p className="text-sm text-success">Saved.</p>}
         {isFetching && !pending && <p className="text-xs text-ink-muted">Refreshing&hellip;</p>}
       </div>
+      </fieldset>
     </form>
   );
 }

@@ -26,6 +26,7 @@ function ManageYouthActivities() {
       <h1 className="font-display text-3xl">Manage youth activities</h1>
       {data.status !== "rules" ? <p>Your account doesn’t have access to manage youth activities.</p> : (
         <>
+          <Link to="/youth-activities/manage/classes" search={{ class: undefined, through: undefined }} className="w-fit underline">Class activities</Link>
           <Link to="/youth-activities/manage/rotations" className="w-fit underline">Combined activity rotations</Link>
           <Link to="/youth-activity-cancellations" className="w-fit underline">Activity cancellations</Link>
           <AddActivityForm add={async (form) => {

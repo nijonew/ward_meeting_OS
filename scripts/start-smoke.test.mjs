@@ -73,6 +73,7 @@ test("Start serves public announcements and account routes", async () => {
   let canManageSchedule = false;
   let canManageYouthActivities = false;
   const youthActivityWrites = [];
+  let classFixtureDate;
   let youthRule;
   let youthCancellation;
   let rotationMonths = [];
@@ -577,6 +578,14 @@ test("Start serves public announcements and account routes", async () => {
       res.end(JSON.stringify(row ? [row] : []));
       return;
     }
+    if (url.pathname === "/rest/v1/rpc/save_youth_activity_batch") {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const payload = JSON.parse(Buffer.concat(chunks).toString());
+      youthActivityWrites.push(...payload.p_operations);
+      res.end("null");
+      return;
+    }
     if (url.pathname === "/rest/v1/youth_activities") {
       if (req.method === "POST") {
         const chunks = [];
@@ -584,6 +593,12 @@ test("Start serves public announcements and account routes", async () => {
         const payload = JSON.parse(Buffer.concat(chunks).toString());
         if (!Array.isArray(payload)) youthActivityWrites.push(payload);
         res.writeHead(201).end();
+        return;
+      }
+      if (classFixtureDate && url.searchParams.get("select") === "id,activity_date,group_name,title,location,development_category,planning_group,confirmed") {
+        res.end(JSON.stringify([{ id: youthActivityId, activity_date: classFixtureDate, group_name: "Combined YM/YW",
+          title: "Fixture class activity", location: null, development_category: null, planning_group: null, confirmed: false,
+        }]));
         return;
       }
       if (url.searchParams.get("select")?.includes("advisor_lead")) {
@@ -823,9 +838,30 @@ test("Start serves public announcements and account routes", async () => {
     assert.match(await (await openYouth("/upcoming")).text(), /Deacons/);
     assert.match(await (await changeYouth("Unknown")).text(), /valid group/);
     assert.match(await (await changeYouth("Combined YM/YW")).text(), /success/);
-    assert.equal(youthActivityWrites[0].group_name, "Combined YM/YW");
-    assert.equal(youthActivityWrites.length, 7);
-    assert.ok(youthActivityWrites.slice(1).every((row) => row.title === "Fixture youth outing" && row.group_name !== "Combined YM/YW"));
+    assert.equal(youthActivityWrites.length, 1);
+    assert.equal(youthActivityWrites[0].action, "add");
+    assert.equal(youthActivityWrites[0].patch.group_name, "Combined YM/YW");
+
+    const dateForClass = new Date(`${new Intl.DateTimeFormat("en-CA", { timeZone: "America/Denver", dateStyle: "short" }).format(new Date())}T00:00:00Z`);
+    dateForClass.setUTCDate(dateForClass.getUTCDate() + (10 - dateForClass.getUTCDay()) % 7);
+    classFixtureDate = dateForClass.toISOString().slice(0, 10);
+    assert.match(await (await openYouth("/manage/classes")).text(), /Deacons/);
+    assert.equal((await openYouth("/manage/classes?class=unknown")).status, 404);
+    const renderedClass = await (await openYouth(`/manage/classes?class=Deacons&through=${classFixtureDate}`)).text();
+    assert.match(renderedClass, /Fixture class activity/);
+    assert.match(renderedClass, /Editing a Combined activity updates it/);
+    const classForm = new FormData();
+    classForm.set("action", "save");
+    classForm.set("activity_class", "Deacons");
+    classForm.set("baseline", JSON.stringify([{
+      activityDate: classFixtureDate, sourceGroupName: "Combined YM/YW", activityId: youthActivityId, isCombined: true,
+      title: "Fixture class activity", location: "", developmentCategory: "", planningGroup: "", confirmed: false,
+    }]));
+    classForm.set(`${classFixtureDate}::Combined YM/YW::title`, "Updated fixture class activity");
+    assert.match(await (await rpc("changeClassActivityPlan", classForm)).text(), /success/);
+    assert.equal(youthActivityWrites[1].action, "class-save");
+    assert.equal(youthActivityWrites[1].id, youthActivityId);
+    classFixtureDate = undefined;
     const youthSchedule = (action, fields = {}) => {
       const form = new FormData();
       for (const [name, value] of Object.entries({ action, ...fields })) form.set(name, value);
