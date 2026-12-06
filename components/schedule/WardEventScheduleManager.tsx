@@ -1,7 +1,5 @@
-"use client";
-
 import { useActionState, useEffect, useState } from "react";
-import type { WardEventScheduleRule } from "@/lib/data/ward-event-schedule";
+import type { WardEventScheduleRule } from "@/lib/data/ward-event-schedule-service";
 import { CadenceFields, CADENCE_SELECT_CLASS, describeCadence } from "@/components/schedule/CadenceFields";
 
 type FormResult = { success?: true; error?: string };

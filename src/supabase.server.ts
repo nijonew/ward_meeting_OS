@@ -1,12 +1,12 @@
 import { createServerClient } from "@supabase/ssr";
-import { getCookies, setCookie } from "@tanstack/react-start/server";
+import { getCookies, getRequest, setCookie } from "@tanstack/react-start/server";
 import { createClient } from "@supabase/supabase-js";
 
 export function getSupabaseConfig() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_ANON_KEY;
   if (!url || !key) {
-    throw new Error("Configure NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.");
+    throw new Error("Configure SUPABASE_URL and SUPABASE_ANON_KEY.");
   }
   return { url, key };
 }
@@ -24,8 +24,9 @@ export function createSessionClient() {
     cookies: {
       getAll: () => Object.entries(getCookies()).map(([name, value]) => ({ name, value })),
       setAll: (cookies) => {
+        const secure = new URL(getRequest().url).protocol === "https:";
         for (const { name, value, options } of cookies) {
-          setCookie(name, value, { ...options, httpOnly: true });
+          setCookie(name, value, { ...options, httpOnly: true, secure });
         }
       },
     },

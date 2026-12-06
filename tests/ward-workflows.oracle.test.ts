@@ -4,7 +4,8 @@ import { readCadenceFields } from "../lib/data/cadence";
 import { resolveForClass } from "../lib/data/class-activities-shared";
 import { announcementOccurrenceDates, groupAndSortAnnouncements } from "../lib/data/announcement-schedule";
 import { isAnnouncementExpired } from "../lib/data/announcement-expiry";
-import { canManageReminder, nextReminderOccurrence, reminderDisplayStatus, type Reminder } from "../lib/data/reminder-rules";
+import { canManageReminder, formatReminderRecurrencePhrase, nextReminderOccurrence, reminderDisplayStatus, type Reminder } from "../lib/data/reminder-rules";
+import { parseReminderFormData } from "../lib/data/reminder-form";
 import { resolveWeeklyTargets, wednesdaysWithOccurrence } from "../lib/data/youth-schedule-rules";
 
 const dayMs = 86_400_000;
@@ -317,4 +318,252 @@ oracleProperty({
     }, iso(due + delta)));
   },
   check: (_input, trace, expected) => differs("status", "one-time state", trace[0]?.value, expected) ?? pass,
+});
+
+oracleProperty({
+  id: "reminder-weekly-phase",
+  owns: ["lib/data/reminder-rules.ts#nextReminderOccurrence"],
+  law: {
+    statement: "A weekly reminder repeats on its selected weekdays in the weeks counted from its original start week, even when the next eligible week is more than two years away.",
+    authority: "The reminder form accepts positive whole-week intervals and the recurrence contract anchors the cycle to the start date.",
+    limits: "Models dates in the application's four-digit date range, with and without expiration.",
+  },
+  histories: [
+    { weeks: 2, days: "1,5", today: "2024-01-02", expires: null, expected: "2024-01-05" },
+    { weeks: 2, days: "5,1", today: "2024-01-06", expires: null, expected: "2024-01-15" },
+    { weeks: 2, days: "1,5", today: "2024-01-08", expires: "2024-01-14", expected: null },
+    { weeks: 2, days: "1,5", today: "2024-01-08", expires: "2024-01-15", expected: "2024-01-15" },
+    { weeks: 156, days: "1", today: "2024-01-02", expires: null, expected: "2026-12-28" },
+    { weeks: 2147483647, days: "1", today: "2024-01-02", expires: null, expected: null },
+  ],
+  model: ({ expected }) => expected,
+  driver: ({ weeks, days, today, expires }, observe) => {
+    observe("weekly date", nextReminderOccurrence({
+      ...reminder, start_date: "2024-01-01", expiration_date: expires, is_recurring: true,
+      recurrence_type: "weekly", recurrence_interval_weeks: weeks, recurrence_days_of_week: days,
+    }, today));
+  },
+  check: (_input, trace, expected) => differs("weekly date", "weekly reminder phase", trace[0]?.value, expected) ?? pass,
+});
+
+oracleProperty({
+  id: "reminder-weekly-calendar-scan",
+  owns: ["lib/data/reminder-rules.ts#nextReminderOccurrence"],
+  law: {
+    statement: "The first selected weekday in an eligible week is the next reminder date. No date before the series starts or after its expiration is eligible.",
+    authority: "The weekly reminder contract anchors week intervals to the original start date and limits occurrences by expiration.",
+    limits: "Generated schedules span up to five years between eligible weeks. The weekly phase oracle covers longer intervals.",
+  },
+  histories: {
+    arbitrary: fc.record({
+      start: dayIndex,
+      delay: fc.integer({ min: -30, max: 1800 }),
+      weeks: fc.integer({ min: 1, max: 260 }),
+      weekdays: fc.shuffledSubarray([0, 1, 2, 3, 4, 5, 6], { minLength: 1 }),
+      expiresAfter: fc.option(fc.integer({ min: 0, max: 2100 })),
+    }),
+    runs: 175,
+    fixedSeeds: [94, 181],
+  },
+  model: ({ start, delay, weeks, weekdays, expiresAfter }) => {
+    const observedDay = start + delay;
+    const first = Math.max(start, observedDay);
+    const end = expiresAfter === null ? first + 7 * weeks : start + expiresAfter;
+    let weekStart = start;
+    while (utcDay(weekStart).getUTCDay() !== 0) weekStart--;
+    for (; weekStart <= end; weekStart += weeks * 7) {
+      for (let offset = 0; offset < 7; offset++) {
+        const day = weekStart + offset;
+        if (day >= first && day <= end && weekdays.includes(utcDay(day).getUTCDay())) return iso(day);
+      }
+    }
+    return null;
+  },
+  driver: ({ start, delay, weeks, weekdays, expiresAfter }, observe) => {
+    try {
+      observe("weekly date", nextReminderOccurrence({
+        ...reminder, start_date: iso(start), expiration_date: expiresAfter === null ? null : iso(start + expiresAfter),
+        is_recurring: true, recurrence_type: "weekly", recurrence_interval_weeks: weeks,
+        recurrence_days_of_week: weekdays.join(","),
+      }, iso(start + delay)));
+    } catch (error) {
+      observe("weekly date", { exception: error instanceof Error ? error.name : String(error) });
+    }
+  },
+  check: (_input, trace, expected) => differs("weekly date", "first eligible weekday", trace[0]?.value, expected) ?? pass,
+});
+
+oracleProperty({
+  id: "reminder-daily-and-monthly-occurrences",
+  owns: ["lib/data/reminder-rules.ts#nextReminderOccurrence"],
+  law: {
+    statement: "Daily reminders recur on every date. Monthly reminders recur only on the selected day of the month or occurrence of a weekday. The next occurrence is on or after the start and today, and on or before expiration.",
+    authority: "The daily, monthly day, and monthly weekday choices in ReminderForm and the recurrence date contract in cadence.ts.",
+    limits: "Uses valid saved recurrence fields. A selected day or weekday occurrence can be absent in some months.",
+  },
+  histories: {
+    arbitrary: fc.record({
+      start: dayIndex,
+      delay: fc.integer({ min: -45, max: 400 }),
+      until: fc.option(fc.integer({ min: 0, max: 600 })),
+      pattern: fc.oneof(
+        fc.record({ type: fc.constant("daily" as const) }),
+        fc.record({ type: fc.constant("monthly_day_of_month" as const), day: fc.integer({ min: 1, max: 31 }) }),
+        fc.record({ type: fc.constant("monthly_nth_weekday" as const), weekday: fc.integer({ min: 0, max: 6 }), nth: fc.integer({ min: 1, max: 5 }) }),
+      ),
+    }),
+    fixed: [
+      { name: "short months omit the 31st", history: { start: 0, delay: 31, until: null, pattern: { type: "monthly_day_of_month", day: 31 } } },
+      { name: "months without a fifth Monday", history: { start: 0, delay: 30, until: null, pattern: { type: "monthly_nth_weekday", weekday: 1, nth: 5 } } },
+      { name: "daily starts on the expiration date", history: { start: 10, delay: -5, until: 0, pattern: { type: "daily" } } },
+      { name: "no days remain after expiration", history: { start: 10, delay: 6, until: 5, pattern: { type: "daily" } } },
+    ],
+    runs: 150,
+    fixedSeeds: [47],
+  },
+  model: ({ start, delay, until, pattern }) => {
+    const first = Math.max(start, start + delay);
+    const last = until === null ? first + 366 : start + until;
+    for (let index = first; index <= last; index++) {
+      const day = utcDay(index);
+      if (pattern.type === "daily" ||
+          (pattern.type === "monthly_day_of_month" && day.getUTCDate() === pattern.day) ||
+          (pattern.type === "monthly_nth_weekday" && day.getUTCDay() === pattern.weekday && Math.ceil(day.getUTCDate() / 7) === pattern.nth)) {
+        return iso(index);
+      }
+    }
+    return null;
+  },
+  driver: ({ start, delay, until, pattern }, observe) => {
+    let occurrence: string | null;
+    try {
+      occurrence = nextReminderOccurrence({
+        ...reminder, is_recurring: true, start_date: iso(start), expiration_date: until === null ? null : iso(start + until),
+        recurrence_type: pattern.type,
+        recurrence_day_of_month: pattern.type === "monthly_day_of_month" ? pattern.day : null,
+        recurrence_day_of_week: pattern.type === "monthly_nth_weekday" ? pattern.weekday : null,
+        recurrence_nth_occurrence: pattern.type === "monthly_nth_weekday" ? pattern.nth : null,
+      }, iso(start + delay));
+    } catch (error) {
+      observe("occurrence", { exception: error instanceof Error ? error.name : String(error) });
+      return;
+    }
+    observe("occurrence", occurrence);
+  },
+  check: (_input, trace, expected) => differs("occurrence", "daily and monthly date bounds", trace[0]?.value, expected) ?? pass,
+});
+
+oracleProperty({
+  id: "reminder-saved-weekday-fields",
+  owns: ["lib/data/reminder-rules.ts#nextWeeklyReminder", "lib/data/reminder-rules.ts#formatReminderRecurrencePhrase"],
+  law: {
+    statement: "A saved weekly reminder only recurs on a numeric weekday from Sunday through Saturday. Missing or invalid weekday entries do not create an occurrence, and a missing interval keeps the default of one week.",
+    authority: "The reminder form stores weekday values as comma-separated digits from 0 to 6 and defaults the interval to one week.",
+    limits: "Covers malformed saved fields and the supported four-digit year boundary.",
+  },
+  histories: [
+    { days: " ,5", weeks: 1, start: "2024-01-06", today: "2024-01-06", expected: "2024-01-12", label: "Weekly on Fridays" },
+    { days: " ", weeks: 1, start: "2024-01-06", today: "2024-01-06", expected: null, label: null },
+    { days: "7,-1,1.5", weeks: 1, start: "2024-01-01", today: "2024-01-02", expected: null, label: null },
+    { days: null, weeks: 1, start: "2024-01-01", today: "2024-01-02", expected: null, label: null },
+    { days: "1", weeks: 0, start: "2024-01-01", today: "2024-01-02", expected: null, label: null },
+    { days: "0,6", weeks: null, start: "2024-01-01", today: "2024-01-07", expected: "2024-01-07", label: "Weekly on Sundays, Saturdays" },
+    { days: "5", weeks: 1, start: "9999-12-30", today: "9999-12-31", expected: "9999-12-31", label: "Weekly on Fridays" },
+    { days: "6", weeks: 1, start: "9999-12-30", today: "9999-12-31", expected: null, label: "Weekly on Saturdays" },
+  ],
+  model: ({ expected, label }) => ({ occurrence: expected, label }),
+  driver: ({ days, weeks, start, today }, observe) => {
+    let occurrence: string | null;
+    const saved: Reminder = {
+      ...reminder, start_date: start, is_recurring: true, recurrence_type: "weekly",
+      recurrence_interval_weeks: weeks, recurrence_days_of_week: days,
+    };
+    try {
+      occurrence = nextReminderOccurrence(saved, today);
+    } catch (error) {
+      observe("saved weekday", { exception: error instanceof Error ? error.name : String(error) });
+      return;
+    }
+    observe("saved weekday", { occurrence, label: formatReminderRecurrencePhrase(saved) });
+  },
+  check: (_input, trace, expected) => differs("saved weekday", "saved weekly occurrence", trace[0]?.value, expected) ?? pass,
+});
+
+const annualMonthLengths = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+oracleProperty({
+  id: "reminder-annual-dates-exist",
+  owns: ["lib/data/reminder-form.ts#parseReminderFormData"],
+  law: {
+    statement: "An annual reminder can use any month and day that exists in at least one year, including February 29. A monthly reminder can use any day from 1 to 31.",
+    authority: "Annual reminders are scheduled on a selected calendar date and only occur when that date exists.",
+    limits: "Checks the form parser for valid integer month and day fields. Other form fields are valid.",
+  },
+  histories: [
+    ...annualMonthLengths.flatMap((_, index) => [28, 29, 30, 31].map((day) =>
+      ({ type: "annual", month: index + 1, day }))),
+    { type: "monthly_day_of_month", month: 2, day: 31 },
+  ],
+  model: ({ type, month, day }) => type !== "annual" || day <= annualMonthLengths[month - 1],
+  driver: ({ type, month, day }, observe) => {
+    const fields = new FormData();
+    for (const [key, value] of Object.entries({
+      title: "Fixture reminder", scope: "personal", is_recurring: "on", start_date: "2026-01-01",
+      recurrence_type: type, recurrence_month: String(month), recurrence_day_of_month: String(day),
+    })) fields.set(key, value);
+    observe("accepted", !("error" in parseReminderFormData(fields)));
+  },
+  check: (_input, trace, expected) => differs("accepted", "real annual date", trace[0]?.value, expected) ?? pass,
+});
+
+oracleProperty({
+  id: "reminder-long-lead-times",
+  owns: ["lib/data/reminder-rules.ts#reminderDisplayStatus"],
+  law: {
+    statement: "A pending reminder is due soon once its lead window begins, including when the beginning is earlier than the application's date range.",
+    authority: "The reminder form accepts positive whole lead times in days, weeks, or months.",
+    limits: "Uses valid positive lead times and one-time due dates.",
+  },
+  histories: [
+    ...(["days", "weeks", "months"] as const).map((unit) => ({ unit, lead: 2147483647, today: "2026-01-01", due: "2026-03-31" })),
+    { unit: "months" as const, lead: 1, today: "0100-01-01", due: "0100-01-31" },
+    { unit: "days" as const, lead: 1, today: "0100-01-01", due: "0100-01-01" },
+  ],
+  model: ({ due }) => ({ nextOccurrence: due, displayStatus: "due_soon" }),
+  driver: ({ unit, lead, today, due }, observe) => {
+    observe("status", reminderDisplayStatus({
+      ...reminder, due_date: due, lead_time_unit: unit, lead_time_value: lead,
+    }, today));
+  },
+  check: (_input, trace, expected) => differs("status", "lead window begins by today", trace[0]?.value, expected) ?? pass,
+});
+
+oracleProperty({
+  id: "reminder-recurrence-labels",
+  owns: ["lib/data/reminder-rules.ts#formatReminderRecurrencePhrase"],
+  law: {
+    statement: "A recurrence label names the saved schedule. A one-time reminder or an invalid stored schedule has no recurrence label.",
+    authority: "The reminder list displays the schedule beside each reminder. Recurrence field values follow the reminder form.",
+    limits: "Checks English labels for each recurrence pattern and invalid monthly or annual fields.",
+  },
+  histories: [
+    { fields: { is_recurring: false }, label: null },
+    { fields: { recurrence_type: "daily" }, label: "Daily" },
+    { fields: { recurrence_type: "weekly", recurrence_interval_weeks: 2, recurrence_days_of_week: "5,1" }, label: "Every 2 weeks on Mondays, Fridays" },
+    { fields: { recurrence_type: "monthly_nth_weekday", recurrence_nth_occurrence: 5, recurrence_day_of_week: 2 }, label: "Monthly on the 5th Tuesday" },
+    { fields: { recurrence_type: "monthly_nth_weekday" }, label: "Monthly on the 1st Sunday" },
+    { fields: { recurrence_type: "monthly_nth_weekday", recurrence_nth_occurrence: 6 }, label: null },
+    { fields: { recurrence_type: "monthly_nth_weekday", recurrence_day_of_week: 8 }, label: null },
+    { fields: { recurrence_type: "monthly_day_of_month", recurrence_day_of_month: 31 }, label: "Monthly on the 31st" },
+    { fields: { recurrence_type: "monthly_day_of_month", recurrence_day_of_month: 32 }, label: null },
+    { fields: { recurrence_type: "annual", recurrence_month: 2, recurrence_day_of_month: 29 }, label: "Annually on February 29th" },
+    { fields: { recurrence_type: "annual", recurrence_month: 4, recurrence_day_of_month: 31 }, label: null },
+    { fields: { recurrence_type: "annual", recurrence_month: 13 }, label: null },
+    { fields: { recurrence_type: null }, label: null },
+  ] satisfies { fields: Partial<Reminder>; label: string | null }[],
+  model: ({ label }) => label,
+  driver: ({ fields }, observe) => {
+    observe("label", formatReminderRecurrencePhrase({ ...reminder, is_recurring: true, ...fields }));
+  },
+  check: (_input, trace, expected) => differs("label", "saved recurrence label", trace[0]?.value, expected) ?? pass,
 });

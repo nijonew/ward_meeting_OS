@@ -52,6 +52,7 @@ export const getPublicProgram = createServerFn({ method: "GET" })
           .gte("date", dateIso).eq("cancelled", false).neq("stage", "archived")
           .order("date").limit(2),
       ]);
+      if (planning.error || upcoming.error) throw new Error("Could not check program availability.");
       if (!planning.data?.ready_for_public && !upcoming.data?.some((row) => row.id === meetingId)) {
         return { status: "unavailable" } as const;
       }
@@ -65,6 +66,7 @@ export const getPublicProgram = createServerFn({ method: "GET" })
         .eq("meeting_id", meetingId).order("sort_order"),
       publicClient.from("hymnal_songs").select("songbook, number, title, url"),
     ]);
+    if (items.error || hymns.error) throw new Error("Could not load the Sacrament Meeting program.");
 
     const titlePairs = raw.assignments.flatMap((assignment) => assignment.assigned_to_id
       ? [{ elementKey: assignment.role, personId: assignment.assigned_to_id }] : []);
@@ -72,25 +74,3 @@ export const getPublicProgram = createServerFn({ method: "GET" })
     const orderedItems = (items.data ?? []).map((row) => ({ id: row.id, itemKey: row.item_key, sortOrder: row.sort_order }));
     return { status: "ready", view: assembleView({ title, date }, raw, orderedItems, hymns.data ?? [], prefixes) } as const;
   });
-
-export const getHomePublicProgram = createServerFn({ method: "GET" }).handler(async () => {
-  setResponseHeader("Cache-Control", "private, no-store");
-  const { dateIso, hour } = getMountainTimeNow();
-  const session = createSessionClient();
-
-  if (hour >= 6) {
-    const { data } = await session.from("meetings").select("id, meeting_types!inner(slug)")
-      .eq("meeting_types.slug", "sacrament-meeting")
-      .eq("date", dateIso).neq("stage", "archived").limit(1).maybeSingle();
-    if (data) return data.id as string;
-  }
-
-  const { profile } = await readSessionUser(session);
-  if (!hasFeature(profile, "sacrament_program_view")) return null;
-
-  const { data } = await session.from("meetings").select("id, meeting_types!inner(slug)")
-    .eq("meeting_types.slug", "sacrament-meeting")
-    .gte("date", dateIso).eq("cancelled", false).neq("stage", "archived")
-    .order("date").limit(1).maybeSingle();
-  return (data?.id as string | undefined) ?? null;
-});

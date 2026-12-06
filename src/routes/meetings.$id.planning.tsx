@@ -1,28 +1,36 @@
+import { MeetingAnnouncementBlocks } from "@/src/features/meetings/meeting-announcement-blocks";
+import { SPECIAL_FORMATS } from "@/lib/data/sacrament-constants";
+import { VisitingAuthorities } from "@/src/features/meetings/visiting-authorities";
+import { MeetingRabnm } from "@/src/features/rabnm/meeting-rabnm";
+import { meetingRabnmQuery } from "@/src/features/rabnm/rabnm.queries";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, createFileRoute, notFound, redirect, Navigate } from "@tanstack/react-router";
-import type { FormEvent, ReactNode } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { DragHandle } from "@/components/drag-reorder/DragHandle";
 import { DragReorderGroup } from "@/components/drag-reorder/DragReorderGroup";
 import { useSortableRow } from "@/lib/hooks/use-sortable-row";
 import { StartAgendaFields } from "@/components/planning/StartAgendaFields";
-import { editableAgendaFields } from "@/lib/data/agenda-form-fields";
+import type { AgendaRow } from "@/lib/data/agenda-rows";
+import type { PersonOption } from "@/lib/data/people";
+import { agendaFieldGroups, buildAgendaPatch, editableAgendaFields } from "@/lib/data/agenda-form-fields";
 import { allProgramItemOptions } from "@/lib/data/sacrament-program-shared";
 import { formatAnnouncementDate } from "@/lib/data/announcement-schedule";
-import { addMeetingProgramItem, removeMeetingProgramItem, reorderMeetingProgram, saveMeetingAgenda, saveMeetingMusic, saveMeetingPublication, saveMeetingSpeaker } from "../features/meetings/planning.functions";
+import { addMeetingProgramItem, removeMeetingProgramItem, reorderMeetingProgram, saveMeetingAgenda, saveMeetingMusic, saveMeetingPublication, saveMeetingSpeaker, saveSacramentMeetingFormat } from "../features/meetings/planning.functions";
 import { CollaborativeMeeting } from "../features/meetings/collaborative-meeting";
 import { collaborativeQuery, meetingKey, planningQuery } from "../features/meetings/meeting.queries";
 import { reorderProgram } from "../features/meetings/optimistic-program-order";
 
 export const Route = createFileRoute("/meetings/$id/planning")({
-  loader: async ({ params, context }) => {
+  loader: async ({ location, params, context }) => {
     const result = await context.queryClient.fetchQuery(planningQuery(params.id));
-    if (result.status === "signed-out") throw redirect({ to: "/login", search: { error: undefined } });
+    if (result.status === "signed-out") throw redirect({ to: "/login", search: { next: location.href } });
     if (result.status === "missing") throw notFound();
     if (result.status === "public") throw redirect({ to: "/meetings/$id/public", params });
     if (result.status === "conducting") throw redirect({ to: "/meetings/$id/conducting", params });
     if (result.status === "read-only" || (result.status === "archived" && !result.isSacrament)) {
       throw redirect({ to: "/meetings/$id/archived", params });
     }
+    if (result.status === "ready" && result.canManageRabnm) await context.queryClient.fetchQuery(meetingRabnmQuery(params.id));
     if (result.status === "collaborative") await context.queryClient.fetchQuery(collaborativeQuery(params.id));
   },
   headers: () => ({ "Cache-Control": "private, no-store" }),
@@ -32,13 +40,16 @@ export const Route = createFileRoute("/meetings/$id/planning")({
 
 type Save = (form: FormData) => Promise<{ error?: string; success?: boolean }>;
 
-function PlanningForm({ id, save, children, submitLabel = "Save" }: { id: string; save: Save; children: ReactNode; submitLabel?: string }) {
+function PlanningForm({ id, save, children, submitLabel = "Save", onChange, onSaved }: {
+  id: string; save: Save; children: ReactNode; submitLabel?: string; onChange?: () => void; onSaved?: () => void;
+}) {
   const queryClient = useQueryClient();
   const mutation = useMutation({
     mutationFn: save,
     onSuccess: async (result) => {
       if (!result.success) return;
       await queryClient.invalidateQueries({ queryKey: meetingKey(id) });
+      onSaved?.();
     },
   });
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -47,15 +58,31 @@ function PlanningForm({ id, save, children, submitLabel = "Save" }: { id: string
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col items-start gap-3 rounded border border-rule bg-surface p-4">
+    <form onSubmit={submit} onChange={onChange} className="flex flex-col items-start gap-3 rounded border border-rule bg-surface p-4">
       <input name="meeting_id" type="hidden" value={id} />
-      {children}
+      <fieldset disabled={mutation.isPending} className="contents">{children}</fieldset>
       <button type="submit" disabled={mutation.isPending} className="rounded bg-accent px-3 py-1 text-paper">
         {mutation.isPending ? "Saving…" : submitLabel}
       </button>
       {(mutation.data?.error || mutation.isError) && <p role="alert">{mutation.data?.error ?? "Could not save. Try again."}</p>}
       {mutation.data?.success && <p role="status">Saved</p>}
     </form>
+  );
+}
+
+function AgendaPlanningForm({ id, rows, people }: { id: string; rows: AgendaRow[]; people: PersonOption[] }) {
+  const [draft, setDraft] = useState<AgendaRow[] | null>(null);
+  const displayed = draft ?? rows;
+  const groups = displayed.flatMap(agendaFieldGroups);
+  return (
+    <PlanningForm
+      id={id}
+      onChange={() => setDraft((previous) => previous ?? rows)}
+      onSaved={() => setDraft(null)}
+      save={(form) => saveMeetingAgenda({ data: buildAgendaPatch(form, groups) })}
+    >
+      <StartAgendaFields key={JSON.stringify(groups)} rows={displayed} people={people} />
+    </PlanningForm>
   );
 }
 
@@ -155,12 +182,18 @@ function PlanningPage() {
         {data.canConduct && <Link to="/meetings/$id/conducting" params={{ id }}>Conducting</Link>}
         <Link to="/meetings/$id/public" params={{ id }}>Public program</Link>
       </nav>
+      <PlanningForm key={data.specialFormat} id={id} save={(form) => saveSacramentMeetingFormat({ data: form })} submitLabel="Apply format">
+        <label className="grid gap-1 text-sm">Meeting format
+          <select name="special_format" defaultValue={data.specialFormat} className="rounded border border-rule bg-paper p-2">
+            {SPECIAL_FORMATS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        <p className="text-sm text-ink-muted">Adds missing agenda and program items for this format. Existing assignments stay in place.</p>
+      </PlanningForm>
       {data.agenda.opening.some((row) => editableAgendaFields(row).length > 0) && (
         <section className="flex flex-col gap-3">
           <h2 className="font-display text-xl">Agenda</h2>
-          <PlanningForm id={id} save={(form) => saveMeetingAgenda({ data: form })}>
-            <StartAgendaFields rows={data.agenda.opening} people={data.people} />
-          </PlanningForm>
+          <AgendaPlanningForm id={id} rows={data.agenda.opening} people={data.people} />
         </section>
       )}
       <PlanningForm id={id} save={(form) => saveMeetingPublication({ data: form })}>
@@ -169,6 +202,10 @@ function PlanningPage() {
           Ready for public viewing
         </label>
       </PlanningForm>
+      <Link to="/meetings/$id/template" params={{ id }} className="w-fit underline">Edit agenda elements</Link>
+      {data.agenda.visitors && <VisitingAuthorities meetingId={id} {...data.agenda.visitors} />}
+      {data.canManageRabnm && <MeetingRabnm id={id} />}
+      <MeetingAnnouncementBlocks id={id} rows={data.agenda.opening} blockIds={data.agenda.blockIds} pullable={data.agenda.pullableAnnouncements} />
       <section className="flex flex-col gap-3">
         <h2 className="font-display text-xl">Teaching program</h2>
         <PlanningForm id={id} save={(form) => addMeetingProgramItem({ data: form })} submitLabel="Add item">
@@ -240,12 +277,11 @@ function PlanningPage() {
           }}
         </ProgramOrder>
       </section>
+      <MeetingAnnouncementBlocks id={id} rows={data.agenda.closing} blockIds={data.agenda.blockIds} pullable={data.agenda.pullableAnnouncements} />
       {data.agenda.closing.some((row) => editableAgendaFields(row).length > 0) && (
         <section className="flex flex-col gap-3">
           <h2 className="font-display text-xl">Closing agenda</h2>
-          <PlanningForm id={id} save={(form) => saveMeetingAgenda({ data: form })}>
-            <StartAgendaFields rows={data.agenda.closing} people={data.people} />
-          </PlanningForm>
+          <AgendaPlanningForm id={id} rows={data.agenda.closing} people={data.people} />
         </section>
       )}
     </section>

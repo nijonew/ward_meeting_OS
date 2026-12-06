@@ -1,5 +1,5 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute, notFound } from "@tanstack/react-router";
+import { createFileRoute, notFound, useRouter } from "@tanstack/react-router";
 import { PublicProgram } from "@/components/meetings/PublicProgram";
 import { formatAnnouncementDate } from "@/lib/data/announcement-schedule";
 import { publicProgramQuery } from "../features/meetings/meeting.queries";
@@ -13,8 +13,19 @@ export const Route = createFileRoute("/meetings/$id/public")({
   head: ({ loaderData }) => ({
     meta: [{ title: loaderData ?? "Sacrament Meeting Program" }],
   }),
+  errorComponent: PublicProgramError,
   component: PublicMeetingPage,
 });
+
+function PublicProgramError() {
+  const router = useRouter();
+  return (
+    <div role="alert">
+      <p>Could not load the Sacrament Meeting program.</p>
+      <button type="button" onClick={() => void router.invalidate()}>Try again</button>
+    </div>
+  );
+}
 
 function PublicMeetingPage() {
   const { id } = Route.useParams();

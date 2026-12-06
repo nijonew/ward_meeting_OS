@@ -1,5 +1,3 @@
-"use client";
-
 import { useState } from "react";
 import { decodeCreateMeetingValue, encodeCreateMeetingValue, type AdminOption } from "@/lib/admin/types";
 

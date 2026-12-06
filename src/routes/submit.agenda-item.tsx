@@ -3,15 +3,15 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useState } from "react";
 import { AGENDA_TIME_OPTIONS } from "@/lib/data/agenda-submission";
 import { getAgendaSubmissionOptions, submitAgenda } from "@/src/features/submissions/agenda.functions";
-import { meetingKey } from "@/src/features/meetings/meeting.queries";
+import { agendaSubmissionOptionsKey, invalidateAgendaGrids, invalidateAgendaViews } from "@/src/features/meetings/meeting-cache";
 
-const optionsQuery = queryOptions({ queryKey: ["agenda-submission-options"], queryFn: () => getAgendaSubmissionOptions() });
+const optionsQuery = queryOptions({ queryKey: agendaSubmissionOptionsKey, queryFn: () => getAgendaSubmissionOptions() });
 const fieldClass = "rounded border border-rule bg-surface px-3 py-2 text-base";
 
 export const Route = createFileRoute("/submit/agenda-item")({
-  loader: async ({ context }) => {
+  loader: async ({ location, context }) => {
     const options = await context.queryClient.fetchQuery(optionsQuery);
-    if (options.status === "signed-out") throw redirect({ to: "/login", search: { error: undefined } });
+    if (options.status === "signed-out") throw redirect({ to: "/login", search: { next: location.href } });
   },
   component: AgendaSubmission,
 });
@@ -28,7 +28,8 @@ function AgendaSubmission() {
         ? rows.filter((row) => result.failed.some((target) => target.slug === row.slug && target.date === row.date))
         : [{ key: crypto.randomUUID(), slug: "", date: "" }]);
       await Promise.all([
-        ...result.meetingIds.map((id) => queryClient.invalidateQueries({ queryKey: meetingKey(id) })),
+        invalidateAgendaViews(queryClient, result.meetingIds),
+        invalidateAgendaGrids(queryClient),
         queryClient.invalidateQueries({ queryKey: ["calendar"] }),
       ]);
     },

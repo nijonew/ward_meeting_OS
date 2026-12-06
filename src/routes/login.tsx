@@ -1,17 +1,19 @@
 import { useMutation } from "@tanstack/react-query";
 import { Link, createFileRoute, redirect, useRouter } from "@tanstack/react-router";
+import { loginDestination } from "../features/auth/login-destination";
 import { signIn } from "../features/auth/session.functions";
 
 import { sessionQuery } from "../features/auth/session.queries";
 
 export const Route = createFileRoute("/login")({
-  validateSearch: (search: Record<string, unknown>) => ({
+  validateSearch: (search: Record<string, unknown>): { error?: "invalid_link"; next?: string } => ({
     error: search.error === "invalid_link" ? "invalid_link" as const : undefined,
+    next: loginDestination(search.next),
   }),
   beforeLoad: async ({ search, context }) => {
     if (search.error) return;
     const { signedIn } = await context.queryClient.fetchQuery(sessionQuery);
-    if (signedIn) throw redirect({ to: "/" });
+    if (signedIn) throw redirect({ href: search.next ?? "/" });
   },
   headers: () => ({ "Cache-Control": "private, no-store" }),
   head: () => ({ meta: [{ title: "Sign in" }] }),
@@ -26,8 +28,7 @@ function Login() {
     onSuccess: async (result) => {
       if (result.success) {
         router.options.context.queryClient.clear();
-        await router.invalidate();
-        await router.navigate({ to: "/" });
+        await router.navigate({ href: search.next ?? "/", replace: true, reloadDocument: true });
       }
     },
   });

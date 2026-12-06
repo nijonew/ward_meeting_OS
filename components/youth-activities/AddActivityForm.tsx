@@ -1,6 +1,6 @@
-import { addYouthActivity } from "@/app/youth-activities/actions";
+import { useMutation } from "@tanstack/react-query";
 import { YOUTH_ACTIVITY_GROUPS, YOUTH_DEVELOPMENT_CATEGORIES } from "@/lib/data/youth-activity-constants";
-import { SubmitButton } from "@/components/submit/SubmitButton";
+
 
 /**
  * "I would like to have a way to add an activity row on the combined
@@ -37,20 +37,23 @@ import { SubmitButton } from "@/components/submit/SubmitButton";
  * Add Activity form already offers -- lets the submitter pick any one
  * of them.
  */
-export function AddActivityForm({ groupName }: { groupName?: string }) {
-  // Wraps addYouthActivity (which returns ActionResult) to discard the
-  // return value -- <form action> requires void/Promise<void>, same
-  // reasoning as the identical wrapper on the Manage page's own Add
-  // Activity form.
-  const add = async (formData: FormData) => {
-    "use server";
-    await addYouthActivity(formData);
-  };
+export function AddActivityForm({ groupName, add }: {
+  groupName?: string;
+  add: (form: FormData) => Promise<{ success: true } | { error: string }>;
+}) {
+  const mutation = useMutation({ mutationFn: add });
 
   return (
     <div className="rounded border border-rule bg-surface p-4">
       <h3 className="font-display text-base">Add Activity</h3>
-      <form action={add} className="mt-3 flex flex-col gap-3">
+      <form className="mt-3" onSubmit={(event) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        if (!mutation.isPending) mutation.mutate(new FormData(form), {
+          onSuccess: (result) => { if ("success" in result) form.reset(); },
+        });
+      }}>
+        <fieldset className="flex flex-col gap-3" disabled={mutation.isPending}>
         {groupName ? (
           <input type="hidden" name="group_name" value={groupName} />
         ) : (
@@ -147,7 +150,10 @@ export function AddActivityForm({ groupName }: { groupName?: string }) {
           </select>
         </label>
 
-        <SubmitButton>Add &amp; Publish</SubmitButton>
+        <button type="submit" className="w-fit rounded bg-accent px-4 py-2 text-paper">Add and publish</button>
+        </fieldset>
+        {(mutation.isError || (mutation.data && "error" in mutation.data)) &&
+          <p role="alert">{mutation.data && "error" in mutation.data ? mutation.data.error : "Could not add activity."}</p>}
       </form>
     </div>
   );

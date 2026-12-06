@@ -2,12 +2,20 @@ function pad(n: number): string {
   return String(n).padStart(2, "0");
 }
 
+function localDateIso(date: Date): string {
+  return `${String(date.getFullYear()).padStart(4, "0")}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+export function isCalendarYear(year: number): boolean {
+  return Number.isInteger(year) && year >= 100 && year <= 9998;
+}
+
 export function calendarMonth(todayIso: string, y?: string | number, m?: string | number) {
   const [todayYear, todayMonth] = todayIso.split("-").map(Number);
 
   const requestedYear = Number(y);
   const requestedMonth = Number(m);
-  const year = Number.isInteger(requestedYear) && requestedYear >= 100 && requestedYear <= 9998 ? requestedYear : todayYear;
+  const year = isCalendarYear(requestedYear) ? requestedYear : todayYear;
   const month =
     Number.isInteger(requestedMonth) && requestedMonth >= 1 && requestedMonth <= 12 ? requestedMonth : todayMonth;
 
@@ -22,13 +30,13 @@ export function calendarMonth(todayIso: string, y?: string | number, m?: string 
   gridStart.setDate(gridStart.getDate() - firstOfMonth.getDay());
   const gridEnd = new Date(lastOfMonth);
   gridEnd.setDate(gridEnd.getDate() + (6 - lastOfMonth.getDay()));
-  const gridStartIso = `${gridStart.getFullYear()}-${pad(gridStart.getMonth() + 1)}-${pad(gridStart.getDate())}`;
-  const gridEndIso = `${gridEnd.getFullYear()}-${pad(gridEnd.getMonth() + 1)}-${pad(gridEnd.getDate())}`;
+  const gridStartIso = localDateIso(gridStart);
+  const gridEndIso = localDateIso(gridEnd);
 
   const days: { iso: string; day: number; inMonth: boolean; isToday: boolean }[] = [];
   const cursor = new Date(gridStart);
   while (cursor <= gridEnd) {
-    const iso = `${cursor.getFullYear()}-${pad(cursor.getMonth() + 1)}-${pad(cursor.getDate())}`;
+    const iso = localDateIso(cursor);
     days.push({
       iso,
       day: cursor.getDate(),
@@ -42,11 +50,13 @@ export function calendarMonth(todayIso: string, y?: string | number, m?: string 
   const prevYear = month === 1 ? year - 1 : year;
   const nextMonth = month === 12 ? 1 : month + 1;
   const nextYear = month === 12 ? year + 1 : year;
+  const previous = isCalendarYear(prevYear) ? { y: prevYear, m: prevMonth } : null;
+  const next = isCalendarYear(nextYear) ? { y: nextYear, m: nextMonth } : null;
   const isCurrentMonth = year === todayYear && month === todayMonth;
 
   const monthLabel = new Date(year, month - 1, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" });
 
   return {
-    gridStartIso, gridEndIso, days, prevMonth, prevYear, nextMonth, nextYear, isCurrentMonth, monthLabel,
+    gridStartIso, gridEndIso, days, previous, next, isCurrentMonth, monthLabel,
   };
 }

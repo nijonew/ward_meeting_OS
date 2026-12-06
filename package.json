@@ -1,18 +1,22 @@
 {
   "name": "ward-meetings-announcements",
+  "type": "module",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "start": "node .output/server/index.mjs",
     "lint": "eslint",
-    "dev:start": "vite --host 127.0.0.1",
-    "build:start": "vite build",
     "typecheck": "tsc --noEmit",
-    "test:start": "npm run build:start && node --test scripts/start-smoke.test.mjs",
+    "test:start": "vite build --mode test && node --test scripts/start-smoke.test.mjs",
     "test:oracles": "vitest run --config vitest.config.mts",
-    "test:oracle-gaps": "oracle-gaps --package . --source lib/data/cadence.ts,lib/data/public-program-access.ts,lib/data/youth-schedule-rules.ts,lib/data/announcement-schedule.ts,lib/data/announcement-expiry.ts,lib/data/reminder-rules.ts,lib/data/class-activities-shared.ts,lib/data/meeting-features.ts,lib/supabase/session-user.ts,lib/data/hymnal-shared.ts,lib/data/public-program-data.ts,lib/data/program-speaker-write.ts,lib/data/program-music-write.ts,lib/data/program-item-write.ts,lib/data/agenda-grid-write.ts,src/features/meetings/optimistic-program-order.ts,lib/data/collaborative-access.ts --config vitest.config.mts"
+    "test:oracle-gaps": "oracle-gaps --package . --source lib/data/calendar-month.ts,lib/data/cadence.ts,lib/data/public-program-access.ts,lib/data/youth-schedule-rules.ts,lib/data/announcement-schedule.ts,lib/data/announcement-expiry.ts,lib/data/reminder-rules.ts,lib/data/class-activities-shared.ts,lib/data/meeting-features.ts,lib/supabase/session-user.ts,lib/data/hymnal-shared.ts,lib/data/public-program-data.ts,lib/data/program-speaker-write.ts,lib/data/program-music-write.ts,lib/data/program-item-write.ts,lib/data/agenda-grid-write.ts,src/features/meetings/optimistic-program-order.ts,lib/data/collaborative-access.ts,lib/email/reminder-recipients.ts,lib/data/rotation-cycle.ts,src/features/admin/calling-checklist.ts,src/features/admin/calling-grant-draft.ts,src/features/meetings/visitor-identity.ts,lib/data/announcement-pull-pool.ts --config vitest.config.mts",
+    "build:vercel": "vite build --mode vercel",
+    "test:vercel": "npm run build:vercel && node --test scripts/vercel-smoke.test.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
@@ -29,13 +33,11 @@
     "@tanstack/react-start": "^1.170.1",
     "@tanstack/react-table": "^8.21.3",
     "@tanstack/react-virtual": "^3.14.31",
-    "next": "16.2.11",
     "nodemailer": "^10.3.1",
     "react": "19.2.4",
     "react-dom": "19.2.4"
   },
   "devDependencies": {
-    "@tailwindcss/postcss": "^4",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/eslint-plugin-oracles": "^0.0.1",
     "@tanstack/intent": "^0.5.7",
@@ -46,10 +48,12 @@
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6.3.1",
     "eslint": "^9",
-    "eslint-config-next": "16.2.11",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "fast-check": "^4.11.0",
+    "nitro": "^3.0.261103-rc",
     "tailwindcss": "^4",
     "typescript": "^5",
+    "typescript-eslint": "^8.65.0",
     "vite": "^8.4.1",
     "vitest": "^5.1.2"
   },

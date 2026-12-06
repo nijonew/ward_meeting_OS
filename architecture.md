@@ -5,10 +5,9 @@
 ### Version 0.2 (Draft)
 
 > This document holds the long-term vision and design principles.
-> For the current implementation's actual state (tables, roles, open
-> items, in-progress work), see [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) —
-> when the two disagree, `PROJECT_CONTEXT.md` describes what's really
-> built and this document should be updated to match.
+> See the [migration guide](docs/tanstack-start-migration.md) for the
+> current application setup and deployment checks. Earlier decisions
+> are recorded in [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
 
 ## 1. Vision
 
@@ -44,7 +43,7 @@ and history all support meetings.
 ### Supabase Stores Data
 
 Supabase (Postgres) is the system of record, with row-level security
-enforced on every table. Next.js provides the user experience and
+enforced on every table. TanStack Start provides the user experience and
 application logic.
 
 ## 3. Core Entities
@@ -175,7 +174,9 @@ public meeting program itself is protected today.
 
 ## 11. Technology Stack
 
--   Next.js
+-   TanStack Start and Router for server rendering, routing, and server functions
+-   TanStack Query for shared server state, cache invalidation, and optimistic updates
+-   TanStack Table and Virtual for planning grids
 -   TypeScript
 -   Tailwind CSS
 -   Supabase (Postgres + Auth)

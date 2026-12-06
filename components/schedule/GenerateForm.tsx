@@ -1,5 +1,3 @@
-"use client";
-
 import { useActionState } from "react";
 
 type GenerateState = { error?: string; created?: number; skippedExisting?: number };

@@ -1,6 +1,5 @@
 import {
   dailyDates,
-  weeklyIntervalDates,
   nthWeekdayDates,
   monthlyDateDates,
   annualDates,
@@ -10,7 +9,7 @@ import {
   WEEKDAY_PLURAL_NAMES,
   NTH_OCCURRENCE_NAMES,
 } from "@/lib/data/cadence";
-import { MONTH_NAMES, type ReminderRecurrenceType, type LeadTimeUnit } from "@/lib/data/reminder-constants";
+import { isAnnualReminderDate, MONTH_NAMES, type ReminderRecurrenceType, type LeadTimeUnit } from "@/lib/data/reminder-constants";
 
 /**
  * Personal + Calling reminders (migration 120, 2026-12-06) -- the
@@ -60,24 +59,54 @@ export interface Reminder {
 
 export interface ReminderWithCalling extends Reminder {
   calling_name: string | null;
+  revision: string;
 }
 
 export type ReminderDisplayStatus = "overdue" | "due_soon" | "upcoming" | "expired" | "archived";
 
 const OCCURRENCE_HORIZON_YEARS = 2;
+const DAY_MS = 86_400_000;
 
-function subtractLeadTime(dueIso: string, value: number, unit: LeadTimeUnit): string {
-  const d = new Date(`${dueIso}T00:00:00`);
-  if (unit === "days") d.setDate(d.getDate() - value);
-  else if (unit === "weeks") d.setDate(d.getDate() - value * 7);
-  else {
-    const dueDay = d.getDate();
-    d.setDate(1);
-    d.setMonth(d.getMonth() - value);
-    const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
-    d.setDate(Math.min(dueDay, lastDay));
+function readWeeklyDays(value: string | null): number[] {
+  return (value ?? "").split(",").map((day) => day.trim()).filter((day) => /^[0-6]$/.test(day)).map(Number);
+}
+
+function nextWeeklyReminder(r: Reminder, windowStartIso: string): string | null {
+  const start = Date.parse(windowStartIso);
+  const anchor = new Date(r.start_date);
+  const anchorSunday = anchor.getTime() - anchor.getUTCDay() * DAY_MS;
+  const weekMs = 7 * DAY_MS;
+  const interval = r.recurrence_interval_weeks ?? 1;
+  if (!Number.isInteger(interval) || interval < 1) return null;
+
+  // Jump to the first eligible week without scanning an interval that may span years.
+  const currentWeek = Math.floor((start - anchorSunday) / weekMs);
+  const activeSunday = anchorSunday + Math.ceil(currentWeek / interval) * interval * weekMs;
+  let next = Infinity;
+  for (const day of readWeeklyDays(r.recurrence_days_of_week)) {
+    const candidate = activeSunday + day * DAY_MS;
+    next = Math.min(next, candidate < start ? candidate + interval * weekMs : candidate);
   }
-  return toISODate(d);
+
+  const date = new Date(next);
+  if (!Number.isFinite(date.getTime()) || date.getUTCFullYear() > 9999) return null;
+  const occurrence = date.toISOString().slice(0, 10);
+  return r.expiration_date && occurrence > r.expiration_date ? null : occurrence;
+}
+
+function subtractLeadTime(dueIso: string, value: number, unit: LeadTimeUnit): number {
+  const due = Date.parse(dueIso);
+  if (unit === "days") return due - value * DAY_MS;
+  if (unit === "weeks") return due - value * 7 * DAY_MS;
+
+  const date = new Date(due);
+  const dueDay = date.getUTCDate();
+  date.setUTCMonth(date.getUTCMonth() - value, 1);
+  if (!Number.isFinite(date.getTime())) return -Infinity;
+
+  const endOfMonth = new Date(date);
+  endOfMonth.setUTCMonth(date.getUTCMonth() + 1, 0);
+  return date.setUTCDate(Math.min(dueDay, endOfMonth.getUTCDate()));
 }
 
 /** The next real occurrence on/after `todayIso`, bounded by the
@@ -91,6 +120,7 @@ export function nextReminderOccurrence(r: Reminder, todayIso: string): string | 
   }
 
   const windowStartIso = todayIso > r.start_date ? todayIso : r.start_date;
+  if (r.recurrence_type === "weekly") return nextWeeklyReminder(r, windowStartIso);
   const horizon = new Date(`${windowStartIso}T00:00:00`);
   // A leap day can be eight years away across a non-leap century.
   const horizonYears = r.recurrence_type === "annual" ? 8 : OCCURRENCE_HORIZON_YEARS;
@@ -106,24 +136,6 @@ export function nextReminderOccurrence(r: Reminder, todayIso: string): string | 
   switch (r.recurrence_type) {
     case "daily":
       dates = dailyDates(windowStart, windowEnd);
-      break;
-    case "weekly":
-      // Anchored to the reminder's own real start_date, NOT windowStart
-      // -- windowStart moves forward with "today," and anchoring the
-      // every-Nth-week interval to a moving point would silently drift
-      // the cycle's phase every time this is recomputed. See
-      // weeklyIntervalDates' own doc comment (lib/data/cadence.ts).
-      dates = weeklyIntervalDates(
-        windowStart,
-        windowEnd,
-        (r.recurrence_days_of_week ?? "")
-          .split(",")
-          .filter(Boolean)
-          .map(Number)
-          .filter((n) => n >= 0 && n <= 6),
-        r.recurrence_interval_weeks ?? 1,
-        new Date(`${r.start_date}T00:00:00`)
-      );
       break;
     case "monthly_nth_weekday":
       dates = nthWeekdayDates(windowStart, windowEnd, r.recurrence_day_of_week ?? 0, r.recurrence_nth_occurrence ?? 1);
@@ -151,9 +163,10 @@ export function reminderDisplayStatus(r: Reminder, todayIso: string): { nextOccu
     return { nextOccurrence: null, displayStatus: r.is_recurring ? "expired" : "overdue" };
   }
 
-  const leadWindowStart =
-    r.lead_time_value && r.lead_time_unit ? subtractLeadTime(nextOccurrence, r.lead_time_value, r.lead_time_unit) : nextOccurrence;
-  return { nextOccurrence, displayStatus: todayIso >= leadWindowStart ? "due_soon" : "upcoming" };
+  const leadWindowStart = r.lead_time_value && r.lead_time_unit
+    ? subtractLeadTime(nextOccurrence, r.lead_time_value, r.lead_time_unit)
+    : Date.parse(nextOccurrence);
+  return { nextOccurrence, displayStatus: Date.parse(todayIso) >= leadWindowStart ? "due_soon" : "upcoming" };
 }
 
 /** "Weekly on Mondays, Wednesdays" / "Every 2 weeks on Fridays" /
@@ -165,24 +178,26 @@ export function formatReminderRecurrencePhrase(r: Reminder): string | null {
   if (!r.is_recurring) return null;
   if (r.recurrence_type === "daily") return "Daily";
   if (r.recurrence_type === "weekly") {
-    const days = (r.recurrence_days_of_week ?? "")
-      .split(",")
-      .filter(Boolean)
-      .map(Number)
+    const days = readWeeklyDays(r.recurrence_days_of_week)
       .sort((a, b) => a - b)
       .map((d) => WEEKDAY_PLURAL_NAMES[d]);
     const interval = r.recurrence_interval_weeks ?? 1;
+    if (!days.length || !Number.isInteger(interval) || interval < 1) return null;
     return interval > 1 ? `Every ${interval} weeks on ${days.join(", ")}` : `Weekly on ${days.join(", ")}`;
   }
   if (r.recurrence_type === "monthly_nth_weekday") {
-    const nth = NTH_OCCURRENCE_NAMES[(r.recurrence_nth_occurrence ?? 1) - 1] ?? "1st";
-    return `Monthly on the ${nth} ${WEEKDAY_NAMES[r.recurrence_day_of_week ?? 0]}`;
+    const nth = NTH_OCCURRENCE_NAMES[(r.recurrence_nth_occurrence ?? 1) - 1];
+    const weekday = WEEKDAY_NAMES[r.recurrence_day_of_week ?? 0];
+    return nth && weekday ? `Monthly on the ${nth} ${weekday}` : null;
   }
   if (r.recurrence_type === "monthly_day_of_month") {
-    return `Monthly on the ${ordinal(r.recurrence_day_of_month ?? 1)}`;
+    const day = r.recurrence_day_of_month ?? 1;
+    return Number.isInteger(day) && day >= 1 && day <= 31 ? `Monthly on the ${ordinal(day)}` : null;
   }
   if (r.recurrence_type === "annual") {
-    return `Annually on ${MONTH_NAMES[(r.recurrence_month ?? 1) - 1]} ${ordinal(r.recurrence_day_of_month ?? 1)}`;
+    const month = r.recurrence_month ?? 1;
+    const day = r.recurrence_day_of_month ?? 1;
+    return isAnnualReminderDate(month, day) ? `Annually on ${MONTH_NAMES[month - 1]} ${ordinal(day)}` : null;
   }
   return null;
 }

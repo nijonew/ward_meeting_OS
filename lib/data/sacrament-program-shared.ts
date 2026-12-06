@@ -1,15 +1,3 @@
-/**
- * Pure helpers/types for the Speakers & Music list (see
- * lib/data/sacrament-program.ts for the full writeup and the actual
- * data fetch) -- split into its own file with no `createClient` import
- * so SacramentProgramSection (a Client Component) can import from it
- * directly. sacrament-program.ts itself imports `next/headers`
- * transitively via lib/supabase/server -- pulling that into a client
- * bundle fails the build outright ("You're importing a module that
- * depends on next/headers... in the Pages Router"), even though this
- * file is only ever used from Server Components in the App Router.
- */
-
 export type ProgramItemKind =
   | "youth_speaker"
   | "speaker"

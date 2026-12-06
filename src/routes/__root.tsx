@@ -1,39 +1,42 @@
-import { useMutation, useSuspenseQuery, type QueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useSuspenseQuery, type QueryClient } from "@tanstack/react-query";
 import { HeadContent, Link, Outlet, Scripts, useRouter, createRootRouteWithContext } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { FeedbackWidget } from "../features/feedback/feedback-widget";
 import styles from "../styles.css?url";
-import { getSiteDetails } from "../site.functions";
+import { siteDetailsQuery } from "../site.queries";
 import { signOut } from "../features/auth/session.functions";
 
 import { sessionQuery } from "../features/auth/session.queries";
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   loader: async ({ context }) => {
-    const [details] = await Promise.all([getSiteDetails(), context.queryClient.fetchQuery(sessionQuery)]);
-    return details;
+    const [{ wardName, season }] = await Promise.all([
+      context.queryClient.ensureQueryData(siteDetailsQuery),
+      context.queryClient.fetchQuery(sessionQuery),
+    ]);
+    return { wardName, season };
   },
   headers: () => ({ "Cache-Control": "private, no-store" }),
   head: ({ loaderData }) => ({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "description", content: "Ward meeting agendas, assignments, and sacrament program planning." },
       { title: loaderData?.wardName ?? "Ward OS" },
     ],
-    links: [{ rel: "stylesheet", href: styles }],
+    links: [
+      { rel: "stylesheet", href: styles },
+      { rel: "icon", type: "image/png", sizes: "32x32", href: `/icons/icon-${loaderData?.season ?? "default"}.png` },
+      { rel: "apple-touch-icon", sizes: "180x180", href: `/icons/apple-touch-icon-${loaderData?.season ?? "default"}.png` },
+    ],
   }),
   shellComponent: Document,
   component: SiteLayout,
   notFoundComponent: () => <p>Page not found.</p>,
-  errorComponent: ({ reset }) => (
-    <div role="alert">
-      <p>Ward OS could not load this page.</p>
-      <button type="button" onClick={reset}>Try again</button>
-    </div>
-  ),
 });
 
 function Document({ children }: { children: ReactNode }) {
-  const details = Route.useLoaderData();
+  const { data: details } = useQuery(siteDetailsQuery);
   return (
     <html lang="en" data-season={details?.season}>
       <head><HeadContent /></head>
@@ -43,14 +46,14 @@ function Document({ children }: { children: ReactNode }) {
 }
 
 function SiteLayout() {
-  const { wardName } = Route.useLoaderData();
+  const { data: { wardName } } = useSuspenseQuery(siteDetailsQuery);
   const { data: { signedIn } } = useSuspenseQuery(sessionQuery);
   const router = useRouter();
   const logout = useMutation({
     mutationFn: () => signOut(),
     onSuccess: async () => {
       router.options.context.queryClient.clear();
-      await router.invalidate();
+      await router.navigate({ to: "/", replace: true, reloadDocument: true });
     },
   });
 
@@ -66,6 +69,7 @@ function SiteLayout() {
       </header>
       {logout.isError && <p role="alert">Could not sign out. Try again.</p>}
       <Outlet />
+      {signedIn && <FeedbackWidget />}
     </main>
   );
 }

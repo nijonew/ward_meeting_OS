@@ -1,5 +1,3 @@
-"use client";
-
 import { useState, useTransition } from "react";
 import type { PersonOption } from "@/lib/data/people";
 

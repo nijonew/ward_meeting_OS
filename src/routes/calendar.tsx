@@ -23,9 +23,14 @@ export const Route = createFileRoute("/calendar")({
 function CalendarPage() {
   const { data } = useSuspenseQuery(calendarQuery(Route.useSearch()));
   return (
-    <Calendar {...data}
-      monthLink={(search, label, className) => <Link to="/calendar" search={{ y: search.y, m: search.m }} className={className}>{label}</Link>}
-      itemLink={(href, label) => <a href={href} className="hover:underline">{label}</a>}
-    />
+    <>
+      <Link to="/events" search={{ view: data.isVerified ? "both" : "ward" }} className="w-fit underline">Scheduled events</Link>
+      <Calendar {...data}
+        monthLink={(search, label, className) => <Link to="/calendar" search={{ y: search.y, m: search.m }} className={className}>{label}</Link>}
+        itemLink={({ id, view }, label) => view === "public"
+          ? <Link to="/meetings/$id/public" params={{ id }} preload={false} className="hover:underline">{label}</Link>
+          : <Link to="/meetings/$id" params={{ id }} preload={false} className="hover:underline">{label}</Link>}
+      />
+    </>
   );
 }

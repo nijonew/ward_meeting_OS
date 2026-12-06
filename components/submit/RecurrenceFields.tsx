@@ -1,5 +1,3 @@
-"use client";
-
 import { useState } from "react";
 import { ANNOUNCEMENT_RECURRENCE_TYPES, WEEKDAY_NAMES, NTH_OCCURRENCE_NAMES } from "@/lib/data/announcement-constants";
 

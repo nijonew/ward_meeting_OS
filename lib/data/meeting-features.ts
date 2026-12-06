@@ -1,4 +1,4 @@
-import type { Feature } from "@/lib/supabase/get-session-user";
+import type { Feature } from "@/lib/supabase/session-user";
 import type { MeetingTypeSlug } from "@/lib/types";
 
 /**

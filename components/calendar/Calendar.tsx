@@ -30,8 +30,8 @@ function DayItem({ item, itemLink }: { item: CalendarItem; itemLink: CalendarPro
       <span className="text-ink">{item.title}</span>
     </span>
   );
-  if (!item.href) return content;
-  return itemLink(item.href, content);
+  if (!item.meetingLink) return content;
+  return itemLink(item.meetingLink, content);
 }
 
 interface CalendarProps {
@@ -39,11 +39,11 @@ interface CalendarProps {
   items: CalendarItem[];
   isVerified: boolean;
   monthLink: (target: { y?: number; m?: number }, label: ReactNode, className: string) => ReactNode;
-  itemLink: (href: string, label: ReactNode) => ReactNode;
+  itemLink: (meeting: NonNullable<CalendarItem["meetingLink"]>, label: ReactNode) => ReactNode;
 }
 
 export function Calendar({ calendar, items, isVerified, monthLink, itemLink }: CalendarProps) {
-  const { days, prevYear, prevMonth, nextYear, nextMonth, isCurrentMonth, monthLabel } = calendar;
+  const { days, previous, next, isCurrentMonth, monthLabel } = calendar;
   const itemsByDate = new Map<string, CalendarItem[]>();
   for (const item of items) {
     const list = itemsByDate.get(item.date);
@@ -58,14 +58,14 @@ export function Calendar({ calendar, items, isVerified, monthLink, itemLink }: C
       </section>
 
       <div className="flex items-center justify-between">
-        {monthLink({ y: prevYear, m: prevMonth }, "← Previous", "text-sm text-ink-muted hover:text-ink")}
+        {previous ? monthLink(previous, "← Previous", "text-sm text-ink-muted hover:text-ink") : <span />}
         <div className="flex items-center gap-3">
           <p className="font-display text-lg">{monthLabel}</p>
           {!isCurrentMonth && (
             monthLink({}, "Today", "text-xs font-mono uppercase tracking-wider text-accent hover:underline")
           )}
         </div>
-        {monthLink({ y: nextYear, m: nextMonth }, "Next →", "text-sm text-ink-muted hover:text-ink")}
+        {next ? monthLink(next, "Next →", "text-sm text-ink-muted hover:text-ink") : <span />}
       </div>
 
       <div className="overflow-x-auto rounded border border-rule bg-surface">

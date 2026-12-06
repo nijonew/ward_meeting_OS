@@ -10,24 +10,81 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AdultTeachingLessonsRouteImport } from './routes/adult-teaching-lessons'
+import { Route as AdultTeachingPlanningRouteImport } from './routes/adult-teaching-planning'
 import { Route as CalendarRouteImport } from './routes/calendar'
+import { Route as CallingPlanningRouteImport } from './routes/calling-planning'
+import { Route as DashboardRouteImport } from './routes/dashboard'
+import { Route as EventsRouteImport } from './routes/events'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as MeetingCancellationsRouteImport } from './routes/meeting-cancellations'
+import { Route as MeetingPlanningRouteImport } from './routes/meeting-planning'
+import { Route as MeetingReminderEmailRouteImport } from './routes/meeting-reminder-email'
+import { Route as MeetingScheduleRouteImport } from './routes/meeting-schedule'
+import { Route as MusicRouteImport } from './routes/music'
+import { Route as RabnmPlanningRouteImport } from './routes/rabnm-planning'
+import { Route as RemindersRouteImport } from './routes/reminders'
+import { Route as RotationsRouteImport } from './routes/rotations'
+import { Route as TeachingCalendarRouteImport } from './routes/teaching-calendar'
+import { Route as WardEventsRouteImport } from './routes/ward-events'
+import { Route as YmYwLessonsRouteImport } from './routes/ym-yw-lessons'
+import { Route as YouthActivityCancellationsRouteImport } from './routes/youth-activity-cancellations'
+import { Route as YouthActivityPlanningRouteImport } from './routes/youth-activity-planning'
+import { Route as YouthTeachingPlanningRouteImport } from './routes/youth-teaching-planning'
+import { Route as AdminIndexRouteImport } from './routes/admin.index'
+import { Route as AdminTableRouteImport } from './routes/admin.$table'
+import { Route as AdminArchivedPeopleRouteImport } from './routes/admin.archived-people'
+import { Route as AdminCallingFeaturesRouteImport } from './routes/admin.calling-features'
+import { Route as AdminFeatureCallingsRouteImport } from './routes/admin.feature-callings'
+import { Route as AdminMeetingTemplatesRouteImport } from './routes/admin.meeting-templates'
+import { Route as AdminMergePeopleRouteImport } from './routes/admin.merge-people'
+import { Route as AdminPersonCallingsRouteImport } from './routes/admin.person-callings'
+import { Route as AdminVerifyLoginsRouteImport } from './routes/admin.verify-logins'
+import { Route as AnnouncementsIndexRouteImport } from './routes/announcements.index'
+import { Route as AnnouncementsGridRouteImport } from './routes/announcements.grid'
 import { Route as AnnouncementsPublicRouteImport } from './routes/announcements.public'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AuthConfirmRouteImport } from './routes/auth.confirm'
 import { Route as AuthRequestAccessRouteImport } from './routes/auth.request-access'
 import { Route as AuthResetPasswordRouteImport } from './routes/auth.reset-password'
 import { Route as AuthUpdatePasswordRouteImport } from './routes/auth.update-password'
+import { Route as CallingsIndexRouteImport } from './routes/callings.index'
+import { Route as CallingsIdRouteImport } from './routes/callings.$id'
+import { Route as MeetingsNewRouteImport } from './routes/meetings.new'
+import { Route as SpeakerPrayerHistoryIndexRouteImport } from './routes/speaker-prayer-history.index'
+import { Route as SpeakerPrayerHistoryCategoryRouteImport } from './routes/speaker-prayer-history.$category'
+import { Route as SubmitIndexRouteImport } from './routes/submit.index'
 import { Route as SubmitAgendaItemRouteImport } from './routes/submit.agenda-item'
+import { Route as SubmitAnnouncementRouteImport } from './routes/submit.announcement'
+import { Route as SubmitReminderRouteImport } from './routes/submit.reminder'
+import { Route as YouthActivitiesIndexRouteImport } from './routes/youth-activities.index'
+import { Route as YouthActivitiesViewRouteImport } from './routes/youth-activities.$view'
+import { Route as AnnouncementsIdEditRouteImport } from './routes/announcements_.$id.edit'
+import { Route as ApiCronSweepAnnouncementsRouteImport } from './routes/api.cron.sweep-announcements'
 import { Route as MeetingsIdIndexRouteImport } from './routes/meetings.$id.index'
 import { Route as MeetingsIdArchivedRouteImport } from './routes/meetings.$id.archived'
 import { Route as MeetingsIdConductingRouteImport } from './routes/meetings.$id.conducting'
 import { Route as MeetingsIdPlanningRouteImport } from './routes/meetings.$id.planning'
 import { Route as MeetingsIdPublicRouteImport } from './routes/meetings.$id.public'
+import { Route as MeetingsIdTemplateRouteImport } from './routes/meetings.$id.template'
+import { Route as RemindersIdEditRouteImport } from './routes/reminders_.$id.edit'
+import { Route as YouthActivitiesManageIndexRouteImport } from './routes/youth-activities.manage.index'
+import { Route as YouthActivitiesManageClassesRouteImport } from './routes/youth-activities.manage.classes'
+import { Route as YouthActivitiesManageRotationsRouteImport } from './routes/youth-activities.manage.rotations'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdultTeachingLessonsRoute = AdultTeachingLessonsRouteImport.update({
+  id: '/adult-teaching-lessons',
+  path: '/adult-teaching-lessons',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdultTeachingPlanningRoute = AdultTeachingPlanningRouteImport.update({
+  id: '/adult-teaching-planning',
+  path: '/adult-teaching-planning',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CalendarRoute = CalendarRouteImport.update({
@@ -35,9 +92,150 @@ const CalendarRoute = CalendarRouteImport.update({
   path: '/calendar',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CallingPlanningRoute = CallingPlanningRouteImport.update({
+  id: '/calling-planning',
+  path: '/calling-planning',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DashboardRoute = DashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EventsRoute = EventsRouteImport.update({
+  id: '/events',
+  path: '/events',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MeetingCancellationsRoute = MeetingCancellationsRouteImport.update({
+  id: '/meeting-cancellations',
+  path: '/meeting-cancellations',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MeetingPlanningRoute = MeetingPlanningRouteImport.update({
+  id: '/meeting-planning',
+  path: '/meeting-planning',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MeetingReminderEmailRoute = MeetingReminderEmailRouteImport.update({
+  id: '/meeting-reminder-email',
+  path: '/meeting-reminder-email',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MeetingScheduleRoute = MeetingScheduleRouteImport.update({
+  id: '/meeting-schedule',
+  path: '/meeting-schedule',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MusicRoute = MusicRouteImport.update({
+  id: '/music',
+  path: '/music',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RabnmPlanningRoute = RabnmPlanningRouteImport.update({
+  id: '/rabnm-planning',
+  path: '/rabnm-planning',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RemindersRoute = RemindersRouteImport.update({
+  id: '/reminders',
+  path: '/reminders',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RotationsRoute = RotationsRouteImport.update({
+  id: '/rotations',
+  path: '/rotations',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TeachingCalendarRoute = TeachingCalendarRouteImport.update({
+  id: '/teaching-calendar',
+  path: '/teaching-calendar',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WardEventsRoute = WardEventsRouteImport.update({
+  id: '/ward-events',
+  path: '/ward-events',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const YmYwLessonsRoute = YmYwLessonsRouteImport.update({
+  id: '/ym-yw-lessons',
+  path: '/ym-yw-lessons',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const YouthActivityCancellationsRoute =
+  YouthActivityCancellationsRouteImport.update({
+    id: '/youth-activity-cancellations',
+    path: '/youth-activity-cancellations',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const YouthActivityPlanningRoute = YouthActivityPlanningRouteImport.update({
+  id: '/youth-activity-planning',
+  path: '/youth-activity-planning',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const YouthTeachingPlanningRoute = YouthTeachingPlanningRouteImport.update({
+  id: '/youth-teaching-planning',
+  path: '/youth-teaching-planning',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: '/admin/',
+  path: '/admin/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminTableRoute = AdminTableRouteImport.update({
+  id: '/admin/$table',
+  path: '/admin/$table',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminArchivedPeopleRoute = AdminArchivedPeopleRouteImport.update({
+  id: '/admin/archived-people',
+  path: '/admin/archived-people',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminCallingFeaturesRoute = AdminCallingFeaturesRouteImport.update({
+  id: '/admin/calling-features',
+  path: '/admin/calling-features',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminFeatureCallingsRoute = AdminFeatureCallingsRouteImport.update({
+  id: '/admin/feature-callings',
+  path: '/admin/feature-callings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminMeetingTemplatesRoute = AdminMeetingTemplatesRouteImport.update({
+  id: '/admin/meeting-templates',
+  path: '/admin/meeting-templates',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminMergePeopleRoute = AdminMergePeopleRouteImport.update({
+  id: '/admin/merge-people',
+  path: '/admin/merge-people',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminPersonCallingsRoute = AdminPersonCallingsRouteImport.update({
+  id: '/admin/person-callings',
+  path: '/admin/person-callings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminVerifyLoginsRoute = AdminVerifyLoginsRouteImport.update({
+  id: '/admin/verify-logins',
+  path: '/admin/verify-logins',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AnnouncementsIndexRoute = AnnouncementsIndexRouteImport.update({
+  id: '/announcements/',
+  path: '/announcements/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AnnouncementsGridRoute = AnnouncementsGridRouteImport.update({
+  id: '/announcements/grid',
+  path: '/announcements/grid',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AnnouncementsPublicRoute = AnnouncementsPublicRouteImport.update({
@@ -70,11 +268,74 @@ const AuthUpdatePasswordRoute = AuthUpdatePasswordRouteImport.update({
   path: '/auth/update-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CallingsIndexRoute = CallingsIndexRouteImport.update({
+  id: '/callings/',
+  path: '/callings/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CallingsIdRoute = CallingsIdRouteImport.update({
+  id: '/callings/$id',
+  path: '/callings/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MeetingsNewRoute = MeetingsNewRouteImport.update({
+  id: '/meetings/new',
+  path: '/meetings/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SpeakerPrayerHistoryIndexRoute =
+  SpeakerPrayerHistoryIndexRouteImport.update({
+    id: '/speaker-prayer-history/',
+    path: '/speaker-prayer-history/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const SpeakerPrayerHistoryCategoryRoute =
+  SpeakerPrayerHistoryCategoryRouteImport.update({
+    id: '/speaker-prayer-history/$category',
+    path: '/speaker-prayer-history/$category',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const SubmitIndexRoute = SubmitIndexRouteImport.update({
+  id: '/submit/',
+  path: '/submit/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SubmitAgendaItemRoute = SubmitAgendaItemRouteImport.update({
   id: '/submit/agenda-item',
   path: '/submit/agenda-item',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SubmitAnnouncementRoute = SubmitAnnouncementRouteImport.update({
+  id: '/submit/announcement',
+  path: '/submit/announcement',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SubmitReminderRoute = SubmitReminderRouteImport.update({
+  id: '/submit/reminder',
+  path: '/submit/reminder',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const YouthActivitiesIndexRoute = YouthActivitiesIndexRouteImport.update({
+  id: '/youth-activities/',
+  path: '/youth-activities/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const YouthActivitiesViewRoute = YouthActivitiesViewRouteImport.update({
+  id: '/youth-activities/$view',
+  path: '/youth-activities/$view',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AnnouncementsIdEditRoute = AnnouncementsIdEditRouteImport.update({
+  id: '/announcements_/$id/edit',
+  path: '/announcements/$id/edit',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCronSweepAnnouncementsRoute =
+  ApiCronSweepAnnouncementsRouteImport.update({
+    id: '/api/cron/sweep-announcements',
+    path: '/api/cron/sweep-announcements',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const MeetingsIdIndexRoute = MeetingsIdIndexRouteImport.update({
   id: '/meetings/$id/',
   path: '/meetings/$id/',
@@ -100,129 +361,486 @@ const MeetingsIdPublicRoute = MeetingsIdPublicRouteImport.update({
   path: '/meetings/$id/public',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MeetingsIdTemplateRoute = MeetingsIdTemplateRouteImport.update({
+  id: '/meetings/$id/template',
+  path: '/meetings/$id/template',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RemindersIdEditRoute = RemindersIdEditRouteImport.update({
+  id: '/reminders_/$id/edit',
+  path: '/reminders/$id/edit',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const YouthActivitiesManageIndexRoute =
+  YouthActivitiesManageIndexRouteImport.update({
+    id: '/youth-activities/manage/',
+    path: '/youth-activities/manage/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const YouthActivitiesManageClassesRoute =
+  YouthActivitiesManageClassesRouteImport.update({
+    id: '/youth-activities/manage/classes',
+    path: '/youth-activities/manage/classes',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const YouthActivitiesManageRotationsRoute =
+  YouthActivitiesManageRotationsRouteImport.update({
+    id: '/youth-activities/manage/rotations',
+    path: '/youth-activities/manage/rotations',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/adult-teaching-lessons': typeof AdultTeachingLessonsRoute
+  '/adult-teaching-planning': typeof AdultTeachingPlanningRoute
   '/calendar': typeof CalendarRoute
+  '/calling-planning': typeof CallingPlanningRoute
+  '/dashboard': typeof DashboardRoute
+  '/events': typeof EventsRoute
   '/login': typeof LoginRoute
+  '/meeting-cancellations': typeof MeetingCancellationsRoute
+  '/meeting-planning': typeof MeetingPlanningRoute
+  '/meeting-reminder-email': typeof MeetingReminderEmailRoute
+  '/meeting-schedule': typeof MeetingScheduleRoute
+  '/music': typeof MusicRoute
+  '/rabnm-planning': typeof RabnmPlanningRoute
+  '/reminders': typeof RemindersRoute
+  '/rotations': typeof RotationsRoute
+  '/teaching-calendar': typeof TeachingCalendarRoute
+  '/ward-events': typeof WardEventsRoute
+  '/ym-yw-lessons': typeof YmYwLessonsRoute
+  '/youth-activity-cancellations': typeof YouthActivityCancellationsRoute
+  '/youth-activity-planning': typeof YouthActivityPlanningRoute
+  '/youth-teaching-planning': typeof YouthTeachingPlanningRoute
+  '/admin/$table': typeof AdminTableRoute
+  '/admin/archived-people': typeof AdminArchivedPeopleRoute
+  '/admin/calling-features': typeof AdminCallingFeaturesRoute
+  '/admin/feature-callings': typeof AdminFeatureCallingsRoute
+  '/admin/meeting-templates': typeof AdminMeetingTemplatesRoute
+  '/admin/merge-people': typeof AdminMergePeopleRoute
+  '/admin/person-callings': typeof AdminPersonCallingsRoute
+  '/admin/verify-logins': typeof AdminVerifyLoginsRoute
+  '/announcements/grid': typeof AnnouncementsGridRoute
   '/announcements/public': typeof AnnouncementsPublicRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/confirm': typeof AuthConfirmRoute
   '/auth/request-access': typeof AuthRequestAccessRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/update-password': typeof AuthUpdatePasswordRoute
+  '/callings/$id': typeof CallingsIdRoute
+  '/meetings/new': typeof MeetingsNewRoute
+  '/speaker-prayer-history/$category': typeof SpeakerPrayerHistoryCategoryRoute
   '/submit/agenda-item': typeof SubmitAgendaItemRoute
+  '/submit/announcement': typeof SubmitAnnouncementRoute
+  '/submit/reminder': typeof SubmitReminderRoute
+  '/youth-activities/$view': typeof YouthActivitiesViewRoute
+  '/admin/': typeof AdminIndexRoute
+  '/announcements/': typeof AnnouncementsIndexRoute
+  '/callings/': typeof CallingsIndexRoute
+  '/speaker-prayer-history/': typeof SpeakerPrayerHistoryIndexRoute
+  '/submit/': typeof SubmitIndexRoute
+  '/youth-activities/': typeof YouthActivitiesIndexRoute
+  '/announcements/$id/edit': typeof AnnouncementsIdEditRoute
+  '/api/cron/sweep-announcements': typeof ApiCronSweepAnnouncementsRoute
   '/meetings/$id/archived': typeof MeetingsIdArchivedRoute
   '/meetings/$id/conducting': typeof MeetingsIdConductingRoute
   '/meetings/$id/planning': typeof MeetingsIdPlanningRoute
   '/meetings/$id/public': typeof MeetingsIdPublicRoute
+  '/meetings/$id/template': typeof MeetingsIdTemplateRoute
+  '/reminders/$id/edit': typeof RemindersIdEditRoute
+  '/youth-activities/manage/classes': typeof YouthActivitiesManageClassesRoute
+  '/youth-activities/manage/rotations': typeof YouthActivitiesManageRotationsRoute
   '/meetings/$id/': typeof MeetingsIdIndexRoute
+  '/youth-activities/manage/': typeof YouthActivitiesManageIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/adult-teaching-lessons': typeof AdultTeachingLessonsRoute
+  '/adult-teaching-planning': typeof AdultTeachingPlanningRoute
   '/calendar': typeof CalendarRoute
+  '/calling-planning': typeof CallingPlanningRoute
+  '/dashboard': typeof DashboardRoute
+  '/events': typeof EventsRoute
   '/login': typeof LoginRoute
+  '/meeting-cancellations': typeof MeetingCancellationsRoute
+  '/meeting-planning': typeof MeetingPlanningRoute
+  '/meeting-reminder-email': typeof MeetingReminderEmailRoute
+  '/meeting-schedule': typeof MeetingScheduleRoute
+  '/music': typeof MusicRoute
+  '/rabnm-planning': typeof RabnmPlanningRoute
+  '/reminders': typeof RemindersRoute
+  '/rotations': typeof RotationsRoute
+  '/teaching-calendar': typeof TeachingCalendarRoute
+  '/ward-events': typeof WardEventsRoute
+  '/ym-yw-lessons': typeof YmYwLessonsRoute
+  '/youth-activity-cancellations': typeof YouthActivityCancellationsRoute
+  '/youth-activity-planning': typeof YouthActivityPlanningRoute
+  '/youth-teaching-planning': typeof YouthTeachingPlanningRoute
+  '/admin/$table': typeof AdminTableRoute
+  '/admin/archived-people': typeof AdminArchivedPeopleRoute
+  '/admin/calling-features': typeof AdminCallingFeaturesRoute
+  '/admin/feature-callings': typeof AdminFeatureCallingsRoute
+  '/admin/meeting-templates': typeof AdminMeetingTemplatesRoute
+  '/admin/merge-people': typeof AdminMergePeopleRoute
+  '/admin/person-callings': typeof AdminPersonCallingsRoute
+  '/admin/verify-logins': typeof AdminVerifyLoginsRoute
+  '/announcements/grid': typeof AnnouncementsGridRoute
   '/announcements/public': typeof AnnouncementsPublicRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/confirm': typeof AuthConfirmRoute
   '/auth/request-access': typeof AuthRequestAccessRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/update-password': typeof AuthUpdatePasswordRoute
+  '/callings/$id': typeof CallingsIdRoute
+  '/meetings/new': typeof MeetingsNewRoute
+  '/speaker-prayer-history/$category': typeof SpeakerPrayerHistoryCategoryRoute
   '/submit/agenda-item': typeof SubmitAgendaItemRoute
+  '/submit/announcement': typeof SubmitAnnouncementRoute
+  '/submit/reminder': typeof SubmitReminderRoute
+  '/youth-activities/$view': typeof YouthActivitiesViewRoute
+  '/admin': typeof AdminIndexRoute
+  '/announcements': typeof AnnouncementsIndexRoute
+  '/callings': typeof CallingsIndexRoute
+  '/speaker-prayer-history': typeof SpeakerPrayerHistoryIndexRoute
+  '/submit': typeof SubmitIndexRoute
+  '/youth-activities': typeof YouthActivitiesIndexRoute
+  '/announcements/$id/edit': typeof AnnouncementsIdEditRoute
+  '/api/cron/sweep-announcements': typeof ApiCronSweepAnnouncementsRoute
   '/meetings/$id/archived': typeof MeetingsIdArchivedRoute
   '/meetings/$id/conducting': typeof MeetingsIdConductingRoute
   '/meetings/$id/planning': typeof MeetingsIdPlanningRoute
   '/meetings/$id/public': typeof MeetingsIdPublicRoute
+  '/meetings/$id/template': typeof MeetingsIdTemplateRoute
+  '/reminders/$id/edit': typeof RemindersIdEditRoute
+  '/youth-activities/manage/classes': typeof YouthActivitiesManageClassesRoute
+  '/youth-activities/manage/rotations': typeof YouthActivitiesManageRotationsRoute
   '/meetings/$id': typeof MeetingsIdIndexRoute
+  '/youth-activities/manage': typeof YouthActivitiesManageIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/adult-teaching-lessons': typeof AdultTeachingLessonsRoute
+  '/adult-teaching-planning': typeof AdultTeachingPlanningRoute
   '/calendar': typeof CalendarRoute
+  '/calling-planning': typeof CallingPlanningRoute
+  '/dashboard': typeof DashboardRoute
+  '/events': typeof EventsRoute
   '/login': typeof LoginRoute
+  '/meeting-cancellations': typeof MeetingCancellationsRoute
+  '/meeting-planning': typeof MeetingPlanningRoute
+  '/meeting-reminder-email': typeof MeetingReminderEmailRoute
+  '/meeting-schedule': typeof MeetingScheduleRoute
+  '/music': typeof MusicRoute
+  '/rabnm-planning': typeof RabnmPlanningRoute
+  '/reminders': typeof RemindersRoute
+  '/rotations': typeof RotationsRoute
+  '/teaching-calendar': typeof TeachingCalendarRoute
+  '/ward-events': typeof WardEventsRoute
+  '/ym-yw-lessons': typeof YmYwLessonsRoute
+  '/youth-activity-cancellations': typeof YouthActivityCancellationsRoute
+  '/youth-activity-planning': typeof YouthActivityPlanningRoute
+  '/youth-teaching-planning': typeof YouthTeachingPlanningRoute
+  '/admin/$table': typeof AdminTableRoute
+  '/admin/archived-people': typeof AdminArchivedPeopleRoute
+  '/admin/calling-features': typeof AdminCallingFeaturesRoute
+  '/admin/feature-callings': typeof AdminFeatureCallingsRoute
+  '/admin/meeting-templates': typeof AdminMeetingTemplatesRoute
+  '/admin/merge-people': typeof AdminMergePeopleRoute
+  '/admin/person-callings': typeof AdminPersonCallingsRoute
+  '/admin/verify-logins': typeof AdminVerifyLoginsRoute
+  '/announcements/grid': typeof AnnouncementsGridRoute
   '/announcements/public': typeof AnnouncementsPublicRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/confirm': typeof AuthConfirmRoute
   '/auth/request-access': typeof AuthRequestAccessRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/update-password': typeof AuthUpdatePasswordRoute
+  '/callings/$id': typeof CallingsIdRoute
+  '/meetings/new': typeof MeetingsNewRoute
+  '/speaker-prayer-history/$category': typeof SpeakerPrayerHistoryCategoryRoute
   '/submit/agenda-item': typeof SubmitAgendaItemRoute
+  '/submit/announcement': typeof SubmitAnnouncementRoute
+  '/submit/reminder': typeof SubmitReminderRoute
+  '/youth-activities/$view': typeof YouthActivitiesViewRoute
+  '/admin/': typeof AdminIndexRoute
+  '/announcements/': typeof AnnouncementsIndexRoute
+  '/callings/': typeof CallingsIndexRoute
+  '/speaker-prayer-history/': typeof SpeakerPrayerHistoryIndexRoute
+  '/submit/': typeof SubmitIndexRoute
+  '/youth-activities/': typeof YouthActivitiesIndexRoute
+  '/announcements_/$id/edit': typeof AnnouncementsIdEditRoute
+  '/api/cron/sweep-announcements': typeof ApiCronSweepAnnouncementsRoute
   '/meetings/$id/archived': typeof MeetingsIdArchivedRoute
   '/meetings/$id/conducting': typeof MeetingsIdConductingRoute
   '/meetings/$id/planning': typeof MeetingsIdPlanningRoute
   '/meetings/$id/public': typeof MeetingsIdPublicRoute
+  '/meetings/$id/template': typeof MeetingsIdTemplateRoute
+  '/reminders_/$id/edit': typeof RemindersIdEditRoute
+  '/youth-activities/manage/classes': typeof YouthActivitiesManageClassesRoute
+  '/youth-activities/manage/rotations': typeof YouthActivitiesManageRotationsRoute
   '/meetings/$id/': typeof MeetingsIdIndexRoute
+  '/youth-activities/manage/': typeof YouthActivitiesManageIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/adult-teaching-lessons'
+    | '/adult-teaching-planning'
     | '/calendar'
+    | '/calling-planning'
+    | '/dashboard'
+    | '/events'
     | '/login'
+    | '/meeting-cancellations'
+    | '/meeting-planning'
+    | '/meeting-reminder-email'
+    | '/meeting-schedule'
+    | '/music'
+    | '/rabnm-planning'
+    | '/reminders'
+    | '/rotations'
+    | '/teaching-calendar'
+    | '/ward-events'
+    | '/ym-yw-lessons'
+    | '/youth-activity-cancellations'
+    | '/youth-activity-planning'
+    | '/youth-teaching-planning'
+    | '/admin/$table'
+    | '/admin/archived-people'
+    | '/admin/calling-features'
+    | '/admin/feature-callings'
+    | '/admin/meeting-templates'
+    | '/admin/merge-people'
+    | '/admin/person-callings'
+    | '/admin/verify-logins'
+    | '/announcements/grid'
     | '/announcements/public'
     | '/auth/callback'
     | '/auth/confirm'
     | '/auth/request-access'
     | '/auth/reset-password'
     | '/auth/update-password'
+    | '/callings/$id'
+    | '/meetings/new'
+    | '/speaker-prayer-history/$category'
     | '/submit/agenda-item'
+    | '/submit/announcement'
+    | '/submit/reminder'
+    | '/youth-activities/$view'
+    | '/admin/'
+    | '/announcements/'
+    | '/callings/'
+    | '/speaker-prayer-history/'
+    | '/submit/'
+    | '/youth-activities/'
+    | '/announcements/$id/edit'
+    | '/api/cron/sweep-announcements'
     | '/meetings/$id/archived'
     | '/meetings/$id/conducting'
     | '/meetings/$id/planning'
     | '/meetings/$id/public'
+    | '/meetings/$id/template'
+    | '/reminders/$id/edit'
+    | '/youth-activities/manage/classes'
+    | '/youth-activities/manage/rotations'
     | '/meetings/$id/'
+    | '/youth-activities/manage/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/adult-teaching-lessons'
+    | '/adult-teaching-planning'
     | '/calendar'
+    | '/calling-planning'
+    | '/dashboard'
+    | '/events'
     | '/login'
+    | '/meeting-cancellations'
+    | '/meeting-planning'
+    | '/meeting-reminder-email'
+    | '/meeting-schedule'
+    | '/music'
+    | '/rabnm-planning'
+    | '/reminders'
+    | '/rotations'
+    | '/teaching-calendar'
+    | '/ward-events'
+    | '/ym-yw-lessons'
+    | '/youth-activity-cancellations'
+    | '/youth-activity-planning'
+    | '/youth-teaching-planning'
+    | '/admin/$table'
+    | '/admin/archived-people'
+    | '/admin/calling-features'
+    | '/admin/feature-callings'
+    | '/admin/meeting-templates'
+    | '/admin/merge-people'
+    | '/admin/person-callings'
+    | '/admin/verify-logins'
+    | '/announcements/grid'
     | '/announcements/public'
     | '/auth/callback'
     | '/auth/confirm'
     | '/auth/request-access'
     | '/auth/reset-password'
     | '/auth/update-password'
+    | '/callings/$id'
+    | '/meetings/new'
+    | '/speaker-prayer-history/$category'
     | '/submit/agenda-item'
+    | '/submit/announcement'
+    | '/submit/reminder'
+    | '/youth-activities/$view'
+    | '/admin'
+    | '/announcements'
+    | '/callings'
+    | '/speaker-prayer-history'
+    | '/submit'
+    | '/youth-activities'
+    | '/announcements/$id/edit'
+    | '/api/cron/sweep-announcements'
     | '/meetings/$id/archived'
     | '/meetings/$id/conducting'
     | '/meetings/$id/planning'
     | '/meetings/$id/public'
+    | '/meetings/$id/template'
+    | '/reminders/$id/edit'
+    | '/youth-activities/manage/classes'
+    | '/youth-activities/manage/rotations'
     | '/meetings/$id'
+    | '/youth-activities/manage'
   id:
     | '__root__'
     | '/'
+    | '/adult-teaching-lessons'
+    | '/adult-teaching-planning'
     | '/calendar'
+    | '/calling-planning'
+    | '/dashboard'
+    | '/events'
     | '/login'
+    | '/meeting-cancellations'
+    | '/meeting-planning'
+    | '/meeting-reminder-email'
+    | '/meeting-schedule'
+    | '/music'
+    | '/rabnm-planning'
+    | '/reminders'
+    | '/rotations'
+    | '/teaching-calendar'
+    | '/ward-events'
+    | '/ym-yw-lessons'
+    | '/youth-activity-cancellations'
+    | '/youth-activity-planning'
+    | '/youth-teaching-planning'
+    | '/admin/$table'
+    | '/admin/archived-people'
+    | '/admin/calling-features'
+    | '/admin/feature-callings'
+    | '/admin/meeting-templates'
+    | '/admin/merge-people'
+    | '/admin/person-callings'
+    | '/admin/verify-logins'
+    | '/announcements/grid'
     | '/announcements/public'
     | '/auth/callback'
     | '/auth/confirm'
     | '/auth/request-access'
     | '/auth/reset-password'
     | '/auth/update-password'
+    | '/callings/$id'
+    | '/meetings/new'
+    | '/speaker-prayer-history/$category'
     | '/submit/agenda-item'
+    | '/submit/announcement'
+    | '/submit/reminder'
+    | '/youth-activities/$view'
+    | '/admin/'
+    | '/announcements/'
+    | '/callings/'
+    | '/speaker-prayer-history/'
+    | '/submit/'
+    | '/youth-activities/'
+    | '/announcements_/$id/edit'
+    | '/api/cron/sweep-announcements'
     | '/meetings/$id/archived'
     | '/meetings/$id/conducting'
     | '/meetings/$id/planning'
     | '/meetings/$id/public'
+    | '/meetings/$id/template'
+    | '/reminders_/$id/edit'
+    | '/youth-activities/manage/classes'
+    | '/youth-activities/manage/rotations'
     | '/meetings/$id/'
+    | '/youth-activities/manage/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AdultTeachingLessonsRoute: typeof AdultTeachingLessonsRoute
+  AdultTeachingPlanningRoute: typeof AdultTeachingPlanningRoute
   CalendarRoute: typeof CalendarRoute
+  CallingPlanningRoute: typeof CallingPlanningRoute
+  DashboardRoute: typeof DashboardRoute
+  EventsRoute: typeof EventsRoute
   LoginRoute: typeof LoginRoute
+  MeetingCancellationsRoute: typeof MeetingCancellationsRoute
+  MeetingPlanningRoute: typeof MeetingPlanningRoute
+  MeetingReminderEmailRoute: typeof MeetingReminderEmailRoute
+  MeetingScheduleRoute: typeof MeetingScheduleRoute
+  MusicRoute: typeof MusicRoute
+  RabnmPlanningRoute: typeof RabnmPlanningRoute
+  RemindersRoute: typeof RemindersRoute
+  RotationsRoute: typeof RotationsRoute
+  TeachingCalendarRoute: typeof TeachingCalendarRoute
+  WardEventsRoute: typeof WardEventsRoute
+  YmYwLessonsRoute: typeof YmYwLessonsRoute
+  YouthActivityCancellationsRoute: typeof YouthActivityCancellationsRoute
+  YouthActivityPlanningRoute: typeof YouthActivityPlanningRoute
+  YouthTeachingPlanningRoute: typeof YouthTeachingPlanningRoute
+  AdminTableRoute: typeof AdminTableRoute
+  AdminArchivedPeopleRoute: typeof AdminArchivedPeopleRoute
+  AdminCallingFeaturesRoute: typeof AdminCallingFeaturesRoute
+  AdminFeatureCallingsRoute: typeof AdminFeatureCallingsRoute
+  AdminMeetingTemplatesRoute: typeof AdminMeetingTemplatesRoute
+  AdminMergePeopleRoute: typeof AdminMergePeopleRoute
+  AdminPersonCallingsRoute: typeof AdminPersonCallingsRoute
+  AdminVerifyLoginsRoute: typeof AdminVerifyLoginsRoute
+  AnnouncementsGridRoute: typeof AnnouncementsGridRoute
   AnnouncementsPublicRoute: typeof AnnouncementsPublicRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   AuthConfirmRoute: typeof AuthConfirmRoute
   AuthRequestAccessRoute: typeof AuthRequestAccessRoute
   AuthResetPasswordRoute: typeof AuthResetPasswordRoute
   AuthUpdatePasswordRoute: typeof AuthUpdatePasswordRoute
+  CallingsIdRoute: typeof CallingsIdRoute
+  MeetingsNewRoute: typeof MeetingsNewRoute
+  SpeakerPrayerHistoryCategoryRoute: typeof SpeakerPrayerHistoryCategoryRoute
   SubmitAgendaItemRoute: typeof SubmitAgendaItemRoute
+  SubmitAnnouncementRoute: typeof SubmitAnnouncementRoute
+  SubmitReminderRoute: typeof SubmitReminderRoute
+  YouthActivitiesViewRoute: typeof YouthActivitiesViewRoute
+  AdminIndexRoute: typeof AdminIndexRoute
+  AnnouncementsIndexRoute: typeof AnnouncementsIndexRoute
+  CallingsIndexRoute: typeof CallingsIndexRoute
+  SpeakerPrayerHistoryIndexRoute: typeof SpeakerPrayerHistoryIndexRoute
+  SubmitIndexRoute: typeof SubmitIndexRoute
+  YouthActivitiesIndexRoute: typeof YouthActivitiesIndexRoute
+  AnnouncementsIdEditRoute: typeof AnnouncementsIdEditRoute
+  ApiCronSweepAnnouncementsRoute: typeof ApiCronSweepAnnouncementsRoute
   MeetingsIdArchivedRoute: typeof MeetingsIdArchivedRoute
   MeetingsIdConductingRoute: typeof MeetingsIdConductingRoute
   MeetingsIdPlanningRoute: typeof MeetingsIdPlanningRoute
   MeetingsIdPublicRoute: typeof MeetingsIdPublicRoute
+  MeetingsIdTemplateRoute: typeof MeetingsIdTemplateRoute
+  RemindersIdEditRoute: typeof RemindersIdEditRoute
+  YouthActivitiesManageClassesRoute: typeof YouthActivitiesManageClassesRoute
+  YouthActivitiesManageRotationsRoute: typeof YouthActivitiesManageRotationsRoute
   MeetingsIdIndexRoute: typeof MeetingsIdIndexRoute
+  YouthActivitiesManageIndexRoute: typeof YouthActivitiesManageIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -234,6 +852,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/adult-teaching-lessons': {
+      id: '/adult-teaching-lessons'
+      path: '/adult-teaching-lessons'
+      fullPath: '/adult-teaching-lessons'
+      preLoaderRoute: typeof AdultTeachingLessonsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/adult-teaching-planning': {
+      id: '/adult-teaching-planning'
+      path: '/adult-teaching-planning'
+      fullPath: '/adult-teaching-planning'
+      preLoaderRoute: typeof AdultTeachingPlanningRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/calendar': {
       id: '/calendar'
       path: '/calendar'
@@ -241,11 +873,207 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CalendarRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/calling-planning': {
+      id: '/calling-planning'
+      path: '/calling-planning'
+      fullPath: '/calling-planning'
+      preLoaderRoute: typeof CallingPlanningRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dashboard': {
+      id: '/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof DashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/events': {
+      id: '/events'
+      path: '/events'
+      fullPath: '/events'
+      preLoaderRoute: typeof EventsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/login': {
       id: '/login'
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/meeting-cancellations': {
+      id: '/meeting-cancellations'
+      path: '/meeting-cancellations'
+      fullPath: '/meeting-cancellations'
+      preLoaderRoute: typeof MeetingCancellationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/meeting-planning': {
+      id: '/meeting-planning'
+      path: '/meeting-planning'
+      fullPath: '/meeting-planning'
+      preLoaderRoute: typeof MeetingPlanningRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/meeting-reminder-email': {
+      id: '/meeting-reminder-email'
+      path: '/meeting-reminder-email'
+      fullPath: '/meeting-reminder-email'
+      preLoaderRoute: typeof MeetingReminderEmailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/meeting-schedule': {
+      id: '/meeting-schedule'
+      path: '/meeting-schedule'
+      fullPath: '/meeting-schedule'
+      preLoaderRoute: typeof MeetingScheduleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/music': {
+      id: '/music'
+      path: '/music'
+      fullPath: '/music'
+      preLoaderRoute: typeof MusicRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/rabnm-planning': {
+      id: '/rabnm-planning'
+      path: '/rabnm-planning'
+      fullPath: '/rabnm-planning'
+      preLoaderRoute: typeof RabnmPlanningRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reminders': {
+      id: '/reminders'
+      path: '/reminders'
+      fullPath: '/reminders'
+      preLoaderRoute: typeof RemindersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/rotations': {
+      id: '/rotations'
+      path: '/rotations'
+      fullPath: '/rotations'
+      preLoaderRoute: typeof RotationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/teaching-calendar': {
+      id: '/teaching-calendar'
+      path: '/teaching-calendar'
+      fullPath: '/teaching-calendar'
+      preLoaderRoute: typeof TeachingCalendarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ward-events': {
+      id: '/ward-events'
+      path: '/ward-events'
+      fullPath: '/ward-events'
+      preLoaderRoute: typeof WardEventsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ym-yw-lessons': {
+      id: '/ym-yw-lessons'
+      path: '/ym-yw-lessons'
+      fullPath: '/ym-yw-lessons'
+      preLoaderRoute: typeof YmYwLessonsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/youth-activity-cancellations': {
+      id: '/youth-activity-cancellations'
+      path: '/youth-activity-cancellations'
+      fullPath: '/youth-activity-cancellations'
+      preLoaderRoute: typeof YouthActivityCancellationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/youth-activity-planning': {
+      id: '/youth-activity-planning'
+      path: '/youth-activity-planning'
+      fullPath: '/youth-activity-planning'
+      preLoaderRoute: typeof YouthActivityPlanningRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/youth-teaching-planning': {
+      id: '/youth-teaching-planning'
+      path: '/youth-teaching-planning'
+      fullPath: '/youth-teaching-planning'
+      preLoaderRoute: typeof YouthTeachingPlanningRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/': {
+      id: '/admin/'
+      path: '/admin'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/$table': {
+      id: '/admin/$table'
+      path: '/admin/$table'
+      fullPath: '/admin/$table'
+      preLoaderRoute: typeof AdminTableRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/archived-people': {
+      id: '/admin/archived-people'
+      path: '/admin/archived-people'
+      fullPath: '/admin/archived-people'
+      preLoaderRoute: typeof AdminArchivedPeopleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/calling-features': {
+      id: '/admin/calling-features'
+      path: '/admin/calling-features'
+      fullPath: '/admin/calling-features'
+      preLoaderRoute: typeof AdminCallingFeaturesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/feature-callings': {
+      id: '/admin/feature-callings'
+      path: '/admin/feature-callings'
+      fullPath: '/admin/feature-callings'
+      preLoaderRoute: typeof AdminFeatureCallingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/meeting-templates': {
+      id: '/admin/meeting-templates'
+      path: '/admin/meeting-templates'
+      fullPath: '/admin/meeting-templates'
+      preLoaderRoute: typeof AdminMeetingTemplatesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/merge-people': {
+      id: '/admin/merge-people'
+      path: '/admin/merge-people'
+      fullPath: '/admin/merge-people'
+      preLoaderRoute: typeof AdminMergePeopleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/person-callings': {
+      id: '/admin/person-callings'
+      path: '/admin/person-callings'
+      fullPath: '/admin/person-callings'
+      preLoaderRoute: typeof AdminPersonCallingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/verify-logins': {
+      id: '/admin/verify-logins'
+      path: '/admin/verify-logins'
+      fullPath: '/admin/verify-logins'
+      preLoaderRoute: typeof AdminVerifyLoginsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/announcements/': {
+      id: '/announcements/'
+      path: '/announcements'
+      fullPath: '/announcements/'
+      preLoaderRoute: typeof AnnouncementsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/announcements/grid': {
+      id: '/announcements/grid'
+      path: '/announcements/grid'
+      fullPath: '/announcements/grid'
+      preLoaderRoute: typeof AnnouncementsGridRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/announcements/public': {
@@ -290,11 +1118,95 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthUpdatePasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/callings/': {
+      id: '/callings/'
+      path: '/callings'
+      fullPath: '/callings/'
+      preLoaderRoute: typeof CallingsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/callings/$id': {
+      id: '/callings/$id'
+      path: '/callings/$id'
+      fullPath: '/callings/$id'
+      preLoaderRoute: typeof CallingsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/meetings/new': {
+      id: '/meetings/new'
+      path: '/meetings/new'
+      fullPath: '/meetings/new'
+      preLoaderRoute: typeof MeetingsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/speaker-prayer-history/': {
+      id: '/speaker-prayer-history/'
+      path: '/speaker-prayer-history'
+      fullPath: '/speaker-prayer-history/'
+      preLoaderRoute: typeof SpeakerPrayerHistoryIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/speaker-prayer-history/$category': {
+      id: '/speaker-prayer-history/$category'
+      path: '/speaker-prayer-history/$category'
+      fullPath: '/speaker-prayer-history/$category'
+      preLoaderRoute: typeof SpeakerPrayerHistoryCategoryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/submit/': {
+      id: '/submit/'
+      path: '/submit'
+      fullPath: '/submit/'
+      preLoaderRoute: typeof SubmitIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/submit/agenda-item': {
       id: '/submit/agenda-item'
       path: '/submit/agenda-item'
       fullPath: '/submit/agenda-item'
       preLoaderRoute: typeof SubmitAgendaItemRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/submit/announcement': {
+      id: '/submit/announcement'
+      path: '/submit/announcement'
+      fullPath: '/submit/announcement'
+      preLoaderRoute: typeof SubmitAnnouncementRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/submit/reminder': {
+      id: '/submit/reminder'
+      path: '/submit/reminder'
+      fullPath: '/submit/reminder'
+      preLoaderRoute: typeof SubmitReminderRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/youth-activities/': {
+      id: '/youth-activities/'
+      path: '/youth-activities'
+      fullPath: '/youth-activities/'
+      preLoaderRoute: typeof YouthActivitiesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/youth-activities/$view': {
+      id: '/youth-activities/$view'
+      path: '/youth-activities/$view'
+      fullPath: '/youth-activities/$view'
+      preLoaderRoute: typeof YouthActivitiesViewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/announcements_/$id/edit': {
+      id: '/announcements_/$id/edit'
+      path: '/announcements/$id/edit'
+      fullPath: '/announcements/$id/edit'
+      preLoaderRoute: typeof AnnouncementsIdEditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/cron/sweep-announcements': {
+      id: '/api/cron/sweep-announcements'
+      path: '/api/cron/sweep-announcements'
+      fullPath: '/api/cron/sweep-announcements'
+      preLoaderRoute: typeof ApiCronSweepAnnouncementsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/meetings/$id/': {
@@ -332,25 +1244,107 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MeetingsIdPublicRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/meetings/$id/template': {
+      id: '/meetings/$id/template'
+      path: '/meetings/$id/template'
+      fullPath: '/meetings/$id/template'
+      preLoaderRoute: typeof MeetingsIdTemplateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reminders_/$id/edit': {
+      id: '/reminders_/$id/edit'
+      path: '/reminders/$id/edit'
+      fullPath: '/reminders/$id/edit'
+      preLoaderRoute: typeof RemindersIdEditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/youth-activities/manage/': {
+      id: '/youth-activities/manage/'
+      path: '/youth-activities/manage'
+      fullPath: '/youth-activities/manage/'
+      preLoaderRoute: typeof YouthActivitiesManageIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/youth-activities/manage/classes': {
+      id: '/youth-activities/manage/classes'
+      path: '/youth-activities/manage/classes'
+      fullPath: '/youth-activities/manage/classes'
+      preLoaderRoute: typeof YouthActivitiesManageClassesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/youth-activities/manage/rotations': {
+      id: '/youth-activities/manage/rotations'
+      path: '/youth-activities/manage/rotations'
+      fullPath: '/youth-activities/manage/rotations'
+      preLoaderRoute: typeof YouthActivitiesManageRotationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AdultTeachingLessonsRoute: AdultTeachingLessonsRoute,
+  AdultTeachingPlanningRoute: AdultTeachingPlanningRoute,
   CalendarRoute: CalendarRoute,
+  CallingPlanningRoute: CallingPlanningRoute,
+  DashboardRoute: DashboardRoute,
+  EventsRoute: EventsRoute,
   LoginRoute: LoginRoute,
+  MeetingCancellationsRoute: MeetingCancellationsRoute,
+  MeetingPlanningRoute: MeetingPlanningRoute,
+  MeetingReminderEmailRoute: MeetingReminderEmailRoute,
+  MeetingScheduleRoute: MeetingScheduleRoute,
+  MusicRoute: MusicRoute,
+  RabnmPlanningRoute: RabnmPlanningRoute,
+  RemindersRoute: RemindersRoute,
+  RotationsRoute: RotationsRoute,
+  TeachingCalendarRoute: TeachingCalendarRoute,
+  WardEventsRoute: WardEventsRoute,
+  YmYwLessonsRoute: YmYwLessonsRoute,
+  YouthActivityCancellationsRoute: YouthActivityCancellationsRoute,
+  YouthActivityPlanningRoute: YouthActivityPlanningRoute,
+  YouthTeachingPlanningRoute: YouthTeachingPlanningRoute,
+  AdminTableRoute: AdminTableRoute,
+  AdminArchivedPeopleRoute: AdminArchivedPeopleRoute,
+  AdminCallingFeaturesRoute: AdminCallingFeaturesRoute,
+  AdminFeatureCallingsRoute: AdminFeatureCallingsRoute,
+  AdminMeetingTemplatesRoute: AdminMeetingTemplatesRoute,
+  AdminMergePeopleRoute: AdminMergePeopleRoute,
+  AdminPersonCallingsRoute: AdminPersonCallingsRoute,
+  AdminVerifyLoginsRoute: AdminVerifyLoginsRoute,
+  AnnouncementsGridRoute: AnnouncementsGridRoute,
   AnnouncementsPublicRoute: AnnouncementsPublicRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   AuthConfirmRoute: AuthConfirmRoute,
   AuthRequestAccessRoute: AuthRequestAccessRoute,
   AuthResetPasswordRoute: AuthResetPasswordRoute,
   AuthUpdatePasswordRoute: AuthUpdatePasswordRoute,
+  CallingsIdRoute: CallingsIdRoute,
+  MeetingsNewRoute: MeetingsNewRoute,
+  SpeakerPrayerHistoryCategoryRoute: SpeakerPrayerHistoryCategoryRoute,
   SubmitAgendaItemRoute: SubmitAgendaItemRoute,
+  SubmitAnnouncementRoute: SubmitAnnouncementRoute,
+  SubmitReminderRoute: SubmitReminderRoute,
+  YouthActivitiesViewRoute: YouthActivitiesViewRoute,
+  AdminIndexRoute: AdminIndexRoute,
+  AnnouncementsIndexRoute: AnnouncementsIndexRoute,
+  CallingsIndexRoute: CallingsIndexRoute,
+  SpeakerPrayerHistoryIndexRoute: SpeakerPrayerHistoryIndexRoute,
+  SubmitIndexRoute: SubmitIndexRoute,
+  YouthActivitiesIndexRoute: YouthActivitiesIndexRoute,
+  AnnouncementsIdEditRoute: AnnouncementsIdEditRoute,
+  ApiCronSweepAnnouncementsRoute: ApiCronSweepAnnouncementsRoute,
   MeetingsIdArchivedRoute: MeetingsIdArchivedRoute,
   MeetingsIdConductingRoute: MeetingsIdConductingRoute,
   MeetingsIdPlanningRoute: MeetingsIdPlanningRoute,
   MeetingsIdPublicRoute: MeetingsIdPublicRoute,
+  MeetingsIdTemplateRoute: MeetingsIdTemplateRoute,
+  RemindersIdEditRoute: RemindersIdEditRoute,
+  YouthActivitiesManageClassesRoute: YouthActivitiesManageClassesRoute,
+  YouthActivitiesManageRotationsRoute: YouthActivitiesManageRotationsRoute,
   MeetingsIdIndexRoute: MeetingsIdIndexRoute,
+  YouthActivitiesManageIndexRoute: YouthActivitiesManageIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

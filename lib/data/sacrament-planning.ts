@@ -1,10 +1,3 @@
-import { readSacramentPlanningData } from "./sacrament-planning-read";
-import { createClient } from "@/lib/supabase/server";
-
-// NOTE: no generated Database types are wired up yet, so relation joins
-// below are handled with light `any` casts rather than strict typing.
-// A follow-up with `supabase gen types typescript` would clean this up.
-
 export interface PlanningInfo {
   special_format: string;
   ward_business: string | null;
@@ -86,9 +79,4 @@ export interface SacramentPlanningData {
   speakersYouth: SpeakerRow[];
   music: MusicRow[];
   rabnm: RabnmRow[];
-}
-
-
-export async function getSacramentPlanningData(meetingId: string): Promise<SacramentPlanningData> {
-  return readSacramentPlanningData(await createClient(), meetingId);
 }

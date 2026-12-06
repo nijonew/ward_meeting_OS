@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
-import { readPrivateMeeting } from "./private-meeting.server";
-import { editableAgendaFields } from "@/lib/data/agenda-form-fields";
+import { isMeetingId, readPrivateMeeting } from "./private-meeting.server";
+import { agendaFieldGroups, parseAgendaBaseline } from "@/lib/data/agenda-form-fields";
 import { writeAgendaGrid } from "@/lib/data/agenda-grid-write";
 import { readSacramentAgenda } from "./sacrament-agenda.server";
 import { resolveHymnTitle } from "@/lib/data/hymnal-shared";
@@ -12,6 +12,8 @@ import { writeProgramSpeaker } from "@/lib/data/program-speaker-write";
 import { readSacramentPlanningData } from "@/lib/data/sacrament-planning-read";
 import { readSacramentProgramItems } from "@/lib/data/sacrament-program-read";
 import { resolveProgramItems } from "@/lib/data/sacrament-program-shared";
+import { normalizeVisitingIdentity, type VisitorIdentity } from "./visitor-identity";
+import { isTemplateFormat } from "./template.shared";
 import { hasFeature } from "@/lib/supabase/session-user";
 
 const uuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
@@ -40,6 +42,7 @@ async function planningContext(id: string) {
     meetingTypeId: meeting.typeId,
     meeting: { title: meeting.title, date: meeting.date, cancelled: meeting.cancelled },
     canConduct: hasFeature(profile, "sacrament_conducting"),
+    canManageRabnm: hasFeature(profile, "sacrament_rabnm"),
   } as const;
 }
 
@@ -49,7 +52,7 @@ export const getMeetingPlanning = createServerFn({ method: "GET" })
     if (!id) return { status: "missing" } as const;
     const context = await planningContext(id);
     if (context.status !== "ready") return context;
-    const { supabase, meeting, canConduct, meetingTypeId } = context;
+    const { supabase, meeting, canConduct, canManageRabnm, meetingTypeId } = context;
     const [planning, items, people] = await Promise.all([
       readSacramentPlanningData(supabase, id),
       readSacramentProgramItems(supabase, id),
@@ -61,6 +64,8 @@ export const getMeetingPlanning = createServerFn({ method: "GET" })
       status: "ready",
       meeting,
       canConduct,
+      canManageRabnm,
+      specialFormat: planning.planning?.special_format ?? "standard",
       readyForPublic: planning.planning?.ready_for_public ?? false,
       program,
       agenda,
@@ -72,6 +77,54 @@ function readPlanningForm(form: FormData) {
   if (!(form instanceof FormData)) throw new Error("Expected a planning form.");
   return { form, id: readMeetingId(form.get("meeting_id")) };
 }
+
+export const saveSacramentMeetingFormat = createServerFn({ method: "POST" })
+  .validator((form: FormData) => {
+    const { id, form: fields } = readPlanningForm(form);
+    const format = fields.get("special_format");
+    if (!isTemplateFormat(format)) throw new Error("Choose a valid meeting format.");
+    return { id, format };
+  })
+  .handler(async ({ data: { id, format } }) => {
+    const context = await planningContext(id);
+    if (context.status !== "ready") return { error: "You can’t edit this meeting." };
+    const { error } = await context.supabase.rpc("apply_sacrament_meeting_format", { p_meeting_id: id, p_format: format });
+    return error ? { error: error.message } : { success: true };
+  });
+
+type VisitorEdit =
+  | { action: "add"; value: VisitorIdentity }
+  | { action: "edit"; visitorId: string; expected: VisitorIdentity; value: VisitorIdentity }
+  | { action: "remove"; visitorId: string; expected: VisitorIdentity };
+
+function isVisitorIdentity(input: VisitorIdentity) {
+  return input && (input.personId === null || isMeetingId(input.personId)) &&
+    (input.guestName === null || (typeof input.guestName === "string" && input.guestName.length <= 200));
+}
+
+export const changeSacramentVisitor = createServerFn({ method: "POST" })
+  .validator((input: { id: string; edit: VisitorEdit }) => {
+    if (!isMeetingId(input?.id) || !input.edit) throw new Error("Invalid visitor.");
+    const { edit } = input;
+    if (edit.action === "add" && isVisitorIdentity(edit.value)) return input;
+    if (edit.action === "edit" && isMeetingId(edit.visitorId) && isVisitorIdentity(edit.expected) && isVisitorIdentity(edit.value)) return input;
+    if (edit.action === "remove" && isMeetingId(edit.visitorId) && isVisitorIdentity(edit.expected)) return input;
+    throw new Error("Invalid visitor.");
+  })
+  .handler(async ({ data: { id, edit } }) => {
+    const context = await planningContext(id);
+    if (context.status !== "ready") return { error: "You can’t edit this meeting." };
+    const value = edit.action === "remove" ? null : normalizeVisitingIdentity(edit.value);
+    if (edit.action !== "remove" && !value) return { error: "Choose one person or enter a guest name." };
+    const { error } = await context.supabase.rpc("change_sacrament_visitor", {
+      p_meeting_id: id, p_action: edit.action,
+      ...(edit.action !== "add" && {
+        p_visitor_id: edit.visitorId, p_expected_person_id: edit.expected.personId, p_expected_guest_name: edit.expected.guestName,
+      }),
+      ...(value && { p_person_id: value.personId, p_guest_name: value.guestName }),
+    });
+    return error ? { error: error.message } : { success: true };
+  });
 
 export const saveMeetingPublication = createServerFn({ method: "POST" })
   .validator((form: FormData) => {
@@ -204,15 +257,20 @@ export const saveMeetingAgenda = createServerFn({ method: "POST" })
     const { supabase, userId, meetingTypeId } = context;
     const [planning, people] = await Promise.all([readSacramentPlanningData(supabase, id), readActivePeople(supabase)]);
     const agenda = await readSacramentAgenda(supabase, id, meetingTypeId, planning, people);
-    const allowed = new Set([...agenda.opening, ...agenda.closing].flatMap(editableAgendaFields));
+    const current = new Map([...agenda.opening, ...agenda.closing].flatMap(agendaFieldGroups).flatMap(Object.entries));
+    const baseline = parseAgendaBaseline(form.get("agenda_baseline"));
+    if (form.has("agenda_baseline") && !baseline) return { error: "The agenda changed. Reload it and try again." };
     const patch = new FormData();
     for (const [name, value] of form) {
-      if (name === "meeting_id") continue;
-      if (!allowed.has(name) || typeof value !== "string") return { error: "The agenda changed. Reload it and try again." };
+      if (name === "meeting_id" || name === "agenda_baseline") continue;
+      if (!current.has(name) || typeof value !== "string") return { error: "The agenda changed. Reload it and try again." };
+      if (baseline && baseline.get(name) !== current.get(name)) {
+        return { error: "Someone else changed this part of the agenda. Reload it before saving." };
+      }
       patch.append(name, value);
     }
 
-    return writeAgendaGrid(supabase, id, "sacrament_assignments", userId, patch, async (numbers) => {
+    return writeAgendaGrid(supabase, id, userId, patch, async (numbers) => {
       if (numbers.length === 0) return new Map();
       const { data, error } = await supabase.from("hymnal_songs").select("songbook, number, title");
       if (error) throw new Error("Could not load the hymnal.");

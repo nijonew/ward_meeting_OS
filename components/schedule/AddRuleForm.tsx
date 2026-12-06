@@ -1,7 +1,5 @@
-"use client";
-
 import { useActionState, useEffect } from "react";
-import type { ScheduleRule } from "@/lib/data/meeting-schedule";
+import type { ScheduleRule } from "@/lib/data/meeting-schedule-service";
 import { CadenceFields, CADENCE_SELECT_CLASS } from "@/components/schedule/CadenceFields";
 
 type FormResult = { success?: true; error?: string };

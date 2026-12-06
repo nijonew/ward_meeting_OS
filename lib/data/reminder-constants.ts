@@ -34,6 +34,12 @@ export const LEAD_TIME_UNITS = [
 
 export type LeadTimeUnit = (typeof LEAD_TIME_UNITS)[number]["value"];
 
+export function isAnnualReminderDate(month: number, day: number): boolean {
+  // A leap reference year allows February 29.
+  return Number.isInteger(month) && month >= 1 && month <= 12 &&
+    Number.isInteger(day) && day >= 1 && day <= new Date(Date.UTC(2000, month, 0)).getUTCDate();
+}
+
 export const MONTH_NAMES = [
   "January",
   "February",

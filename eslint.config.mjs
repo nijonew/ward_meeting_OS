@@ -1,11 +1,18 @@
 import oracles from "@tanstack/eslint-plugin-oracles";
 import { defineConfig, globalIgnores } from "eslint/config";
-import nextVitals from "eslint-config-next/core-web-vitals";
-import nextTs from "eslint-config-next/typescript";
+import reactHooks from "eslint-plugin-react-hooks";
+import tseslint from "typescript-eslint";
 
-const eslintConfig = defineConfig([
-  ...nextVitals,
-  ...nextTs,
+export default defineConfig([
+  tseslint.configs.recommended,
+  {
+    files: ["**/*.tsx", "**/*.ts"],
+    plugins: { "react-hooks": reactHooks },
+    rules: {
+      "react-hooks/rules-of-hooks": "error",
+      "react-hooks/exhaustive-deps": "warn",
+    },
+  },
   oracles.configs.recommended,
   oracles.configs.production,
   {
@@ -14,19 +21,12 @@ const eslintConfig = defineConfig([
     rules: { "oracle/probe-form": "error" },
   },
   {
-    files: ["src/routes/__root.tsx"],
-    rules: { "@next/next/no-head-element": "off" },
+    files: ["src/**/*.{ts,tsx}", "lib/**/*.ts", "components/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": ["error", {
+        patterns: [{ group: ["next", "next/**"], message: "Use the TanStack Start or Router API for this feature." }],
+      }],
+    },
   },
-  // Override default ignores of eslint-config-next.
-  globalIgnores([
-    // Default ignores of eslint-config-next:
-    ".next/**",
-    "out/**",
-    "build/**",
-    "next-env.d.ts",
-    "dist/**",
-    "src/routeTree.gen.ts",
-  ]),
+  globalIgnores(["dist/**", ".output/**", ".vercel/**", "src/routeTree.gen.ts"]),
 ]);
-
-export default eslintConfig;

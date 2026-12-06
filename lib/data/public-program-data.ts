@@ -62,14 +62,9 @@ export interface RawSacramentData {
 }
 
 /**
- * The actual row-level fetch, parameterized by which Supabase client
- * to use -- shared between the always-live path (the caller's own
- * cookie-based client) and the cached path below (a plain anon-key
- * client, required since `unstable_cache` can't call anything that
- * reads `cookies()`). Every query here is identical to what this file
- * always ran directly inside `getPublicSacramentView` before
- * 2026-11-14 -- only WHERE the client comes from changed, not what's
- * asked for.
+ * Reads program rows with the access granted to the caller's Supabase
+ * client. The server function chooses the session client for planners
+ * and the anonymous client for the public program.
  */
 export async function fetchRawSacramentData(
   meetingId: string,
@@ -96,6 +91,10 @@ export async function fetchRawSacramentData(
     supabase.from("sacrament_rabnm").select("id, detail").eq("meeting_id", meetingId).eq("type", "baby_blessing"),
   ]);
 
+  if ([formatRes, assignmentsRes, adultsRes, youthRes, musicRes, rabnmRes].some(({ error }) => error)) {
+    throw new Error("Could not load the Sacrament Meeting program.");
+  }
+
   const assignments = (assignmentsRes.data ?? []) as RawAssignment[];
   const adults = (adultsRes.data ?? []) as RawSpeaker[];
   const youth = (youthRes.data ?? []) as RawSpeaker[];
@@ -105,14 +104,14 @@ export async function fetchRawSacramentData(
   // Baby Blessing items can name more than one child -- fetch the
   // linked people separately, keyed by rabnm_id.
   const rabnmIds = rabnm.map((r) => r.id);
-  const rabnmPeopleRows =
+  const rabnmPeopleResult =
     rabnmIds.length > 0
-      ? ((await supabase.from("sacrament_rabnm_people").select("rabnm_id, person_id").in("rabnm_id", rabnmIds)).data ??
-        [])
-      : [];
+      ? await supabase.from("sacrament_rabnm_people").select("rabnm_id, person_id").in("rabnm_id", rabnmIds)
+      : null;
+  if (rabnmPeopleResult?.error) throw new Error("Could not load names for the baby blessings.");
 
   const rabnmPeopleByRabnmId = new Map<string, string[]>();
-  for (const row of rabnmPeopleRows as { rabnm_id: string; person_id: string }[]) {
+  for (const row of rabnmPeopleResult?.data ?? []) {
     const list = rabnmPeopleByRabnmId.get(row.rabnm_id) ?? [];
     list.push(row.person_id);
     rabnmPeopleByRabnmId.set(row.rabnm_id, list);
@@ -129,10 +128,12 @@ export async function fetchRawSacramentData(
   });
   rabnmPeopleByRabnmId.forEach((ids) => ids.forEach((id) => idSet.add(id)));
 
-  const { data: peopleRows } = await supabase.rpc("get_public_people_names", {
-    p_ids: Array.from(idSet),
-  });
-  const nameById = new Map(((peopleRows ?? []) as { id: string; name: string }[]).map((p) => [p.id, p.name]));
+  const peopleResult = idSet.size > 0
+    ? await supabase.rpc("get_public_people_names", { p_ids: Array.from(idSet) })
+    : null;
+  if (peopleResult?.error) throw new Error("Could not load names for the Sacrament Meeting program.");
+  const peopleRows = (peopleResult?.data ?? []) as { id: string; name: string }[];
+  const nameById = new Map(peopleRows.map((person) => [person.id, person.name]));
 
   return {
     specialFormat: (formatRes.data as string | null) ?? "standard",
@@ -147,12 +148,8 @@ export async function fetchRawSacramentData(
 }
 
 /**
- * Builds the finished `PublicSacramentView` from already-fetched raw
- * data -- the one place the actual program-assembly logic lives (item
- * order, hymn URLs, speaker/title resolution, Ward Business), shared
- * by both the live and cached entry points below so there's exactly
- * one implementation of this to ever get wrong, not two that could
- * quietly drift apart.
+ * Assembles the public program from the saved order, hymn links,
+ * speakers, assignments, and Ward Business rows.
  */
 export function assembleView(
   meeting: { title: string; date: string },

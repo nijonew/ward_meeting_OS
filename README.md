@@ -1,39 +1,22 @@
-# ward_meetings_announcements
-Configurable ward meeting management application
+# Ward OS
 
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+Run the TanStack Start app locally with Node 24 and npm 11.
 
-## Getting Started
-
-First, run the development server:
-
-```bash
+```sh
+npm ci
+cp .env.example .env.local
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Set `SUPABASE_URL` and `SUPABASE_ANON_KEY` to a test Supabase project. Set `APP_URL` to the address Vite prints if you’re testing email links. The optional settings in `.env.example` enable the announcement job and reminder emails.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```sh
+npm run test:start
+npm run test:oracles
+npm run typecheck
+npm run lint
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Run `npm run build` and `npm start` to serve the production build locally. Run `npm run test:vercel` to build and smoke-test the Vercel package. See the [migration guide](docs/tanstack-start-migration.md) for database migrations and deployment checks.
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+GitHub Actions runs the app checks and PostgreSQL fixtures on pull requests. To run every SQL fixture locally, use `bash scripts/test-sql.sh <disposable-postgres-database>`.

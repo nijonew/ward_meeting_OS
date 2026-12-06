@@ -2,11 +2,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { VisitingAuthorityRow } from "./visiting-authorities";
 
 export async function readVisitingAuthorities(supabase: SupabaseClient, meetingId: string): Promise<VisitingAuthorityRow[]> {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("sacrament_visiting_authorities")
     .select("id, person_id, guest_name, person:person_id(name)")
     .eq("meeting_id", meetingId)
-    .order("sort_order", { ascending: true });
+    .order("sort_order", { ascending: true }).order("id");
+  if (error) throw new Error("Could not load visiting authorities.");
 
   return ((data ?? []) as unknown as {
     id: string;

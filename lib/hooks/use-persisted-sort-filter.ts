@@ -1,5 +1,3 @@
-"use client";
-
 import { useEffect, useState } from "react";
 
 type SortDirection = "asc" | "desc";
@@ -116,7 +114,6 @@ export function usePersistedSortFilter<K extends string>(storageKey: string, use
     // into React state is exactly the legitimate useEffect case React's
     // own docs describe -- not the "derive state from a render" anti-
     // pattern react-hooks/set-state-in-effect otherwise warns about.
-    /* eslint-disable react-hooks/set-state-in-effect */
     const saved = loadState<K>(storageKey, userId);
     setSort(saved?.sort ?? null);
     const restored: FiltersState<K> = {};
@@ -126,7 +123,6 @@ export function usePersistedSortFilter<K extends string>(storageKey: string, use
     }
     setFilters(restored);
     setHasHydrated(true);
-    /* eslint-enable react-hooks/set-state-in-effect */
   }, [storageKey, userId]);
 
   useEffect(() => {

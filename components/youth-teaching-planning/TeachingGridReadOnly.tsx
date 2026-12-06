@@ -1,5 +1,5 @@
 import { DualScrollbar } from "@/components/DualScrollbar";
-import type { TeachingGridRow } from "@/lib/data/teaching-assignments";
+import type { TeachingGridRow } from "@/lib/data/teaching-grid-read";
 
 function formatDate(iso: string) {
   return new Date(`${iso}T00:00:00`).toLocaleDateString("en-US", {

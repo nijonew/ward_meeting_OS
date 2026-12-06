@@ -1,6 +1,3 @@
-"use client";
-
-import Link from "next/link";
 import { useEffect, useMemo, useReducer, useRef, useState, useTransition } from "react";
 import { ColumnFilterDropdown } from "@/components/ColumnFilterDropdown";
 import { ColumnResizeHandle } from "@/components/ColumnResizeHandle";
@@ -14,13 +11,11 @@ import {
   type SortingState,
 } from "@tanstack/react-table";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
-import type { ActivityView } from "@/lib/data/activity-views";
-import { fetchActivitiesForView } from "@/app/youth-activities/query-actions";
+import type { ActivityView } from "@/lib/data/activity-view-data";
 import { usePersistedSortFilter } from "@/lib/hooks/use-persisted-sort-filter";
 import { useResizableColumns } from "@/lib/hooks/use-resizable-columns";
 import { DualScrollbar } from "@/components/DualScrollbar";
 import { classesForCombinedGroup, COMBINED_GROUP_PATHS } from "@/lib/data/class-activities-shared";
-import { saveActivityGrid, deleteYouthActivity, addYouthActivity } from "@/app/youth-activities/actions";
 import type { YouthActivityRow } from "@/lib/data/youth-activities";
 
 /**
@@ -46,10 +41,12 @@ function DeleteActivityButton({
   activityId,
   label,
   warnShared = false,
+  remove,
 }: {
   activityId: string;
   label: string;
   warnShared?: boolean;
+  remove: ActivityTableActions["remove"];
 }) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -61,7 +58,7 @@ function DeleteActivityButton({
     if (!window.confirm(warning)) return;
     setError(null);
     startTransition(async () => {
-      const result = await deleteYouthActivity(activityId);
+      const result = await remove(activityId);
       if ("error" in result) setError(result.error);
     });
   };
@@ -102,7 +99,6 @@ type ColumnKey = (typeof ALL_COLUMNS)[number]["key"];
 type ResizableKey = ColumnKey | "confirmed" | "overwrite";
 
 const INPUT_CLASS = "w-full rounded border border-rule bg-paper px-2 py-1.5 text-xs text-ink";
-const initialSaveState: { error?: string; success?: boolean } = {};
 
 /** First-visit-only starting widths (px) -- see
  *  CallingPlanningGridForm's own 2026-11-28 comment for the full
@@ -469,8 +465,19 @@ function describeSaveOutcome(outcome: SaveOutcome | undefined, dirty: boolean): 
  *  scrollbar length, not layout) -- real heights are measured. */
 const ESTIMATED_ROW_HEIGHT = 72;
 
+export interface ActivityTableActions {
+  fetch: (view: ActivityView) => Promise<YouthActivityRow[]>;
+  add: (form: FormData) => Promise<{ success: true } | { error: string }>;
+  save: (form: FormData) => Promise<{ success?: boolean; error?: string }>;
+  remove: (id: string) => Promise<{ success: true } | { error: string }>;
+  push: (id: string) => Promise<{ success: true } | { error: string }>;
+}
+
 export function ActivitiesTable({
   activities: initialActivities,
+  actions,
+  cacheScope,
+  showEditLinks = true,
   view,
   showGroupColumn = true,
   showPlanningGroupColumn = false,
@@ -481,6 +488,9 @@ export function ActivitiesTable({
   userId,
 }: {
   activities: YouthActivityRow[];
+  actions: ActivityTableActions;
+  cacheScope?: string;
+  showEditLinks?: boolean;
   /** Which of the four read-only views this instance is showing -- the
    *  TanStack Query cache key, and what the refetch action resolves
    *  rows for. See lib/data/activity-views.ts. */
@@ -498,7 +508,7 @@ export function ActivitiesTable({
 }) {
   const { sort, setSort, filters, setFilters } = usePersistedSortFilter<ColumnKey>(storageKey, userId);
   const queryClient = useQueryClient();
-  const queryKey = useMemo(() => ["youth-activities", view] as const, [view]);
+  const queryKey = useMemo(() => ["youth-activities", view, cacheScope] as const, [view, cacheScope]);
 
   // The server render's own rows seed the cache, so first paint costs
   // what it did before. Flipping between Upcoming and the three
@@ -508,8 +518,9 @@ export function ActivitiesTable({
   // refetch deliberately skips those).
   const { data: activities = [], isFetching } = useQuery({
     queryKey,
-    queryFn: () => fetchActivitiesForView(view),
+    queryFn: () => actions.fetch(view),
     initialData: initialActivities,
+    refetchOnMount: !cacheScope,
   });
 
   // Pending, unsaved edits, keyed by row id. Controlled state rather
@@ -782,7 +793,7 @@ export function ActivitiesTable({
           fd.set(`${rowId}::notes`, merged.notes);
           fd.set(`${rowId}::confirmed`, merged.confirmed);
         }
-        existing = await saveActivityGrid(initialSaveState, fd);
+        existing = await actions.save(fd);
       }
 
       const insertedTempIds: string[] = [];
@@ -799,7 +810,7 @@ export function ActivitiesTable({
         fd.set("youth_lead", row.youth_lead ?? "");
         fd.set("advisor_lead", row.advisor_lead ?? "");
         fd.set("notes", merged.notes);
-        const result = await addYouthActivity(fd);
+        const result = await actions.add(fd);
         if ("error" in result) insertErrors.push(result.error);
         else insertedTempIds.push(tempId);
       }
@@ -1043,11 +1054,11 @@ export function ActivitiesTable({
                       New -- not yet saved
                     </span>
                   )}
-                  {!editable && (
+                  {!editable && showEditLinks && (
                     <div className="mt-1">
-                      <Link href={editHrefFor(row)} className="text-[11px] font-medium text-accent hover:underline">
+                      <a href={editHrefFor(row)} className="text-[11px] font-medium text-accent hover:underline">
                         Edit activity &rarr;
-                      </Link>
+                      </a>
                     </div>
                   )}
                 </td>
@@ -1101,7 +1112,7 @@ export function ActivitiesTable({
                     const targets = isPendingRow ? null : classesForCombinedGroup(row.group_name);
                     return (
                       <td className="px-2 py-1.5">
-                        {targets && <PushToClassesButton activityId={row.id} label={targets.join(", ")} />}
+                        {targets && <PushToClassesButton activityId={row.id} label={targets.join(", ")} push={actions.push} />}
                       </td>
                     );
                   })()}
@@ -1130,6 +1141,7 @@ export function ActivitiesTable({
                           activityId={realActivityId(row.id)}
                           label={row.title}
                           warnShared={realActivityId(row.id) !== row.id}
+                          remove={actions.remove}
                         />
                       )}
                     </div>

@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { TemplateElementRow, MeetingWithType, RoleAssignmentValue } from "./meeting-elements";
+import type { MeetingElement, TemplateElementRow, MeetingWithType, RoleAssignmentValue } from "./meeting-elements";
 
 function mapTemplateRow(row: {
   id: string;
@@ -56,18 +56,20 @@ export async function readTemplateElements(supabase: SupabaseClient, meetingType
     .eq("meeting_type_id", meetingTypeId);
   query = formatKey ? query.eq("format_key", formatKey) : query.is("format_key", null);
 
-  const { data } = await query.order("sort_order", { ascending: true });
+  const { data, error } = await query.order("sort_order", { ascending: true }).order("id");
+  if (error) throw new Error("Could not load the meeting template.");
   return (data ?? []).map(mapTemplateRow);
 }
 
 export async function readPlannedElements(supabase: SupabaseClient, meetingId: string): Promise<TemplateElementRow[]> {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("meeting_planned_elements")
     .select(
       "id, element_id, sort_order, slot_count, meeting_elements(key, label, resolution_kind, repeatable, max_slots)"
     )
     .eq("meeting_id", meetingId)
-    .order("sort_order", { ascending: true });
+    .order("sort_order", { ascending: true }).order("id");
+  if (error) throw new Error("Could not load the meeting agenda.");
 
   return (data ?? []).map(mapTemplateRow);
 }
@@ -86,4 +88,18 @@ export async function readRoleAssignments(
     result[row.role] = { assigned_to_id: row.assigned_to_id, guest_name: row.guest_name ?? null };
   }
   return result;
+}
+
+export async function readApplicableElements(supabase: SupabaseClient, meetingTypeId: string): Promise<MeetingElement[]> {
+  const { data, error } = await supabase
+    .from("meeting_element_types")
+    .select("meeting_elements(id, key, label, resolution_kind, repeatable, max_slots, sort_order)")
+    .eq("meeting_type_id", meetingTypeId);
+
+  if (error) throw new Error("Could not load the meeting elements.");
+  const elements = (data ?? [])
+    .map((row) => row.meeting_elements as unknown as (MeetingElement & { sort_order: number }) | null)
+    .filter((e): e is MeetingElement & { sort_order: number } => Boolean(e));
+
+  return elements.sort((a, b) => a.sort_order - b.sort_order);
 }

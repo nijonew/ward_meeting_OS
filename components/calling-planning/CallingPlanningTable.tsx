@@ -1,6 +1,4 @@
-"use client";
-
-import { useEffect, useMemo, useReducer, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   getCoreRowModel,
@@ -13,13 +11,6 @@ import {
 } from "@tanstack/react-table";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
 
-import {
-  saveCallingPlanningGrid,
-  deleteCallingPlanningEntry,
-  createCallingPlanningEntry,
-  duplicateCallingPlanningEntry,
-} from "@/app/calling-planning/actions";
-import { fetchCallingPlanningRows, fetchOpenCallingPlanningCallingIds } from "@/app/calling-planning/query-actions";
 import { ColumnFilterDropdown } from "@/components/ColumnFilterDropdown";
 import { ColumnResizeHandle } from "@/components/ColumnResizeHandle";
 import { DualScrollbar } from "@/components/DualScrollbar";
@@ -239,10 +230,6 @@ function draftOf(row: CallingPlanningRow): RowDraft {
   };
 }
 
-/** Order-insensitive array equality -- the client-side twin of
- *  `sameIdSet` in app/calling-planning/actions.ts (not imported
- *  directly, since that file is "use server" and this comparison
- *  needs to run synchronously on the client). */
 function sameStringSet(a: string[], b: string[]): boolean {
   if (a.length !== b.length) return false;
   const sortedA = [...a].sort();
@@ -318,8 +305,20 @@ function describeSaveOutcome(
   return { tone, text: parts.join(" ") };
 }
 
+export interface CallingPlanningTableActions {
+  fetchRows: (calling?: string) => Promise<CallingPlanningRow[]>;
+  fetchOpenIds: (ids: string[]) => Promise<string[]>;
+  add: (form: FormData) => Promise<{ error?: string } | { success: true }>;
+  duplicate: (form: FormData) => Promise<{ error?: string } | { success: true }>;
+  save: (form: FormData) => Promise<{ error?: string; success?: boolean }>;
+  remove: (id: string) => Promise<{ error?: string } | { success: true }>;
+  refresh?: () => Promise<unknown>;
+  staleTime?: number;
+}
+
 export function CallingPlanningTable({
   rows: initialRows,
+  actions,
   callingFilter,
   callingOptions,
   people,
@@ -328,6 +327,7 @@ export function CallingPlanningTable({
   userId,
 }: {
   rows: CallingPlanningRow[];
+  actions: CallingPlanningTableActions;
   /** The `?calling=` filter the server already applied, part of the
    *  cache key so filtering to one calling doesn't poison the cache of
    *  the unfiltered view (or the other way round). */
@@ -342,6 +342,7 @@ export function CallingPlanningTable({
   userId?: string | null;
 }) {
   const queryClient = useQueryClient();
+  const refresh = actions.refresh ?? (() => queryClient.invalidateQueries({ queryKey: ["calling-planning"] }));
   const queryKey = useMemo(() => ["calling-planning", callingFilter ?? null] as const, [callingFilter]);
 
   // `initialData` is the server render's own rows, so first paint costs
@@ -349,8 +350,9 @@ export function CallingPlanningTable({
   // cache read plus a background revalidate.
   const { data: rows = [], isFetching } = useQuery({
     queryKey,
-    queryFn: () => fetchCallingPlanningRows(callingFilter),
+    queryFn: () => actions.fetchRows(callingFilter),
     initialData: initialRows,
+    staleTime: actions.staleTime,
   });
 
   const [drafts, setDrafts] = useState<Record<string, Partial<RowDraft>>>({});
@@ -360,7 +362,6 @@ export function CallingPlanningTable({
   // every real row already does. See this component's own 2026-12-03
   // doc comment above.
   const [pendingNewRows, setPendingNewRows] = useState<CallingPlanningRow[]>([]);
-  const [deleting, startDeleteTransition] = useTransition();
   const { sort, setSort, filters, setFilters } = usePersistedSortFilter<ColumnKey>(STORAGE_KEY, userId);
   const { widths, resizeColumn, resetColumn } = useResizableColumns<ColumnKey>(
     WIDTHS_STORAGE_KEY,
@@ -400,14 +401,17 @@ export function CallingPlanningTable({
   // this component already has the shape of (unlike an edited field,
   // which the save mutation merges in directly), so a success just
   // invalidates the query instead of trying to patch the cache by hand.
-  const addBackfillCalling = async (callingId: string): Promise<{ error?: string } | void> => {
-    const fd = new FormData();
-    fd.set("calling_id", callingId);
-    fd.set("date_initiated", new Date().toISOString().slice(0, 10));
-    const result = await createCallingPlanningEntry(fd);
-    if ("error" in result) return { error: result.error };
-    void queryClient.invalidateQueries({ queryKey });
-  };
+  const backfill = useMutation({
+    mutationFn: async (callingId: string): Promise<{ error?: string } | void> => {
+      const fd = new FormData();
+      fd.set("calling_id", callingId);
+      fd.set("date_initiated", new Date().toISOString().slice(0, 10));
+      const result = await actions.add(fd);
+      if ("error" in result) return { error: result.error };
+    },
+    onSuccess: (result) => result?.error ? undefined : refresh(),
+  });
+  const addBackfillCalling = backfill.mutateAsync;
 
   /**
    * The "approved" wrinkle on the backfill feature above, 2026-12-03
@@ -439,7 +443,7 @@ export function CallingPlanningTable({
     const heldCallings = (callingsByPersonId.get(personId) ?? []).filter((c) => c.id !== callingId);
     if (heldCallings.length === 0) return;
 
-    const openIds = new Set(await fetchOpenCallingPlanningCallingIds(heldCallings.map((c) => c.id)));
+    const openIds = new Set(await actions.fetchOpenIds(heldCallings.map((c) => c.id)));
     const missing = heldCallings.filter((c) => !openIds.has(c.id));
     if (missing.length === 0) return;
 
@@ -680,17 +684,7 @@ export function CallingPlanningTable({
 
   // --- Saving ---------------------------------------------------------
   const save = useMutation({
-    // Deliberately still goes through the existing, unchanged
-    // `saveCallingPlanningGrid` FormData action for every REAL row's
-    // own edits -- that action carries a lot of hard-won behavior
-    // (per-row change diffing, concurrent writes, the roster sync and
-    // its partial-success reporting -- the 2026-11-21 and 2026-10-30
-    // fixes), and replacing its entry point would put all of it back
-    // at risk for no gain. A pending duplicate (a `pendingNewRows` id)
-    // never reaches that action at all -- it's not a real row to
-    // UPDATE yet -- and is split out to `duplicateCallingPlanningEntry`
-    // instead, one INSERT per duplicate that's actually changed since
-    // it was made. See this component's own 2026-12-03 doc comment.
+    // Existing rows use the shared grid writer. Duplicates use a separate insert.
     mutationFn: async (pending: Record<string, Partial<RowDraft>>): Promise<SaveOutcome> => {
       const existingPatches: Record<string, Partial<RowDraft>> = {};
       const newRowDrafts: { tempId: string; values: RowDraft }[] = [];
@@ -731,7 +725,7 @@ export function CallingPlanningTable({
             for (const id of d.candidate_person_ids) fd.append(`${rowId}::candidate_person_ids`, id);
           }
         }
-        existing = await saveCallingPlanningGrid(null, fd);
+        existing = await actions.save(fd);
       }
 
       const insertedTempIds: string[] = [];
@@ -746,44 +740,24 @@ export function CallingPlanningTable({
         fd.set("notes", values.notes);
         fd.set("release_person_id", values.release_person_id);
         fd.set("release_status", values.release_status);
-        const result = await duplicateCallingPlanningEntry(fd);
-        if ("error" in result) insertErrors.push(result.error);
+        const result = await actions.duplicate(fd);
+        if ("error" in result && result.error) insertErrors.push(result.error);
         else insertedTempIds.push(tempId);
       }
 
       return { existing, insertedTempIds, insertErrors, skippedUnchangedCount };
     },
-    onSuccess: (outcome, pending) => {
+    onSuccess: async (outcome, pending) => {
+      await refresh();
       // A hard failure on the existing-row half keeps every existing
       // row's draft on screen so nothing typed is lost -- same rule as
       // before this feature, just scoped to that half specifically now
       // that a save can also independently create duplicate rows.
-      if (outcome.existing?.success) {
-        queryClient.setQueryData<CallingPlanningRow[]>(queryKey, (old) =>
-          (old ?? []).map((row) => {
-            const d = pending[row.id];
-            if (!d) return row;
-            const callingId = d.calling_id ?? row.calling_id;
-            return {
-              ...row,
-              calling_id: callingId,
-              calling_name: callingNameById.get(callingId) ?? row.calling_name,
-              date_initiated: d.date_initiated !== undefined ? d.date_initiated || null : row.date_initiated,
-              candidate_person_ids: d.candidate_person_ids ?? row.candidate_person_ids,
-              calling_status: d.calling_status ?? row.calling_status,
-              notes: d.notes !== undefined ? d.notes || null : row.notes,
-              release_person_id: d.release_person_id !== undefined ? d.release_person_id || null : row.release_person_id,
-              release_status: d.release_status ?? row.release_status,
-            };
-          })
-        );
-      }
-
       setDrafts((prev) => {
         const next = { ...prev };
         if (outcome.existing?.success) {
           for (const id of Object.keys(pending)) {
-            if (!pendingIds.has(id)) delete next[id];
+            if (!pendingIds.has(id) && next[id] === pending[id]) delete next[id];
           }
         }
         for (const id of outcome.insertedTempIds) delete next[id];
@@ -792,25 +766,29 @@ export function CallingPlanningTable({
 
       if (outcome.insertedTempIds.length > 0) {
         setPendingNewRows((prev) => prev.filter((r) => !outcome.insertedTempIds.includes(r.id)));
-        // A refetch IS needed here, unlike the existing-row merge above
-        // (which has every field it needs to patch the cache by hand)
-        // -- a freshly-inserted duplicate's own real id, created_at,
-        // etc. only exist in the database now, not on the client.
-        void queryClient.invalidateQueries({ queryKey });
       }
-      // No refetch for the existing-row half on its own (2026-12-02,
-      // after measuring an unconditional one roughly doubling save cost
-      // in Table Admin's grid) -- saveCallingPlanningGrid writes exactly
-      // the submitted patch to `calling_planning`, and the only other
-      // thing it touches is `callings.current_holder_id` via
-      // syncCallingRosterFromPlanning, a different table this query
-      // doesn't cache. The merge above already covers it.
     },
   });
 
   const setDraft = <K extends keyof RowDraft>(rowId: string, field: K, value: RowDraft[K]) => {
     setDrafts((prev) => ({ ...prev, [rowId]: { ...prev[rowId], [field]: value } }));
   };
+
+  const remove = useMutation({
+    mutationFn: async (id: string) => {
+      const result = await actions.remove(id);
+      if ("error" in result && result.error) throw new Error(result.error);
+    },
+    onSuccess: async (_, id) => {
+      await refresh();
+      setDrafts((prev) => {
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
+    },
+  });
+  const deleting = remove.isPending;
 
   const removeRow = (id: string) => {
     // A pending duplicate has never been saved anywhere -- discarding
@@ -829,20 +807,8 @@ export function CallingPlanningTable({
     }
 
     if (!window.confirm("Delete this calling change? This cannot be undone.")) return;
-    startDeleteTransition(async () => {
-      const result = await deleteCallingPlanningEntry(id);
-      // ActionResult is a union ({ success } | { error }), so narrow
-      // rather than reaching for .error directly.
-      if (result && "error" in result && result.error) return;
-      queryClient.setQueryData<CallingPlanningRow[]>(queryKey, (old) => (old ?? []).filter((r) => r.id !== id));
-      setDrafts((prev) => {
-        if (!(id in prev)) return prev;
-        const next = { ...prev };
-        delete next[id];
-        return next;
-      });
-      void queryClient.invalidateQueries({ queryKey });
-    });
+    remove.mutate(id);
+
   };
 
   /**
@@ -1103,6 +1069,8 @@ export function CallingPlanningTable({
             {status.text}
           </p>
         )}
+        {save.isError && <p role="alert" className="text-danger">{save.error.message}</p>}
+        {remove.isError && <p role="alert" className="text-danger">{remove.error.message}</p>}
         {isFetching && !save.isPending && <p className="text-xs text-ink-muted">Refreshing&hellip;</p>}
       </div>
     </div>
