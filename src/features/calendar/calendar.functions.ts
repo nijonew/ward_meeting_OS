@@ -34,7 +34,7 @@ export const getCalendar = createServerFn({ method: "GET" })
       rangeEndIso: gridEndIso,
       getWardEvents: async () => {
         const { data, error } = await supabase.from("ward_events")
-          .select("event_date, event_time, title, location")
+          .select("event_date, event_time, title, location").eq("status", "published")
           .gte("event_date", gridStartIso).lte("event_date", gridEndIso).order("event_date");
         if (error) throw new Error("Could not load ward events");
         return data;

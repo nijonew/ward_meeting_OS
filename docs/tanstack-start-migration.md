@@ -63,3 +63,5 @@ Use TanStack Query or TanStack DB for app data synchronization. A Router loader 
 Apply `123_atomic_recognition_planning.sql` before deploying changes to the Ward Business queue. Both runtimes use this function to add, remove, place, and return queued items. The database keeps each queue item, its people, and its meeting assignment in step.
 
 Apply `124_atomic_teaching_schedule.sql` before deploying the Start teaching planners. Each save checks the original rows before committing the full batch. The lesson views use the same class data as the planners.
+
+Apply `125_atomic_ward_event_generation.sql` before deploying the Ward Events generator. Both runtimes use this function to serialize generation and skip dates and titles already on record, including drafts.

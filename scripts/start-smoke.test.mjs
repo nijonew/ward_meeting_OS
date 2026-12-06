@@ -11,6 +11,8 @@ const newCouncilId = "9ac06f74-5280-42a8-8fdb-aac325bbbc25";
 const historyPersonId = "9ac06f74-5280-42a8-8fdb-aac325bbbc34";
 const historyEntryId = "9ac06f74-5280-42a8-8fdb-aac325bbbc35";
 const rabnmId = "9ac06f74-5280-42a8-8fdb-aac325bbbc36";
+const wardEventId = "9ac06f74-5280-42a8-8fdb-aac325bbbc37";
+const wardRuleId = "9ac06f74-5280-42a8-8fdb-aac325bbbc38";
 const reminderId = "9ac06f74-5280-42a8-8fdb-aac325bbbc30";
 const privateReminderId = "9ac06f74-5280-42a8-8fdb-aac325bbbc31";
 const reminderCallingId = "9ac06f74-5280-42a8-8fdb-aac325bbbc32";
@@ -65,6 +67,10 @@ test("Start serves public announcements and account routes", async () => {
   let canConduct = false;
   let canPlan = true;
   let canManageSchedule = false;
+  let canManageWardEvents = false;
+  let wardEvent = null;
+  let wardEventRule = null;
+  const wardGeneration = [];
   let canTeachDeacons = false;
   const teachingSaves = [];
   let teachingRow = null;
@@ -175,8 +181,35 @@ test("Start serves public announcements and account routes", async () => {
       ]));
       return;
     }
-    if (url.pathname === "/rest/v1/ward_events") {
-      res.end(JSON.stringify([{ event_date: "2026-12-05", title: "Fixture ward event" }]));
+    if (["/rest/v1/ward_events", "/rest/v1/ward_event_schedule_rules", "/rest/v1/rpc/generate_ward_event_rows"].includes(url.pathname)) {
+      const isEvent = url.pathname.endsWith("/ward_events");
+      const isGeneration = url.pathname.endsWith("generate_ward_event_rows");
+      if (req.method === "POST" || req.method === "PATCH") {
+        const chunks = [];
+        for await (const chunk of req) chunks.push(chunk);
+        const fields = JSON.parse(Buffer.concat(chunks).toString());
+        if (isGeneration) {
+          const fresh = fields.p_candidates.filter((candidate) => !wardGeneration.some((event) =>
+            candidate.title === event.title && candidate.event_date === event.event_date));
+          wardGeneration.push(...fresh);
+          res.end(JSON.stringify(fresh.length));
+          return;
+        }
+        if (isEvent) wardEvent = { ...wardEvent, ...fields, id: wardEventId };
+        else wardEventRule = { active: true, ...wardEventRule, ...fields, id: wardRuleId };
+        res.end(JSON.stringify([{ id: isEvent ? wardEventId : wardRuleId }]));
+        return;
+      }
+      if (req.method === "DELETE") {
+        if (isEvent) wardEvent = null;
+        else wardEventRule = null;
+        res.end(JSON.stringify([{ id: isEvent ? wardEventId : wardRuleId }]));
+        return;
+      }
+      const rows = isEvent ? [{ id: "fixture-ward", status: "published", event_date: "2026-12-05", title: "Fixture ward event" }] : [];
+      if (isEvent && wardEvent && (wardEvent.status === "published" || !url.searchParams.has("status"))) rows.push(wardEvent);
+      if (!isEvent && wardEventRule) rows.push(wardEventRule);
+      res.end(JSON.stringify(rows));
       return;
     }
     if (url.pathname === "/rest/v1/meeting_schedule_rules") {
@@ -490,7 +523,7 @@ test("Start serves public announcements and account routes", async () => {
         res.end(JSON.stringify([{ id: historyPersonId, name: "Fixture history speaker", age_group: "adult", speaking_note: "Fixture note" }]));
         return;
       }
-      const featureKeys = [canPlan ? "sacrament_planning" : null, canConduct ? "sacrament_conducting" : null, canManageSchedule ? "meeting_schedule" : null, canManageCancellations ? "meeting_cancellations" : null, canAddAnnouncement ? "announcement_adding" : null, canManageAnnouncements ? "announcement_management" : null, canAdminAnnouncements ? "table_admin_announcements" : null, canEnterMusic ? "sacrament_music" : null, canSeeHistory ? "speaker_prayer_history" : null, canManageRabnm ? "sacrament_rabnm" : null, canTeachDeacons ? "teaching_schedule_deacons" : null, councilFeature].filter(Boolean);
+      const featureKeys = [canPlan ? "sacrament_planning" : null, canConduct ? "sacrament_conducting" : null, canManageSchedule ? "meeting_schedule" : null, canManageCancellations ? "meeting_cancellations" : null, canAddAnnouncement ? "announcement_adding" : null, canManageAnnouncements ? "announcement_management" : null, canAdminAnnouncements ? "table_admin_announcements" : null, canEnterMusic ? "sacrament_music" : null, canSeeHistory ? "speaker_prayer_history" : null, canManageRabnm ? "sacrament_rabnm" : null, canTeachDeacons ? "teaching_schedule_deacons" : null, canManageWardEvents ? "ward_event_planning" : null, councilFeature].filter(Boolean);
       res.end(JSON.stringify([{ id: "fixture-person", name: "Fixture Member",
         callings: [{ active: true, calling_features: featureKeys.map((feature_key) => ({ feature_key })) }],
       }]));
@@ -705,6 +738,35 @@ test("Start serves public announcements and account routes", async () => {
         method: "POST", headers, body: body instanceof FormData ? body : JSON.stringify(toJSON({ data: body })),
       }));
     };
+    const openEvents = (path, signedIn = true) => app.fetch(new Request(`http://localhost/${path}`, { headers: signedIn ? { Cookie: cookie } : {} }));
+    const eventToday = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Denver", dateStyle: "short" }).format(new Date());
+    const changeEvent = (action, fields = {}) => {
+      const form = new FormData();
+      for (const [key, value] of Object.entries({ action, ...fields })) form.set(key, value);
+      return rpc("changeWardEvent", form);
+    };
+    assert.match(await (await openEvents("events?view=ward", false)).text(), /Fixture ward event/);
+    assert.match(await (await openEvents("events?view=youth", false)).text(), /verified account/);
+    assert.match(await (await openEvents("events?view=youth")).text(), /Fixture youth event/);
+    assert.match(await (await changeEvent("add")).text(), /can’t manage/);
+    canManageWardEvents = true;
+    assert.match(await (await openEvents("ward-events")).text(), /Add and publish/);
+    assert.match(await (await changeEvent("add", { event_date: "2026-02-30", title: "Invalid date" })).text(), /valid date/);
+    assert.match(await (await changeEvent("add", { event_date: eventToday, title: "Fixture optional event" })).text(), /success/);
+    assert.match(await (await openEvents("events?view=ward", false)).text(), /Fixture optional event/);
+    assert.match(await (await changeEvent("draft", { id: wardEventId })).text(), /success/);
+    assert.doesNotMatch(await (await openEvents("events?view=ward", false)).text(), /Fixture optional event/);
+    assert.match(await (await openEvents("ward-events")).text(), /Fixture optional event/);
+    assert.match(await (await changeEvent("rule-add", { cadence: "weekly", title: "Fixture recurring event",
+      day_of_week: String(new Date(`${eventToday}T00:00:00Z`).getUTCDay()) })).text(), /success/);
+    assert.match(await (await changeEvent("generate", { through_date: eventToday })).text(), /created/);
+    assert.match(await (await changeEvent("generate", { through_date: eventToday })).text(), /skippedExisting/);
+    assert.equal(wardGeneration.length, 1);
+    assert.match(await (await changeEvent("rule-delete", { id: wardRuleId })).text(), /success/);
+    assert.match(await (await changeEvent("delete", { id: wardEventId })).text(), /success/);
+    assert.equal(wardEvent, null);
+    canManageWardEvents = false;
+
     const teachingPage = (path) => app.fetch(new Request(`http://localhost/${path}`, { headers: { Cookie: cookie } }));
     const dateForTeaching = new Date(`${new Intl.DateTimeFormat("en-CA", { timeZone: "America/Denver", dateStyle: "short" }).format(new Date())}T00:00:00Z`);
     dateForTeaching.setUTCDate(dateForTeaching.getUTCDate() + (7 - dateForTeaching.getUTCDay()) % 7);

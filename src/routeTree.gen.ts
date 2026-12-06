@@ -14,6 +14,7 @@ import { Route as AdultTeachingLessonsRouteImport } from './routes/adult-teachin
 import { Route as AdultTeachingPlanningRouteImport } from './routes/adult-teaching-planning'
 import { Route as CalendarRouteImport } from './routes/calendar'
 import { Route as DashboardRouteImport } from './routes/dashboard'
+import { Route as EventsRouteImport } from './routes/events'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MeetingCancellationsRouteImport } from './routes/meeting-cancellations'
 import { Route as MeetingScheduleRouteImport } from './routes/meeting-schedule'
@@ -21,6 +22,7 @@ import { Route as MusicRouteImport } from './routes/music'
 import { Route as RabnmPlanningRouteImport } from './routes/rabnm-planning'
 import { Route as RemindersRouteImport } from './routes/reminders'
 import { Route as TeachingCalendarRouteImport } from './routes/teaching-calendar'
+import { Route as WardEventsRouteImport } from './routes/ward-events'
 import { Route as YmYwLessonsRouteImport } from './routes/ym-yw-lessons'
 import { Route as YouthTeachingPlanningRouteImport } from './routes/youth-teaching-planning'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
@@ -74,6 +76,11 @@ const DashboardRoute = DashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EventsRoute = EventsRouteImport.update({
+  id: '/events',
+  path: '/events',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
@@ -107,6 +114,11 @@ const RemindersRoute = RemindersRouteImport.update({
 const TeachingCalendarRoute = TeachingCalendarRouteImport.update({
   id: '/teaching-calendar',
   path: '/teaching-calendar',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WardEventsRoute = WardEventsRouteImport.update({
+  id: '/ward-events',
+  path: '/ward-events',
   getParentRoute: () => rootRouteImport,
 } as any)
 const YmYwLessonsRoute = YmYwLessonsRouteImport.update({
@@ -254,6 +266,7 @@ export interface FileRoutesByFullPath {
   '/adult-teaching-planning': typeof AdultTeachingPlanningRoute
   '/calendar': typeof CalendarRoute
   '/dashboard': typeof DashboardRoute
+  '/events': typeof EventsRoute
   '/login': typeof LoginRoute
   '/meeting-cancellations': typeof MeetingCancellationsRoute
   '/meeting-schedule': typeof MeetingScheduleRoute
@@ -261,6 +274,7 @@ export interface FileRoutesByFullPath {
   '/rabnm-planning': typeof RabnmPlanningRoute
   '/reminders': typeof RemindersRoute
   '/teaching-calendar': typeof TeachingCalendarRoute
+  '/ward-events': typeof WardEventsRoute
   '/ym-yw-lessons': typeof YmYwLessonsRoute
   '/youth-teaching-planning': typeof YouthTeachingPlanningRoute
   '/admin/$table': typeof AdminTableRoute
@@ -295,6 +309,7 @@ export interface FileRoutesByTo {
   '/adult-teaching-planning': typeof AdultTeachingPlanningRoute
   '/calendar': typeof CalendarRoute
   '/dashboard': typeof DashboardRoute
+  '/events': typeof EventsRoute
   '/login': typeof LoginRoute
   '/meeting-cancellations': typeof MeetingCancellationsRoute
   '/meeting-schedule': typeof MeetingScheduleRoute
@@ -302,6 +317,7 @@ export interface FileRoutesByTo {
   '/rabnm-planning': typeof RabnmPlanningRoute
   '/reminders': typeof RemindersRoute
   '/teaching-calendar': typeof TeachingCalendarRoute
+  '/ward-events': typeof WardEventsRoute
   '/ym-yw-lessons': typeof YmYwLessonsRoute
   '/youth-teaching-planning': typeof YouthTeachingPlanningRoute
   '/admin/$table': typeof AdminTableRoute
@@ -337,6 +353,7 @@ export interface FileRoutesById {
   '/adult-teaching-planning': typeof AdultTeachingPlanningRoute
   '/calendar': typeof CalendarRoute
   '/dashboard': typeof DashboardRoute
+  '/events': typeof EventsRoute
   '/login': typeof LoginRoute
   '/meeting-cancellations': typeof MeetingCancellationsRoute
   '/meeting-schedule': typeof MeetingScheduleRoute
@@ -344,6 +361,7 @@ export interface FileRoutesById {
   '/rabnm-planning': typeof RabnmPlanningRoute
   '/reminders': typeof RemindersRoute
   '/teaching-calendar': typeof TeachingCalendarRoute
+  '/ward-events': typeof WardEventsRoute
   '/ym-yw-lessons': typeof YmYwLessonsRoute
   '/youth-teaching-planning': typeof YouthTeachingPlanningRoute
   '/admin/$table': typeof AdminTableRoute
@@ -380,6 +398,7 @@ export interface FileRouteTypes {
     | '/adult-teaching-planning'
     | '/calendar'
     | '/dashboard'
+    | '/events'
     | '/login'
     | '/meeting-cancellations'
     | '/meeting-schedule'
@@ -387,6 +406,7 @@ export interface FileRouteTypes {
     | '/rabnm-planning'
     | '/reminders'
     | '/teaching-calendar'
+    | '/ward-events'
     | '/ym-yw-lessons'
     | '/youth-teaching-planning'
     | '/admin/$table'
@@ -421,6 +441,7 @@ export interface FileRouteTypes {
     | '/adult-teaching-planning'
     | '/calendar'
     | '/dashboard'
+    | '/events'
     | '/login'
     | '/meeting-cancellations'
     | '/meeting-schedule'
@@ -428,6 +449,7 @@ export interface FileRouteTypes {
     | '/rabnm-planning'
     | '/reminders'
     | '/teaching-calendar'
+    | '/ward-events'
     | '/ym-yw-lessons'
     | '/youth-teaching-planning'
     | '/admin/$table'
@@ -462,6 +484,7 @@ export interface FileRouteTypes {
     | '/adult-teaching-planning'
     | '/calendar'
     | '/dashboard'
+    | '/events'
     | '/login'
     | '/meeting-cancellations'
     | '/meeting-schedule'
@@ -469,6 +492,7 @@ export interface FileRouteTypes {
     | '/rabnm-planning'
     | '/reminders'
     | '/teaching-calendar'
+    | '/ward-events'
     | '/ym-yw-lessons'
     | '/youth-teaching-planning'
     | '/admin/$table'
@@ -504,6 +528,7 @@ export interface RootRouteChildren {
   AdultTeachingPlanningRoute: typeof AdultTeachingPlanningRoute
   CalendarRoute: typeof CalendarRoute
   DashboardRoute: typeof DashboardRoute
+  EventsRoute: typeof EventsRoute
   LoginRoute: typeof LoginRoute
   MeetingCancellationsRoute: typeof MeetingCancellationsRoute
   MeetingScheduleRoute: typeof MeetingScheduleRoute
@@ -511,6 +536,7 @@ export interface RootRouteChildren {
   RabnmPlanningRoute: typeof RabnmPlanningRoute
   RemindersRoute: typeof RemindersRoute
   TeachingCalendarRoute: typeof TeachingCalendarRoute
+  WardEventsRoute: typeof WardEventsRoute
   YmYwLessonsRoute: typeof YmYwLessonsRoute
   YouthTeachingPlanningRoute: typeof YouthTeachingPlanningRoute
   AdminTableRoute: typeof AdminTableRoute
@@ -577,6 +603,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/events': {
+      id: '/events'
+      path: '/events'
+      fullPath: '/events'
+      preLoaderRoute: typeof EventsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/login': {
       id: '/login'
       path: '/login'
@@ -624,6 +657,13 @@ declare module '@tanstack/react-router' {
       path: '/teaching-calendar'
       fullPath: '/teaching-calendar'
       preLoaderRoute: typeof TeachingCalendarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ward-events': {
+      id: '/ward-events'
+      path: '/ward-events'
+      fullPath: '/ward-events'
+      preLoaderRoute: typeof WardEventsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/ym-yw-lessons': {
@@ -824,6 +864,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdultTeachingPlanningRoute: AdultTeachingPlanningRoute,
   CalendarRoute: CalendarRoute,
   DashboardRoute: DashboardRoute,
+  EventsRoute: EventsRoute,
   LoginRoute: LoginRoute,
   MeetingCancellationsRoute: MeetingCancellationsRoute,
   MeetingScheduleRoute: MeetingScheduleRoute,
@@ -831,6 +872,7 @@ const rootRouteChildren: RootRouteChildren = {
   RabnmPlanningRoute: RabnmPlanningRoute,
   RemindersRoute: RemindersRoute,
   TeachingCalendarRoute: TeachingCalendarRoute,
+  WardEventsRoute: WardEventsRoute,
   YmYwLessonsRoute: YmYwLessonsRoute,
   YouthTeachingPlanningRoute: YouthTeachingPlanningRoute,
   AdminTableRoute: AdminTableRoute,
