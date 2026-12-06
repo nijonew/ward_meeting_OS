@@ -15,6 +15,23 @@ import { invalidateReminderViews } from "../src/features/reminders/reminder-cach
 import { invalidateTeachingChanges } from "../src/features/teaching/teaching-cache.ts";
 import { invalidateYouthActivitySchedule } from "../src/features/youth-activities/youth-activity-cache.ts";
 
+test("agenda patches leave unchanged groups alone when a field is omitted", () => {
+  const form = new FormData();
+  form.set("meeting_id", "edited");
+  form.set("note::devotional::text", "Original note");
+  const groups = [{ "note::devotional::text": "Original note", "note::devotional::person": "fixture-person" }];
+
+  const unchanged = buildAgendaPatch(form, groups);
+  assert.equal(unchanged.has("note::devotional::text"), false);
+  assert.deepEqual(JSON.parse(unchanged.get("agenda_baseline")), {});
+
+  form.set("note::devotional::text", "");
+  const cleared = buildAgendaPatch(form, groups);
+  assert.equal(cleared.get("note::devotional::text"), "");
+  assert.equal(cleared.has("note::devotional::person"), false);
+  assert.deepEqual(JSON.parse(cleared.get("agenda_baseline")), { "note::devotional::text": "Original note" });
+});
+
 test("Sacrament speaker edits refresh the meeting, history, and the edited admin table", async () => {
   const client = new QueryClient();
   const table = "sacrament_speakers_youth";

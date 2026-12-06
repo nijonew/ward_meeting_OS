@@ -37,7 +37,11 @@ export function buildAgendaPatch(form: FormData, groups: Record<string, string>[
   const expected: Record<string, string> = {};
   for (const group of groups) {
     const fields = Object.entries(group);
-    if (!fields.some(([key, value]) => submitted.get(key) !== value)) continue;
+    const hasChange = fields.some(([key, value]) => {
+      const next = submitted.get(key);
+      return typeof next === "string" && next !== value;
+    });
+    if (!hasChange) continue;
     for (const [key, value] of fields) {
       const next = submitted.get(key);
       if (typeof next !== "string") continue;
