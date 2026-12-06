@@ -22,8 +22,7 @@ export function viewQuery(view: ActivityView, readonly: boolean) {
 }
 
 export async function loadYouthActivityView(client: QueryClient, view: ActivityView, readonly: boolean) {
-  const query = viewQuery(view, readonly);
-  const result = await client.fetchQuery({ ...query, queryFn: () => getYouthActivityView({ data: { view, readonly, prepare: true } }) });
+  const result = await client.fetchQuery(viewQuery(view, readonly));
   if (result.status === "ready") client.setQueryData(["youth-activities", view, readonly ? "view" : "planning"], result.rows);
   return result;
 }

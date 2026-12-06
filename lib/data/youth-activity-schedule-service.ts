@@ -84,12 +84,13 @@ export interface WeeklyActivityTypeRow {
  *  ten) -- a `null` `activity_type` rather than a week silently
  *  absent from the page. */
 export async function getWeeklyActivityTypes(supabase: SupabaseClient): Promise<{ ym: WeeklyActivityTypeRow[]; yw: WeeklyActivityTypeRow[] }> {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("youth_weekly_activity_types")
     .select("id, youth_group, week_number, activity_type")
     .order("week_number", { ascending: true });
 
-  const rows = (data ?? []) as WeeklyActivityTypeRow[];
+  if (error) throw new Error("Could not load the weekly youth activity types.");
+  const rows = data as WeeklyActivityTypeRow[];
   const byGroup = (group: YouthWeeklyGroup) => {
     const existing = new Map(rows.filter((r) => r.youth_group === group).map((r) => [r.week_number, r]));
     return WEEKLY_ACTIVITY_WEEK_NUMBERS.map(
@@ -157,10 +158,11 @@ export async function generateCombinedYouthActivities(
   // resolveWeeklyTargets' own comment), so "does something already
   // exist that day" alone is no longer precise enough to decide
   // whether THIS specific target still needs generating.
-  const { data: existing } = await supabase
+  const { data: existing, error: lookupError } = await supabase
     .from("youth_activities")
     .select("activity_date, group_name")
     .in("activity_date", candidateDates);
+  if (lookupError) return { error: lookupError.message };
   const existingKeys = new Set(
     ((existing ?? []) as { activity_date: string; group_name: string }[]).map((r) => `${r.activity_date}::${r.group_name}`)
   );
@@ -194,13 +196,14 @@ export async function generateCombinedYouthActivities(
       });
 
       existingKeys.add(key); // guards against this same target somehow resolving twice within one run
-      created += 1;
     }
   }
 
   if (toInsert.length > 0) {
-    const { error: insertError } = await supabase.from("youth_activities").insert(toInsert);
+    const { data, error: insertError } = await supabase.rpc("insert_missing_youth_activities", { p_rows: toInsert });
     if (insertError) return { error: insertError.message };
+    created = data as number;
+    skippedExisting += toInsert.length - created;
   }
 
   return { created, skippedExisting };
@@ -220,33 +223,10 @@ function autoGenerateThroughDate(): string {
   return toISODate(d);
 }
 
-/**
- * Lazy sweep, same pattern (and the same request behind it) as
- * meeting-schedule.ts's `autoGenerateUpcomingMeetings` -- run on every
- * `getYouthActivities()` call (Youth Activities' browsing pages, the
- * Manage page, etc.) so the fixed Wednesday combined-week rotation
- * just keeps existing roughly 8 weeks out, with nobody needing to
- * visit the Manage page and click "Generate Combined Activities"
- * themselves. The user's own request, 2026-10-16: "What if I didn't
- * want to ever have to generate typical activity or meeting dates...
- * Wednesday evenings are youth activity nights."
- *
- * Reuses `generateCombinedYouthActivities` exactly as the manual
- * button does -- idempotent (skips any date that already has an
- * activity) and silently does nothing if the three rotations' own
- * membership lists aren't configured yet (the same "missing
- * rotations" error the manual button would show, just swallowed here
- * rather than surfaced, since there's no one to show it to on a
- * background sweep). The manual button on the Manage page still
- * exists too, for generating further ahead or re-running directly
- * after editing rotation membership.
- */
+// Daily maintenance keeps the next eight weeks covered with the same generator as the manual button.
 export async function autoGenerateCombinedYouthActivities(supabase: SupabaseClient): Promise<void> {
-  try {
-    await generateCombinedYouthActivities(supabase, autoGenerateThroughDate());
-  } catch {
-    // Swallow -- see this function's own doc comment.
-  }
+  const result = await generateCombinedYouthActivities(supabase, autoGenerateThroughDate());
+  if ("error" in result) throw new Error(result.error);
 }
 
 /** Separate, longer rolling horizon than the Combined-activity
@@ -262,94 +242,56 @@ function placeholderFillThroughDate(): string {
   return toISODate(d);
 }
 
-/**
- * "I would like to have a placeholder activity for every youth group
- * each week. It will list the group and TBD. I don't want to overwrite
- * any existing activities with this, but would like to fill the rest
- * of the table with these placeholders out as far as is reasonable"
- * (the user's own request, 2026-11-04). Confirmed via `AskUserQuestion`:
- * runs automatically, the same lazy-sweep pattern as
- * `autoGenerateCombinedYouthActivities` right above, rolling ~3 months
- * ahead rather than a one-time manual fill.
- *
- * For every Wednesday through that rolling horizon, for every one of
- * the 6 real classes (`ACTIVITY_CLASSES`) -- never touches anything
- * that already exists: a class with its own individual row, or one
- * covered by a shared Combined row (its own single-gender Combined, or
- * Combined YM/YW), is left completely alone regardless of its own
- * status/cancelled/confirmed state. Only a class with genuinely
- * nothing covering it that week gets a brand-new individual row,
- * title `"TBD"` -- so the per-class grid, the calendar (which already
- * prefixes a row's own group name onto its title, so this reads
- * "`<class>`: TBD" there), and Upcoming Activities always have
- * *something* to show instead of a blank line. Same defaults
- * (`activity_time: "19:00"`, `status: "published"`, `confirmed: false`)
- * every other individual-row insert elsewhere in this app already
- * uses for a brand-new row.
- *
- * **Must run strictly after `autoGenerateCombinedYouthActivities` and
- * `sweepYouthActivityCancellations` have both already settled**, not
- * alongside them in the same `Promise.all` (see `getYouthActivities`,
- * `lib/data/youth-activities.ts`) -- this has to see whichever Combined
- * activity (or cancellation placeholder) either of those just created
- * for a given week *before* deciding that week's classes have nothing
- * covering them, or it could stamp a redundant "TBD" row for a class
- * that's actually covered by something generated in the very same
- * sweep. That would be a real regression, not just clutter --
- * `resolveForClass` always prefers a class's own individual row over a
- * shared one, so a stray "TBD" row would silently hide the real
- * Combined activity (or the real cancellation) from that one class's
- * own view.
- */
+// Run after combined generation and cancellations. An individual placeholder can hide a shared activity in the class view.
 export async function fillYouthActivityPlaceholders(supabase: SupabaseClient): Promise<void> {
-  try {
-    const today = new Date(`${getMountainTimeNow().dateIso}T00:00:00`);
-    const through = new Date(`${placeholderFillThroughDate()}T00:00:00`);
-    const wednesdays = weeklyDates(today, through, 3);
-    if (wednesdays.length === 0) return;
+  const today = new Date(`${getMountainTimeNow().dateIso}T00:00:00`);
+  const through = new Date(`${placeholderFillThroughDate()}T00:00:00`);
+  const wednesdays = weeklyDates(today, through, 3);
+  if (wednesdays.length === 0) return;
 
-    const candidateGroupNames = new Set<string>(["Combined YM/YW", ...ACTIVITY_CLASSES]);
-    for (const className of ACTIVITY_CLASSES) candidateGroupNames.add(combinedTypeForClass(className));
+  const candidateGroupNames = new Set<string>(["Combined YM/YW", ...ACTIVITY_CLASSES]);
+  for (const className of ACTIVITY_CLASSES) candidateGroupNames.add(combinedTypeForClass(className));
 
-    const { data } = await supabase
-      .from("youth_activities")
-      .select("activity_date, group_name")
-      .in("activity_date", wednesdays)
-      .in("group_name", Array.from(candidateGroupNames));
+  const { data, error: lookupError } = await supabase
+    .from("youth_activities")
+    .select("activity_date, group_name")
+    .in("activity_date", wednesdays)
+    .in("group_name", Array.from(candidateGroupNames));
 
-    const groupsByDate = new Map<string, Set<string>>();
-    for (const row of (data ?? []) as { activity_date: string; group_name: string }[]) {
-      const set = groupsByDate.get(row.activity_date) ?? new Set<string>();
-      set.add(row.group_name);
-      groupsByDate.set(row.activity_date, set);
+  if (lookupError) throw new Error(lookupError.message);
+
+  const groupsByDate = new Map<string, Set<string>>();
+  for (const row of (data ?? []) as { activity_date: string; group_name: string }[]) {
+    const set = groupsByDate.get(row.activity_date) ?? new Set<string>();
+    set.add(row.group_name);
+    groupsByDate.set(row.activity_date, set);
+  }
+
+  const toInsert: Record<string, unknown>[] = [];
+  for (const date of wednesdays) {
+    const groupsPresent = groupsByDate.get(date);
+    for (const className of ACTIVITY_CLASSES) {
+      const covered =
+        groupsPresent?.has(className) ||
+        groupsPresent?.has("Combined YM/YW") ||
+        groupsPresent?.has(combinedTypeForClass(className));
+      if (covered) continue;
+
+      toInsert.push({
+        activity_date: date,
+        activity_time: "19:00",
+        title: "TBD",
+        group_name: className,
+        status: "published",
+        confirmed: false,
+        covered_by: ["Combined YM/YW", combinedTypeForClass(className)],
+      });
     }
+  }
 
-    const toInsert: Record<string, unknown>[] = [];
-    for (const date of wednesdays) {
-      const groupsPresent = groupsByDate.get(date);
-      for (const className of ACTIVITY_CLASSES) {
-        const covered =
-          groupsPresent?.has(className) ||
-          groupsPresent?.has("Combined YM/YW") ||
-          groupsPresent?.has(combinedTypeForClass(className));
-        if (covered) continue;
-
-        toInsert.push({
-          activity_date: date,
-          activity_time: "19:00",
-          title: "TBD",
-          group_name: className,
-          status: "published",
-          confirmed: false,
-        });
-      }
-    }
-
-    if (toInsert.length > 0) {
-      await supabase.from("youth_activities").insert(toInsert);
-    }
-  } catch {
-    // Swallow -- see this function's own doc comment.
+  if (toInsert.length > 0) {
+    const { error } = await supabase.rpc("insert_missing_youth_activities", { p_rows: toInsert });
+    if (error) throw new Error(error.message);
   }
 }
 

@@ -6,10 +6,9 @@ import { YM_WEEKLY_TYPES, YW_WEEKLY_TYPES, WEEKLY_ACTIVITY_WEEK_NUMBERS } from "
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { selectActivitiesForView, type ActivityView } from "@/lib/data/activity-view-data";
-import { applyMeetingCancellations } from "@/lib/data/meeting-cancellation-service";
 import { getMountainTimeNow } from "@/lib/data/timezone";
 import { addYouthActivityCancellation, deleteYouthActivityCancellation, getYouthActivityCancellations, sweepYouthActivityCancellations } from "@/lib/data/youth-activity-cancellation-service";
-import { autoGenerateCombinedYouthActivities, fillYouthActivityPlaceholders, generateCombinedYouthActivities, getWeeklyActivityTypes, getYouthActivityRotations, ROTATION_LABELS } from "@/lib/data/youth-activity-schedule-service";
+import { generateCombinedYouthActivities, getWeeklyActivityTypes, getYouthActivityRotations, ROTATION_LABELS } from "@/lib/data/youth-activity-schedule-service";
 import { YOUTH_ACTIVITY_GROUPS } from "@/lib/data/youth-activity-constants";
 import { addYouthActivity, deleteYouthActivity, pushCombinedActivityToClasses, saveActivityGrid } from "@/lib/data/youth-activity-write";
 import { readSessionUser, hasFeature } from "@/lib/supabase/session-user";
@@ -29,20 +28,13 @@ async function activitySession() {
   return { status: "ready", supabase, userId: user.id, canManage: hasFeature(profile, "youth_activity_planning") } as const;
 }
 
-async function prepareActivities(supabase: ReturnType<typeof createSessionClient>) {
-  await autoGenerateCombinedYouthActivities(supabase);
-  await applyMeetingCancellations(supabase);
-  await sweepYouthActivityCancellations(supabase);
-  await fillYouthActivityPlaceholders(supabase);
-}
-
 export const getYouthActivityAccess = createServerFn({ method: "GET" }).handler(async () => {
   const access = await activitySession();
   return access.status === "ready" ? { status: "ready", canManage: access.canManage } as const : access;
 });
 
 export const getYouthActivityView = createServerFn({ method: "GET" })
-  .validator((input: { view: ActivityView; readonly?: boolean; prepare?: boolean }) => {
+  .validator((input: { view: ActivityView; readonly?: boolean }) => {
     if (!["upcoming", "combined-ym", "combined-yw", "combined-ym-yw"].includes(input.view)) throw new Error("Invalid activity view.");
     return input;
   })
@@ -51,7 +43,6 @@ export const getYouthActivityView = createServerFn({ method: "GET" })
     if (access.status !== "ready") return access;
     const { supabase } = access;
     const canManage = access.canManage && !input.readonly;
-    if (canManage && input.prepare) await prepareActivities(supabase);
 
     const today = getMountainTimeNow().dateIso;
     let query = supabase.from("youth_activities")
@@ -214,7 +205,7 @@ export function classActivitySearch(search: Record<string, unknown>) {
 }
 
 export const getClassActivityPlan = createServerFn({ method: "GET" })
-  .validator((input: ReturnType<typeof classActivitySearch> & { prepare?: boolean }) => ({ ...classActivitySearch(input), prepare: input.prepare === true }))
+  .validator((input: ReturnType<typeof classActivitySearch>) => classActivitySearch(input))
   .handler(async ({ data }) => {
     const access = await activitySession();
     if (access.status !== "ready") return { status: access.status } as const;
@@ -225,7 +216,6 @@ export const getClassActivityPlan = createServerFn({ method: "GET" })
     const horizon = new Date(`${getMountainTimeNow().dateIso}T00:00:00Z`);
     horizon.setUTCMonth(horizon.getUTCMonth() + 6);
     const through = data.through ?? horizon.toISOString().slice(0, 10);
-    if (data.prepare) await prepareActivities(access.supabase);
     return { status: "ready", rows: await readClassActivityGrid(access.supabase, data.class, through), through, userId: access.userId } as const;
   });
 

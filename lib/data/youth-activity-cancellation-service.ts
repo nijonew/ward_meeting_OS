@@ -18,11 +18,12 @@ export interface YouthActivityCancellationRow {
 }
 
 export async function getYouthActivityCancellations(supabase: SupabaseClient): Promise<YouthActivityCancellationRow[]> {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("youth_activity_cancellations")
     .select("id, start_date, end_date, reason, group_names")
     .order("start_date", { ascending: false });
-  return (data ?? []) as YouthActivityCancellationRow[];
+  if (error) throw new Error("Could not load youth activity cancellations.");
+  return data as YouthActivityCancellationRow[];
 }
 
 type ActionResult = { success: true } | { error: string };
@@ -131,11 +132,13 @@ export async function sweepYouthActivityCancellations(supabase: SupabaseClient):
       candidateGroupNames.add(combinedTypeForClass(className));
     }
 
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("youth_activities")
       .select("id, activity_date, group_name, cancelled")
       .in("activity_date", wednesdays)
       .in("group_name", Array.from(candidateGroupNames));
+
+    if (error) throw new Error(error.message);
 
     const byDate = new Map<string, Map<string, RawActivityRow>>();
     for (const row of (data ?? []) as RawActivityRow[]) {
@@ -173,7 +176,7 @@ export async function sweepYouthActivityCancellations(supabase: SupabaseClient):
       }
     }
 
-    await Promise.all([
+    const results = await Promise.all([
       individualUpdates.length > 0
         ? supabase.from("youth_activities").update({ cancelled: true, cancellation_note: c.reason }).in("id", individualUpdates)
         : null,
@@ -184,8 +187,8 @@ export async function sweepYouthActivityCancellations(supabase: SupabaseClient):
             .in("id", Array.from(sharedRowIdsToCancel))
         : null,
       inserts.length > 0
-        ? supabase.from("youth_activities").insert(
-            inserts.map((row) => ({
+        ? supabase.rpc("insert_missing_youth_activities", {
+            p_rows: inserts.map((row) => ({
               activity_date: row.activity_date,
               activity_time: "19:00",
               title: CANCELLED_PLACEHOLDER_TITLE,
@@ -193,9 +196,11 @@ export async function sweepYouthActivityCancellations(supabase: SupabaseClient):
               cancelled: true,
               cancellation_note: c.reason,
               status: "published",
-            }))
-          )
+            })),
+          })
         : null,
     ]);
+    const failed = results.find((result) => result?.error);
+    if (failed?.error) throw new Error(failed.error.message);
   }
 }

@@ -1099,6 +1099,13 @@ test("Start serves public announcements and account routes", async (t) => {
       res.end(JSON.stringify(row ? [row] : []));
       return;
     }
+    if (url.pathname === "/rest/v1/rpc/insert_missing_youth_activities") {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const { p_rows: rows } = JSON.parse(Buffer.concat(chunks).toString());
+      res.end(JSON.stringify(rows.length));
+      return;
+    }
     if (url.pathname === "/rest/v1/rpc/save_youth_activity_batch") {
       const chunks = [];
       for await (const chunk of req) chunks.push(chunk);
@@ -2044,9 +2051,19 @@ test("Start serves public announcements and account routes", async (t) => {
       { ...lapsed, id: "sweep-postponed", image_url: imageUrl("postponed.png") },
       { ...lapsed, id: "sweep-retry", image_url: imageUrl("retry.png") },
     ];
+    const beforeYouthRead = requests.length;
+    const previousYouthGrant = canManageYouthActivities;
+    canManageYouthActivities = true;
+    await (await openYouth("/upcoming")).text();
+    await (await openYouth("/manage/classes?class=Deacons")).text();
+    canManageYouthActivities = previousYouthGrant;
+    assert.ok(requests.slice(beforeYouthRead).every(({ method }) => method === "GET"));
+    const beforeScheduledYouth = requests.length;
     const beforeCleanup = announcementStorage.length;
     const failedCron = await callCron("Bearer fixture-cron-secret");
     assert.equal(failedCron.status, 500);
+    assert.ok(requests.slice(beforeScheduledYouth).some(({ url }) =>
+      url.pathname === "/rest/v1/rpc/insert_missing_youth_activities"));
     assert.deepEqual(await failedCron.json(), { error: "Some scheduled work failed.", archived: 1, failed: 1, callingChangesPlaced: 2 });
     assert.deepEqual(archiveAttempts.map(({ id }) => id), ["sweep-expired", "sweep-postponed", "sweep-retry"]);
     assert.equal(archiveRows[0].status, "archived");
