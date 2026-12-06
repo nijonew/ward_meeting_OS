@@ -17,6 +17,6 @@ npm run typecheck
 npm run lint
 ```
 
-Run `npm run build` and `npm start` to serve the production build locally. Vercel uses `npm run build:vercel`. See the [migration guide](docs/tanstack-start-migration.md) for database migrations and deployment checks.
+Run `npm run build` and `npm start` to serve the production build locally. Run `npm run test:vercel` to build and smoke-test the Vercel package. See the [migration guide](docs/tanstack-start-migration.md) for database migrations and deployment checks.
 
 GitHub Actions runs the app checks and PostgreSQL fixtures on pull requests. To run every SQL fixture locally, use `bash scripts/test-sql.sh <disposable-postgres-database>`.
