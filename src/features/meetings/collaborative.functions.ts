@@ -5,6 +5,7 @@ import { collaborativeAccess } from "@/lib/data/collaborative-access";
 import { meetingFeature } from "@/lib/data/meeting-features";
 import { readVisibleMeetingTypesForUser } from "@/lib/data/meeting-type-permissions";
 import { hasFeature } from "@/lib/supabase/session-user";
+import { readCollaborativeFields } from "./collaborative-fields.server";
 import { readCollaborativeReview } from "./collaborative-review.server";
 import { isMeetingId, readPrivateMeeting } from "./private-meeting.server";
 
@@ -75,7 +76,7 @@ export const getCollaborativeMeeting = createServerFn({ method: "GET" })
       ? agendaTable.select("id, title, body, status, notes")
       : agendaTable.select("id, title, body, status"))
       .eq("meeting_id", id).order("sort_order").order("created_at").order("id");
-    const [agenda, notes, actionItems, assignees, past, previousMinutes, review] = await Promise.all([
+    const [agenda, notes, actionItems, assignees, past, previousMinutes, review, agendaFields] = await Promise.all([
       agendaRequest,
       !canReadNotes ? null : bishopric
         ? supabase.from("bishopric_minutes").select("notes:minutes_body, next_meeting_date").eq("meeting_id", id).maybeSingle()
@@ -90,6 +91,7 @@ export const getCollaborativeMeeting = createServerFn({ method: "GET" })
         .order("meetings(date)", { ascending: false }).order("id").limit(30) : null,
       canReadNotes ? readPreviousMinutes(access) : null,
       readCollaborativeReview(supabase, id, meeting.slug),
+      readCollaborativeFields(supabase, id, meeting.typeId, canReadNotes, canPlan && meeting.stage !== "archived" && !meeting.cancelled),
     ]);
     if (agenda.error || notes?.error || actionItems?.error || past?.error) throw new Error("Could not load this meeting’s agenda.");
 
@@ -108,6 +110,7 @@ export const getCollaborativeMeeting = createServerFn({ method: "GET" })
       agenda: agenda.data.map((item) => ({ ...item, notes: canReadNotes && "notes" in item ? item.notes : null })),
       notes: notes?.data ?? null,
       previousMinutes,
+      agendaFields,
       review,
       actionItems: actionItems?.data.map(({ assignee, ...item }) => ({
         ...item, assignee: (Array.isArray(assignee) ? assignee[0]?.name : (assignee as { name?: string } | null)?.name) ?? null,
@@ -258,4 +261,35 @@ export const saveCollaborativeReviewOrder = createServerFn({ method: "POST" })
       p_meeting_id: data.meetingId, p_version: data.version, p_order: data.order,
     });
     return error ? { error: error.message } : { success: true };
+  });
+
+type AgendaFieldValue = { personId: string | null; text: string | null };
+type AgendaFieldEdit = { meetingId: string; key: string; expected: AgendaFieldValue; value: AgendaFieldValue };
+
+export const saveCollaborativeAgendaField = createServerFn({ method: "POST" })
+  .validator((edit: AgendaFieldEdit) => {
+    const validValue = (value: AgendaFieldValue) => value &&
+      (value.personId === null || isMeetingId(value.personId)) &&
+      (value.text === null || typeof value.text === "string" && value.text.length <= 10000);
+    if (!isMeetingId(edit?.meetingId) || typeof edit.key !== "string" || !/^[a-z0-9_]{1,100}$/i.test(edit.key) ||
+      !validValue(edit.expected) || !validValue(edit.value)) throw new Error("Invalid agenda field.");
+    return edit;
+  })
+  .handler(async ({ data }) => {
+    const access = await readCollaborativeAccess(data.meetingId);
+    if (access.status !== "ready" || !access.canPlan || access.meeting.stage === "archived" || access.meeting.cancelled) {
+      return { error: "You can’t edit agenda fields for this meeting." };
+    }
+    const { fields, people } = await readCollaborativeFields(access.supabase, data.meetingId, access.meeting.typeId, true, true);
+    const field = fields.find(({ key }) => key === data.key);
+    if (!field) return { error: "This field is no longer on the agenda." };
+    if (data.value.personId && data.value.personId !== field.personId && !people.some(({ id }) => id === data.value.personId)) {
+      return { error: "Choose an eligible person." };
+    }
+    const { error } = await access.supabase.rpc("save_collaborative_agenda_field", {
+      p_meeting_id: data.meetingId, p_key: data.key, p_expected_person: data.expected.personId, p_expected_text: data.expected.text,
+      p_person: data.value.personId, p_text: data.value.text?.trim() || null,
+    });
+    return error ? { error: ["40001", "22023", "42501", "P0002"].includes(error.code) ? error.message : "Could not save the agenda field." }
+      : { success: true };
   });

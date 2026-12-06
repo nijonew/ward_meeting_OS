@@ -162,6 +162,7 @@ test("Start serves public announcements and account routes", async (t) => {
   const reviewLate = "c0fb1747-2d21-4d89-9bd4-24eb4eedfdc2";
   let savedReview = [];
   const agendaStructureEdits = [];
+  let councilAgendaNote = "Fixture private devotional notes";
   let canEditCouncilAgenda = false;
   let councilFeature = "ward_council_viewing";
   let councilStage = "planning";
@@ -518,7 +519,7 @@ test("Start serves public announcements and account routes", async (t) => {
       if (id === `eq.${councilId}` || id === `eq.${bishopricId}`) {
         const bishopric = id === `eq.${bishopricId}`;
         res.end(JSON.stringify([{
-          id: bishopric ? bishopricId : councilId, date: "2026-12-06", stage: councilStage, cancelled: false,
+          id: bishopric ? bishopricId : councilId, meeting_type_id: councilTypeId, date: "2026-12-06", stage: councilStage, cancelled: false,
           meeting_types: { slug: bishopric ? "bishopric-meeting" : "ward-council", name: bishopric ? "Fixture Bishopric Meeting" : "Fixture Ward Council" },
         }]));
         return;
@@ -700,6 +701,10 @@ test("Start serves public announcements and account routes", async (t) => {
       res.end(JSON.stringify([{ role: "opening_prayer", people: { id: historyPersonId, name: "Fixture prayer assignee" } }]));
       return;
     }
+    if (url.pathname === "/rest/v1/bishopric_assignments" && url.searchParams.get("select") === "role,assigned_to_id,people:assigned_to_id(name)") {
+      res.end(JSON.stringify([{ role: "opening_prayer", assigned_to_id: historyPersonId, people: { name: "Fixture prayer assignee" } }]));
+      return;
+    }
     if (url.pathname === "/rest/v1/meeting_type_members" && url.searchParams.has("callings.active")) {
       res.end(JSON.stringify([{ callings: { current_holder_id: historyPersonId } }]));
       return;
@@ -724,6 +729,28 @@ test("Start serves public announcements and account routes", async (t) => {
         if (body.p_action === "add") visitingRows.push({ id: crypto.randomUUID(), person_id: body.p_person_id, guest_name: body.p_guest_name });
         if (body.p_action === "remove") visitingRows.splice(visitingRows.findIndex(({ id }) => id === body.p_visitor_id), 1);
       }
+      res.end("null");
+      return;
+    }
+    if (url.pathname === "/rest/v1/meeting_templates" && url.searchParams.get("meeting_type_id") === `eq.${councilTypeId}`) {
+      res.end(JSON.stringify([
+        { id: "council-prayer", meeting_elements: { key: "opening_prayer", label: "Council opening prayer", resolution_kind: "person_role" } },
+        { id: "council-devotional", meeting_elements: { key: "devotional", label: "Devotional", resolution_kind: "free_text" } },
+      ]));
+      return;
+    }
+    if (url.pathname === "/rest/v1/meeting_element_notes" && url.searchParams.get("meeting_id") === `eq.${councilId}`) {
+      res.end(JSON.stringify([{ element_key: "devotional", person_id: null, text_value: councilAgendaNote }]));
+      return;
+    }
+    if (url.pathname === "/rest/v1/rpc/save_collaborative_agenda_field") {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const input = JSON.parse(Buffer.concat(chunks).toString());
+      assert.equal(input.p_meeting_id, councilId);
+      assert.equal(input.p_key, "devotional");
+      assert.equal(input.p_expected_text, councilAgendaNote);
+      councilAgendaNote = input.p_text;
       res.end("null");
       return;
     }
@@ -1793,10 +1820,24 @@ test("Start serves public announcements and account routes", async (t) => {
     councilFeature = "ward_council_planning";
     assert.match(await (await carryAgendaItem()).text(), /edit this agenda/);
     assert.deepEqual(agendaStructureEdits, []);
+    const updateDevotional = () => rpc("saveCollaborativeAgendaField", {
+      meetingId: councilId, key: "devotional",
+      expected: { personId: null, text: "Fixture private devotional notes" },
+      value: { personId: null, text: "Fixture edited devotional" },
+    });
+    councilFeature = "ward_council_viewing";
+    assert.match(await (await updateDevotional()).text(), /can’t edit agenda fields/);
+    const councilFieldsReadOnly = await (await openMeetingTool(`meetings/${councilId}`)).text();
+    assert.doesNotMatch(councilFieldsReadOnly, /Fixture private devotional notes/);
+    councilFeature = "ward_council_planning";
     canEditCouncilAgenda = true;
     const agendaPlanning = await (await openMeetingTool(`meetings/${councilId}/planning`)).text();
     assert.match(agendaPlanning, /Fixture earlier agenda/);
     assert.match(agendaPlanning, /Fixture prior council minutes/);
+    assert.match(agendaPlanning, /Council opening prayer/);
+    assert.match(agendaPlanning, /Fixture private devotional notes/);
+    assert.match(await (await updateDevotional()).text(), /success/);
+    assert.match(await (await openMeetingTool(`meetings/${councilId}/planning`)).text(), /Fixture edited devotional/);
     assert.match(agendaPlanning, /Fixture early review[\s\S]*Fixture late review/);
     assert.doesNotMatch(agendaPlanning, /Fixture expired review/);
     assert.match(await (await reorderReview([reviewEarly])).text(), /announcements changed/);

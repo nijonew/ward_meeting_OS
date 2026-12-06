@@ -1,3 +1,4 @@
+import { CollaborativeFields } from "./collaborative-fields";
 import type { ReactNode } from "react";
 import { DragReorderGroup } from "@/components/drag-reorder/DragReorderGroup";
 import { DragHandle } from "@/components/drag-reorder/DragHandle";
@@ -145,6 +146,7 @@ export function CollaborativeMeeting({ id, planning = false }: { id: string; pla
       {data.canPlan && meeting.stage !== "archived" && !planning && (
         <Link className="underline" to="/meetings/$id/planning" params={{ id }}>Planning</Link>
       )}
+      <CollaborativeFields id={id} agenda={data.agendaFields} planning={planning} />
       {(data.review.items.length > 0 || reviewOrder.isError) && (
         <section className="grid gap-2">
           <h2 className="font-display text-xl">Announcements to review</h2>
