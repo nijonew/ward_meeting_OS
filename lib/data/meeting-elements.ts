@@ -1,3 +1,4 @@
+import { seedMeetingElements } from "./meeting-creation";
 import { readMeetingWithType, readTemplateElements, readPlannedElements, readRoleAssignments } from "./meeting-elements-read";
 import { createClient } from "@/lib/supabase/server";
 
@@ -89,29 +90,7 @@ export async function seedPlannedElementsForMeeting(
   meetingTypeId: string,
   formatKey: string | null = null
 ): Promise<void> {
-  const supabase = await createClient();
-
-  let query = supabase
-    .from("meeting_templates")
-    .select("element_id, sort_order, slot_count")
-    .eq("meeting_type_id", meetingTypeId);
-  query = formatKey ? query.eq("format_key", formatKey) : query.is("format_key", null);
-
-  const { data } = await query;
-  if (!data || data.length === 0) return;
-
-  const { error } = await supabase.from("meeting_planned_elements").insert(
-    data.map((row) => ({
-      meeting_id: meetingId,
-      element_id: row.element_id,
-      sort_order: row.sort_order,
-      slot_count: row.slot_count,
-    }))
-  );
-
-  if (error) {
-    console.error(`seedPlannedElementsForMeeting: meeting ${meetingId} failed:`, error.message);
-  }
+  return seedMeetingElements(await createClient(), meetingId, meetingTypeId, formatKey);
 }
 
 /**
