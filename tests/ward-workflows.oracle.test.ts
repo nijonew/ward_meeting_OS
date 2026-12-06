@@ -344,3 +344,50 @@ oracleProperty({
   },
   check: (_input, trace, expected) => differs("weekly date", "weekly reminder phase", trace[0]?.value, expected) ?? pass,
 });
+
+oracleProperty({
+  id: "reminder-weekly-calendar-scan",
+  owns: ["lib/data/reminder-rules.ts#nextReminderOccurrence"],
+  law: {
+    statement: "The first selected weekday in an eligible week is the next reminder date. No date before the series starts or after its expiration is eligible.",
+    authority: "The weekly reminder contract anchors week intervals to the original start date and limits occurrences by expiration.",
+    limits: "Generated schedules span up to five years between eligible weeks. The weekly phase oracle covers longer intervals.",
+  },
+  histories: {
+    arbitrary: fc.record({
+      start: dayIndex,
+      delay: fc.integer({ min: -30, max: 1800 }),
+      weeks: fc.integer({ min: 1, max: 260 }),
+      weekdays: fc.shuffledSubarray([0, 1, 2, 3, 4, 5, 6], { minLength: 1 }),
+      expiresAfter: fc.option(fc.integer({ min: 0, max: 2100 })),
+    }),
+    runs: 175,
+    fixedSeeds: [94, 181],
+  },
+  model: ({ start, delay, weeks, weekdays, expiresAfter }) => {
+    const observedDay = start + delay;
+    const first = Math.max(start, observedDay);
+    const end = expiresAfter === null ? first + 7 * weeks : start + expiresAfter;
+    let weekStart = start;
+    while (utcDay(weekStart).getUTCDay() !== 0) weekStart--;
+    for (; weekStart <= end; weekStart += weeks * 7) {
+      for (let offset = 0; offset < 7; offset++) {
+        const day = weekStart + offset;
+        if (day >= first && day <= end && weekdays.includes(utcDay(day).getUTCDay())) return iso(day);
+      }
+    }
+    return null;
+  },
+  driver: ({ start, delay, weeks, weekdays, expiresAfter }, observe) => {
+    try {
+      observe("weekly date", nextReminderOccurrence({
+        ...reminder, start_date: iso(start), expiration_date: expiresAfter === null ? null : iso(start + expiresAfter),
+        is_recurring: true, recurrence_type: "weekly", recurrence_interval_weeks: weeks,
+        recurrence_days_of_week: weekdays.join(","),
+      }, iso(start + delay)));
+    } catch (error) {
+      observe("weekly date", { exception: error instanceof Error ? error.name : String(error) });
+    }
+  },
+  check: (_input, trace, expected) => differs("weekly date", "first eligible weekday", trace[0]?.value, expected) ?? pass,
+});
