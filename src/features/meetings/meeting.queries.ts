@@ -4,7 +4,7 @@ import { getConductingScript } from "./conducting.functions";
 import { getMeetingPlanning } from "./planning.functions";
 import { getHomePublicProgram, getPublicProgram } from "./public-program.functions";
 
-import { meetingKey } from "./meeting-cache";
+import { homePublicProgramKey, meetingKey } from "./meeting-cache";
 
 export { meetingDashboardKey, meetingKey } from "./meeting-cache";
 
@@ -46,7 +46,7 @@ export function publicProgramQuery(id: string) {
 }
 
 export const homeProgramQuery = queryOptions({
-  queryKey: ["home", "public-program"],
+  queryKey: homePublicProgramKey,
   queryFn: () => getHomePublicProgram(),
   staleTime: 0,
   refetchOnMount: false,

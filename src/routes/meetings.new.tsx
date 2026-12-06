@@ -1,4 +1,4 @@
-import { meetingDashboardKey } from "@/src/features/meetings/meeting.queries";
+import { invalidateMeetingSchedule } from "@/src/features/meetings/meeting-cache";
 import { queryOptions, useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
@@ -29,10 +29,7 @@ function NewMeeting() {
     mutationFn: (form: FormData) => createPlannedMeeting({ data: form }),
     onSuccess: async (result) => {
       if (!result.id) return;
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: meetingDashboardKey }),
-        queryClient.invalidateQueries({ queryKey: ["calendar"] }),
-      ]);
+      await invalidateMeetingSchedule(queryClient, result.id);
       await navigate({ to: "/meetings/$id/planning", params: { id: result.id } });
     },
   });

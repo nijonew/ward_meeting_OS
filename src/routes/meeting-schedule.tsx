@@ -3,7 +3,7 @@ import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { GenerateForm } from "@/components/schedule/GenerateForm";
 import { RulesManager } from "@/components/schedule/RulesManager";
 import { changeMeetingSchedule, getMeetingSchedule, runMeetingGeneration } from "@/src/features/meetings/meeting-schedule.functions";
-import { meetingDashboardKey } from "@/src/features/meetings/meeting.queries";
+import { invalidateMeetingSchedule } from "@/src/features/meetings/meeting-cache";
 
 const scheduleQuery = queryOptions({ queryKey: ["meeting-schedule"], queryFn: () => getMeetingSchedule() });
 
@@ -19,22 +19,13 @@ export const Route = createFileRoute("/meeting-schedule")({
 function MeetingSchedule() {
   const { data } = useSuspenseQuery(scheduleQuery);
   const queryClient = useQueryClient();
-  const refreshMeetings = async () => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: meetingDashboardKey }),
-      queryClient.invalidateQueries({ queryKey: ["calendar"] }),
-    ]);
-  };
-
   const change = useMutation({
     mutationFn: (form: FormData) => changeMeetingSchedule({ data: form }),
-    onSettled: async () => {
-      await Promise.all([queryClient.invalidateQueries(scheduleQuery), refreshMeetings()]);
-    },
+    onSettled: () => queryClient.invalidateQueries(scheduleQuery),
   });
   const generate = useMutation({
     mutationFn: (form: FormData) => runMeetingGeneration({ data: form }),
-    onSettled: refreshMeetings,
+    onSettled: () => invalidateMeetingSchedule(queryClient),
   });
 
   async function saveRule(action: string, form = new FormData(), id?: string) {

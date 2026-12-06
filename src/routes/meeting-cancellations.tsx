@@ -3,7 +3,7 @@ import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useState } from "react";
 import { MEETING_TYPE_LABELS } from "@/lib/types";
 import { changeCancellationWindow, getCancellationWindows } from "@/src/features/meetings/meeting-cancellations.functions";
-import { meetingDashboardKey } from "@/src/features/meetings/meeting.queries";
+import { invalidateMeetingCancellationTargets } from "@/src/features/meetings/meeting-cache";
 
 const windowsQuery = queryOptions({ queryKey: ["meeting-cancellations"], queryFn: () => getCancellationWindows() });
 const dates = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
@@ -28,9 +28,7 @@ function MeetingCancellations() {
       if (result?.success) setRemoveId(null);
       const invalidations = [client.invalidateQueries(windowsQuery)];
       if (form.get("action") === "add") {
-        for (const queryKey of [meetingDashboardKey, ["calendar"], ["meetings"], ["home", "public-program"], ["teaching-schedules"], ["teaching-grid"]]) {
-          invalidations.push(client.invalidateQueries({ queryKey }));
-        }
+        invalidations.push(invalidateMeetingCancellationTargets(client, form));
       }
       await Promise.all(invalidations);
     },

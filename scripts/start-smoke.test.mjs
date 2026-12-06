@@ -8,9 +8,35 @@ import { toJSON } from "seroval";
 import nodemailer from "nodemailer";
 import { buildAgendaPatch } from "../lib/data/agenda-form-fields.ts";
 import { invalidateAnnouncementGrids, invalidateAnnouncementViews } from "../src/features/announcements/announcement-cache.ts";
-import { invalidateAgendaGrids, invalidateAgendaViews } from "../src/features/meetings/meeting-cache.ts";
+import { invalidateAgendaGrids, invalidateAgendaViews, invalidateMeetingCancellationTargets, invalidateMeetingSchedule } from "../src/features/meetings/meeting-cache.ts";
 import { invalidateReminderViews } from "../src/features/reminders/reminder-cache.ts";
 import { invalidateYouthActivitySchedule } from "../src/features/youth-activities/youth-activity-cache.ts";
+
+test("meeting generation and cancellation windows refresh the affected schedules", async () => {
+  const groups = [
+    ["meeting_type_slugs", "sacrament-meeting", [["meeting-dashboard"], ["meetings", "meeting", "public-program"], ["home", "public-program"]]],
+    ["cancel_youth_activities", "on", [["youth-activity-view", "upcoming", true], ["class-activity-grid", "Deacons"], ["scheduled-events", "upcoming"]]],
+    ["cancel_second_hour_classes", "on", [["teaching-schedules", "youth"], ["teaching-grid", "youth"]]],
+  ];
+  const calendar = ["calendar", 2026, 12];
+  const client = new QueryClient();
+
+  for (const [field, value, affected] of groups) {
+    const form = new FormData();
+    form.set(field, value);
+    for (const key of [...groups.flatMap(([, , keys]) => keys), calendar]) client.setQueryData(key, "before the window");
+    await invalidateMeetingCancellationTargets(client, form);
+    for (const key of affected) assert.equal(client.getQueryState(key)?.isInvalidated, true, key.join("/"));
+    assert.equal(client.getQueryState(calendar)?.isInvalidated, field !== "cancel_second_hour_classes");
+    client.clear();
+  }
+
+  const generated = [...groups[0][2], calendar];
+  for (const key of generated) client.setQueryData(key, "before generation");
+  await invalidateMeetingSchedule(client);
+  for (const key of generated) assert.equal(client.getQueryState(key)?.isInvalidated, true, key.join("/"));
+  client.clear();
+});
 
 test("youth schedule writes invalidate class plans, combined activities, and calendar views", async () => {
   const client = new QueryClient();
