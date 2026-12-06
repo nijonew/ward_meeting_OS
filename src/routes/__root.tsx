@@ -51,7 +51,7 @@ function SiteLayout() {
     mutationFn: () => signOut(),
     onSuccess: async () => {
       router.options.context.queryClient.clear();
-      await router.invalidate();
+      await router.navigate({ to: "/", replace: true, reloadDocument: true });
     },
   });
 

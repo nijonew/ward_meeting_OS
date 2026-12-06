@@ -1191,6 +1191,10 @@ test("Start serves public announcements and account routes", async (t) => {
       res.end("[]");
       return;
     }
+    if (url.pathname === "/auth/v1/logout" && req.method === "POST") {
+      res.writeHead(204).end();
+      return;
+    }
     if (url.pathname === "/auth/v1/recover" && req.method === "POST") {
       res.end("{}");
       return;
@@ -2378,6 +2382,10 @@ test("Start serves public announcements and account routes", async (t) => {
     assert.match(bishopricHtml, /Fixture bishopric minutes/);
     assert.match(bishopricHtml, /Confirm the room setup/);
     assert.match(bishopricHtml, /type="checkbox"/);
+
+    const signOutResponse = await rpc("signOut", {});
+    assert.equal(signOutResponse.status, 200);
+    assert.ok(signOutResponse.headers.getSetCookie().some((header) => /Max-Age=0/i.test(header)));
 
     const invalidProgram = await app.fetch(new Request("http://localhost/meetings/not-an-id/public"));
     assert.equal(invalidProgram.status, 404);
