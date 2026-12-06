@@ -4,7 +4,7 @@ import { buildAgendaRows, type AgendaRowInputs } from "@/lib/data/agenda-rows";
 import { readElementNotes } from "@/lib/data/meeting-element-notes-read";
 import { readPlannedElements, readRoleAssignments, readTemplateElements } from "@/lib/data/meeting-elements-read";
 import type { PersonOption } from "@/lib/data/people";
-import { readAnnouncementsByPlannedElement } from "@/lib/data/sacrament-announcements-read";
+import { readAnnouncementsByPlannedElement, readPullableAnnouncements } from "@/lib/data/sacrament-announcements-read";
 import type { SacramentPlanningData } from "@/lib/data/sacrament-planning";
 import { readVisitingAuthorities } from "@/lib/data/visiting-authorities-read";
 
@@ -26,6 +26,9 @@ export async function readSacramentAgenda(
     ]);
   const elements = planned.length ? planned
     : await readTemplateElements(supabase, meetingTypeId, planning.planning?.special_format ?? "standard");
+  const blockIds = planned.filter(({ key }) => key === "announcements").map(({ id }) => id);
+  const pullableAnnouncements = blockIds.length
+    ? (await readPullableAnnouncements(supabase, meetingId)).map(({ id, title }) => ({ id, title })) : [];
   const keys = elements.filter(({ resolution_kind }) => resolution_kind === "person_role").map(({ key }) => key);
   if (elements.some(({ key }) => key === "recognize_music")) keys.push("chorister", "organist");
   if (elements.some(({ key }) => key === "visiting_authorities")) keys.push("visiting_authorities");
@@ -44,6 +47,7 @@ export async function readSacramentAgenda(
   if (closing === -1) closing = elements.length;
   const activeIds = new Set(people.map(({ id }) => id));
   return {
+    blockIds, pullableAnnouncements,
     visitors: elements.some(({ key }) => key === "visiting_authorities")
       ? { rows: visitingAuthorities, eligible: (eligibilityByKey.visiting_authorities ?? []).filter(({ id }) => activeIds.has(id)) }
       : null,

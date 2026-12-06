@@ -30,7 +30,6 @@ import { getCallableRabnmPlanningItems } from "@/lib/data/sacrament-rabnm-planni
 import {
   getAnnouncementsByPlannedElement,
   getPullableAnnouncements,
-  autoPullSacramentAnnouncements,
   type PulledAnnouncement,
 } from "@/lib/data/sacrament-announcements";
 import { SPECIAL_FORMATS } from "@/lib/data/sacrament-constants";
@@ -184,21 +183,7 @@ export default async function PlanningViewPage({
   // ever writes to the single nearest-upcoming meeting (see that
   // function's own doc comment), regardless of which Sacrament Meeting
   // is actually being viewed here, so it's safe to call unconditionally.
-  if (isSacrament) {
-    // Both sweeps touch entirely different tables for independent
-    // purposes (calling_planning/sacrament_rabnm vs.
-    // announcements/sacrament_announcement_pulls), so they run
-    // together rather than one after the other. The second one is:
-    // auto-fills this meeting's Announcements block with every
-    // "Sacrament Meeting"-flagged announcement currently in its active
-    // window (2026-10-25, migration 083) -- see that function's own
-    // doc comment. Unlike the sweep above, this isn't scoped to a
-    // single "nearest upcoming" meeting -- a recurring announcement
-    // should land in every applicable meeting, so it needs to run
-    // fresh against whichever meeting's Planning page is actually
-    // being viewed.
-    await Promise.all([autoAnnounceReadyCallingPlanningItems(), autoPullSacramentAnnouncements(meetingId, meeting.date)]);
-  }
+  if (isSacrament) await autoAnnounceReadyCallingPlanningItems();
 
   const meetingWithType = await meetingWithTypePromise;
   if (!meetingWithType) {

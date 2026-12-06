@@ -19,7 +19,7 @@ const SELECT = "rounded border border-rule bg-paper px-2 py-1.5 text-xs text-ink
  *  `AnnouncementsField`'s own `DragReorderGroup`, scoped to this one
  *  block (`plannedElementId`) so each Announcements block on a meeting
  *  reorders independently. */
-function ExistingRow({ item, meetingId }: { item: PulledAnnouncement; meetingId: string }) {
+function ExistingRow({ item, meetingId, blockId }: { item: PulledAnnouncement; meetingId: string; blockId: string }) {
   const [removing, startRemove] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const { rowProps, handleProps } = useSortableRow(item.id);
@@ -27,7 +27,7 @@ function ExistingRow({ item, meetingId }: { item: PulledAnnouncement; meetingId:
   const remove = () => {
     setError(null);
     startRemove(async () => {
-      const result = await removeAnnouncementFromMeeting(meetingId, item.id);
+      const result = await removeAnnouncementFromMeeting(meetingId, item.id, blockId);
       if ("error" in result) setError(result.error);
     });
   };
@@ -98,7 +98,7 @@ export function AnnouncementsField({
   const [error, setError] = useState<string | null>(null);
   const byId = new Map(items.map((item) => [item.id, item]));
   const { onReorder, error: reorderError } = useReorderAction((orderedIds) =>
-    setAnnouncementPullOrder(meetingId, plannedElementId, orderedIds)
+    setAnnouncementPullOrder(meetingId, plannedElementId, orderedIds, items.map(({ id }) => id))
   );
 
   const pull = () => {
@@ -123,7 +123,7 @@ export function AnnouncementsField({
               <tbody>
                 {orderedIds.map((id) => {
                   const item = byId.get(id);
-                  return item ? <ExistingRow key={id} item={item} meetingId={meetingId} /> : null;
+                  return item ? <ExistingRow key={id} item={item} meetingId={meetingId} blockId={plannedElementId} /> : null;
                 })}
               </tbody>
             )}

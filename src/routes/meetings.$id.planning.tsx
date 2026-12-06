@@ -1,3 +1,4 @@
+import { MeetingAnnouncementBlocks } from "@/src/features/meetings/meeting-announcement-blocks";
 import { SPECIAL_FORMATS } from "@/lib/data/sacrament-constants";
 import { VisitingAuthorities } from "@/src/features/meetings/visiting-authorities";
 import { MeetingRabnm } from "@/src/features/rabnm/meeting-rabnm";
@@ -185,6 +186,7 @@ function PlanningPage() {
       <Link to="/meetings/$id/template" params={{ id }} className="w-fit underline">Edit agenda elements</Link>
       {data.agenda.visitors && <VisitingAuthorities meetingId={id} {...data.agenda.visitors} />}
       {data.canManageRabnm && <MeetingRabnm id={id} />}
+      <MeetingAnnouncementBlocks id={id} rows={data.agenda.opening} blockIds={data.agenda.blockIds} pullable={data.agenda.pullableAnnouncements} />
       <section className="flex flex-col gap-3">
         <h2 className="font-display text-xl">Teaching program</h2>
         <PlanningForm id={id} save={(form) => addMeetingProgramItem({ data: form })} submitLabel="Add item">
@@ -256,6 +258,7 @@ function PlanningPage() {
           }}
         </ProgramOrder>
       </section>
+      <MeetingAnnouncementBlocks id={id} rows={data.agenda.closing} blockIds={data.agenda.blockIds} pullable={data.agenda.pullableAnnouncements} />
       {data.agenda.closing.some((row) => editableAgendaFields(row).length > 0) && (
         <section className="flex flex-col gap-3">
           <h2 className="font-display text-xl">Closing agenda</h2>

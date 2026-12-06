@@ -62,6 +62,12 @@ test("Start serves public announcements and account routes", async (t) => {
   const agendaTypeId = "70000000-0000-0000-0000-000000000001";
   const agendaElementId = "70000000-0000-0000-0000-000000000002";
   const agendaEdits = [];
+  const announcementBlockId = "80000000-0000-0000-0000-000000000001";
+  const anotherAnnouncementBlockId = "80000000-0000-0000-0000-000000000002";
+  const pullableId = "80000000-0000-0000-0000-000000000003";
+  const pullableNotice = { ...announcement, id: pullableId, title: "Fixture block announcement", status: "published", body: "Fixture announcement details" };
+  const meetingPullEdits = [];
+  let placedBlock = null;
   const formatWrites = [];
   const visitorWrites = [];
   const visitingRows = [];
@@ -192,6 +198,23 @@ test("Start serves public announcements and account routes", async (t) => {
         return;
       }
     }
+    if (url.pathname === "/rest/v1/sacrament_announcement_pulls") {
+      const rows = placedBlock && url.searchParams.get("meeting_id") === `eq.${editableId}`
+        ? [{ announcement_id: pullableId, planned_element_id: placedBlock, sort_order: 10, announcements: pullableNotice }]
+        : [];
+      res.end(JSON.stringify(rows));
+      return;
+    }
+    if (url.pathname === "/rest/v1/rpc/edit_sacrament_announcements") {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const body = JSON.parse(Buffer.concat(chunks).toString());
+      meetingPullEdits.push(body);
+      if (body.p_action === "add") placedBlock = body.p_block_id;
+      if (body.p_action === "remove") placedBlock = null;
+      res.end("null");
+      return;
+    }
     if (url.pathname === "/rest/v1/announcements") {
       if (req.headers.apikey === "fixture-service-key") {
         if (req.method === "GET") {
@@ -230,6 +253,10 @@ test("Start serves public announcements and account routes", async (t) => {
         lastAnnouncementPatch = JSON.parse(Buffer.concat(chunks).toString());
         managedAnnouncement = { ...managedAnnouncement, ...lastAnnouncementPatch, id: managedAnnouncementId };
         res.end(JSON.stringify([{ id: managedAnnouncementId }]));
+        return;
+      }
+      if (url.searchParams.get("order") === "title.asc" && url.searchParams.get("status") === "eq.published") {
+        res.end(JSON.stringify([pullableNotice, { ...pullableNotice, id: "expired-pull", title: "Lapsed block announcement", start_date: "2000-01-01" }]));
         return;
       }
       if (url.searchParams.get("id") === `eq.${managedAnnouncementId}` || !url.searchParams.has("status")) {
@@ -423,6 +450,10 @@ test("Start serves public announcements and account routes", async (t) => {
       res.end(JSON.stringify([
         { id: "fixture-visiting-authorities", element_id: "fixture-visiting", sort_order: -5, slot_count: null,
           meeting_elements: { key: "visiting_authorities", label: "Visiting authorities", resolution_kind: "free_text" } },
+        { id: announcementBlockId, element_id: "fixture-announcement-element", sort_order: -3, slot_count: null,
+          meeting_elements: { key: "announcements", label: "Announcements", resolution_kind: "none" } },
+        { id: anotherAnnouncementBlockId, element_id: "fixture-announcement-element", sort_order: -2, slot_count: null,
+          meeting_elements: { key: "announcements", label: "Closing announcements", resolution_kind: "none" } },
         { id: "fixture-agenda-role", element_id: "fixture-role", sort_order: 0, slot_count: null,
           meeting_elements: { key: "opening_prayer", label: "Opening Prayer", resolution_kind: "person_role", repeatable: false, max_slots: null } },
         { id: "fixture-agenda-hymn", element_id: "fixture-hymn", sort_order: 10, slot_count: null,
@@ -1508,6 +1539,31 @@ test("Start serves public announcements and account routes", async (t) => {
       action: "remove", visitorId: visitingRows[0].id, expected: { personId: null, guestName: "Fixture visiting guest" },
     })).text(), /success/);
     assert.doesNotMatch(await (await openMeetingTool(`meetings/${editableId}/planning`)).text(), /Fixture visiting guest/);
+
+    const editMeetingPull = (meetingId, blockId, edit) => rpc("changeMeetingAnnouncement", { meetingId, blockId, edit });
+    const loadPullPlanning = () => openMeetingTool(`meetings/${editableId}/planning`);
+    const addAnnouncement = { action: "add", announcementId: pullableId };
+    canPlan = false;
+    assert.match(await (await editMeetingPull(editableId, announcementBlockId, addAnnouncement)).text(), /can’t edit/);
+    canPlan = true;
+    assert.match(await (await editMeetingPull(programId, announcementBlockId, addAnnouncement)).text(), /can’t edit/);
+    let pullPlanning = await (await loadPullPlanning()).text();
+    assert.match(pullPlanning, /Fixture block announcement/);
+    assert.doesNotMatch(pullPlanning, /Lapsed block announcement/);
+    assert.equal(meetingPullEdits.length, 0);
+    await editMeetingPull(editableId, anotherAnnouncementBlockId, addAnnouncement);
+    assert.equal(placedBlock, anotherAnnouncementBlockId);
+    pullPlanning = await (await loadPullPlanning()).text();
+    assert.match(pullPlanning, /Fixture announcement details/);
+    assert.doesNotMatch(pullPlanning, /Add to block/);
+    canConduct = true;
+    const announcementScript = await (await openMeetingTool(`meetings/${editableId}/conducting`)).text();
+    assert.match(announcementScript, /Fixture block announcement/);
+    canConduct = false;
+    await editMeetingPull(editableId, anotherAnnouncementBlockId, { action: "reorder", expected: [pullableId], order: [pullableId] });
+    assert.deepEqual(meetingPullEdits[1].p_expected, [pullableId]);
+    await editMeetingPull(editableId, anotherAnnouncementBlockId, { action: "remove", announcementId: pullableId });
+    assert.doesNotMatch(await (await loadPullPlanning()).text(), /Fixture announcement details/);
 
     const historyPage = (suffix = "") => app.fetch(new Request(`http://localhost/speaker-prayer-history${suffix}`, { headers: { Cookie: cookie } }));
     const historyChange = (fields) => rpc("changeAssignmentHistory", fields);
