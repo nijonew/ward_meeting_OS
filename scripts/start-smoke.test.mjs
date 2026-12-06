@@ -75,6 +75,8 @@ test("Start serves public announcements and account routes", async (t) => {
   const archivedPersonId = "60000000-0000-0000-0000-000000000003";
   const pendingLoginId = "60000000-0000-0000-0000-000000000004";
   const peopleAdminWrites = [];
+  const callingGrantWrites = [];
+  const callingGrants = new Map();
   const adminPeople = [
     { id: keepPersonId, name: "Fixture person to keep", active: true, archived_at: null, profile_id: null },
     { id: duplicatePersonId, name: "Fixture duplicate person", active: true, archived_at: null, profile_id: null },
@@ -648,6 +650,34 @@ test("Start serves public announcements and account routes", async (t) => {
     }
     if (url.pathname === "/auth/v1/user") {
       res.end(JSON.stringify({ id: "9ac06f74-5280-42a8-8fdb-aac325bbbc19", aud: "authenticated" }));
+      return;
+    }
+    if (url.pathname === "/rest/v1/rpc/calling_feature_checklist_catalog") {
+      res.end(JSON.stringify([
+        { key: "verify_logins", label: "Verify logins", category: "Tools", sort_order: 1 },
+        { key: "calling_planning", label: "Calling planning", category: "Tools", sort_order: 2 },
+      ]));
+      return;
+    }
+    if (url.pathname === "/rest/v1/calling_features") {
+      const selectedCalling = url.searchParams.get("calling_id");
+      const selectedFeature = url.searchParams.get("feature_key");
+      res.end(JSON.stringify([...callingGrants.values()].filter(({ calling_id, feature_key }) =>
+        (!selectedCalling || selectedCalling === `eq.${calling_id}`) &&
+        (!selectedFeature || selectedFeature === `eq.${feature_key}`))));
+      return;
+    }
+    if (url.pathname === "/rest/v1/rpc/save_calling_feature_changes") {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const { p_changes } = JSON.parse(Buffer.concat(chunks).toString());
+      callingGrantWrites.push(p_changes);
+      for (const { calling_id, feature_key, enabled } of p_changes) {
+        const id = `${calling_id}::${feature_key}`;
+        if (enabled) callingGrants.set(id, { calling_id, feature_key });
+        else callingGrants.delete(id);
+      }
+      res.end("null");
       return;
     }
     if (["/rest/v1/rpc/verify_person_login", "/rest/v1/rpc/save_person_calling_changes", "/rest/v1/rpc/merge_people",
@@ -1305,6 +1335,28 @@ test("Start serves public announcements and account routes", async (t) => {
     await rpc("changeRotation", { action: "reorder", rotationId: prayerRotationId, ids: [prayerMemberId] });
     assert.deepEqual(rotationOrderWrites, [{ p_rotation_id: prayerRotationId, p_members: [prayerMemberId] }]);
     canManageRotations = false;
+
+    const editGrant = (scope, edits) => rpc("saveCallingGrants", { scope, edits });
+    const byCalling = { by: "calling", id: callingId };
+    const byFeature = { by: "feature", id: "verify_logins" };
+    assert.match(await (await openMeetingTool("admin/calling-features")).text(), /doesn’t have access/);
+    assert.match(await (await editGrant(byCalling, [{ id: "verify_logins", enabled: true }])).text(), /cannot manage calling permissions/);
+    assert.equal(callingGrantWrites.length, 0);
+    peopleAdminGrants = ["table_admin_callings"];
+    assert.match(await (await openMeetingTool("admin")).text(), /href="\/admin\/calling-features"/);
+    assert.match(await (await openMeetingTool("admin")).text(), /href="\/admin\/feature-callings"/);
+    const callingGrantPage = await openMeetingTool(`admin/calling-features?calling=${callingId}`);
+    assert.match(callingGrantPage.headers.get("Cache-Control"), /private, no-store/);
+    assert.match(await callingGrantPage.text(), /Save permissions/);
+    await editGrant(byCalling, [{ id: "verify_logins", enabled: true }]);
+    assert.deepEqual(callingGrantWrites[0], [{ calling_id: callingId, feature_key: "verify_logins", enabled: true }]);
+    const reverse = await (await openMeetingTool("admin/feature-callings?feature=verify_logins")).text();
+    assert.match(reverse, /type="checkbox" checked=""/);
+    await editGrant(byFeature, [{ id: callingId, enabled: false }]);
+    assert.deepEqual(callingGrantWrites[1], [{ calling_id: callingId, feature_key: "verify_logins", enabled: false }]);
+    const revisited = await (await openMeetingTool(`admin/calling-features?calling=${callingId}`)).text();
+    assert.doesNotMatch(revisited, /type="checkbox" checked=""/);
+    peopleAdminGrants = [];
 
     const adminRoutes = ["archived-people", "verify-logins", "person-callings", "merge-people"];
     for (const path of adminRoutes) {

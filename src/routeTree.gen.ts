@@ -34,6 +34,8 @@ import { Route as YouthTeachingPlanningRouteImport } from './routes/youth-teachi
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminTableRouteImport } from './routes/admin.$table'
 import { Route as AdminArchivedPeopleRouteImport } from './routes/admin.archived-people'
+import { Route as AdminCallingFeaturesRouteImport } from './routes/admin.calling-features'
+import { Route as AdminFeatureCallingsRouteImport } from './routes/admin.feature-callings'
 import { Route as AdminMergePeopleRouteImport } from './routes/admin.merge-people'
 import { Route as AdminPersonCallingsRouteImport } from './routes/admin.person-callings'
 import { Route as AdminVerifyLoginsRouteImport } from './routes/admin.verify-logins'
@@ -192,6 +194,16 @@ const AdminTableRoute = AdminTableRouteImport.update({
 const AdminArchivedPeopleRoute = AdminArchivedPeopleRouteImport.update({
   id: '/admin/archived-people',
   path: '/admin/archived-people',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminCallingFeaturesRoute = AdminCallingFeaturesRouteImport.update({
+  id: '/admin/calling-features',
+  path: '/admin/calling-features',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminFeatureCallingsRoute = AdminFeatureCallingsRouteImport.update({
+  id: '/admin/feature-callings',
+  path: '/admin/feature-callings',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminMergePeopleRoute = AdminMergePeopleRouteImport.update({
@@ -391,6 +403,8 @@ export interface FileRoutesByFullPath {
   '/youth-teaching-planning': typeof YouthTeachingPlanningRoute
   '/admin/$table': typeof AdminTableRoute
   '/admin/archived-people': typeof AdminArchivedPeopleRoute
+  '/admin/calling-features': typeof AdminCallingFeaturesRoute
+  '/admin/feature-callings': typeof AdminFeatureCallingsRoute
   '/admin/merge-people': typeof AdminMergePeopleRoute
   '/admin/person-callings': typeof AdminPersonCallingsRoute
   '/admin/verify-logins': typeof AdminVerifyLoginsRoute
@@ -451,6 +465,8 @@ export interface FileRoutesByTo {
   '/youth-teaching-planning': typeof YouthTeachingPlanningRoute
   '/admin/$table': typeof AdminTableRoute
   '/admin/archived-people': typeof AdminArchivedPeopleRoute
+  '/admin/calling-features': typeof AdminCallingFeaturesRoute
+  '/admin/feature-callings': typeof AdminFeatureCallingsRoute
   '/admin/merge-people': typeof AdminMergePeopleRoute
   '/admin/person-callings': typeof AdminPersonCallingsRoute
   '/admin/verify-logins': typeof AdminVerifyLoginsRoute
@@ -512,6 +528,8 @@ export interface FileRoutesById {
   '/youth-teaching-planning': typeof YouthTeachingPlanningRoute
   '/admin/$table': typeof AdminTableRoute
   '/admin/archived-people': typeof AdminArchivedPeopleRoute
+  '/admin/calling-features': typeof AdminCallingFeaturesRoute
+  '/admin/feature-callings': typeof AdminFeatureCallingsRoute
   '/admin/merge-people': typeof AdminMergePeopleRoute
   '/admin/person-callings': typeof AdminPersonCallingsRoute
   '/admin/verify-logins': typeof AdminVerifyLoginsRoute
@@ -574,6 +592,8 @@ export interface FileRouteTypes {
     | '/youth-teaching-planning'
     | '/admin/$table'
     | '/admin/archived-people'
+    | '/admin/calling-features'
+    | '/admin/feature-callings'
     | '/admin/merge-people'
     | '/admin/person-callings'
     | '/admin/verify-logins'
@@ -634,6 +654,8 @@ export interface FileRouteTypes {
     | '/youth-teaching-planning'
     | '/admin/$table'
     | '/admin/archived-people'
+    | '/admin/calling-features'
+    | '/admin/feature-callings'
     | '/admin/merge-people'
     | '/admin/person-callings'
     | '/admin/verify-logins'
@@ -694,6 +716,8 @@ export interface FileRouteTypes {
     | '/youth-teaching-planning'
     | '/admin/$table'
     | '/admin/archived-people'
+    | '/admin/calling-features'
+    | '/admin/feature-callings'
     | '/admin/merge-people'
     | '/admin/person-callings'
     | '/admin/verify-logins'
@@ -755,6 +779,8 @@ export interface RootRouteChildren {
   YouthTeachingPlanningRoute: typeof YouthTeachingPlanningRoute
   AdminTableRoute: typeof AdminTableRoute
   AdminArchivedPeopleRoute: typeof AdminArchivedPeopleRoute
+  AdminCallingFeaturesRoute: typeof AdminCallingFeaturesRoute
+  AdminFeatureCallingsRoute: typeof AdminFeatureCallingsRoute
   AdminMergePeopleRoute: typeof AdminMergePeopleRoute
   AdminPersonCallingsRoute: typeof AdminPersonCallingsRoute
   AdminVerifyLoginsRoute: typeof AdminVerifyLoginsRoute
@@ -966,6 +992,20 @@ declare module '@tanstack/react-router' {
       path: '/admin/archived-people'
       fullPath: '/admin/archived-people'
       preLoaderRoute: typeof AdminArchivedPeopleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/calling-features': {
+      id: '/admin/calling-features'
+      path: '/admin/calling-features'
+      fullPath: '/admin/calling-features'
+      preLoaderRoute: typeof AdminCallingFeaturesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/feature-callings': {
+      id: '/admin/feature-callings'
+      path: '/admin/feature-callings'
+      fullPath: '/admin/feature-callings'
+      preLoaderRoute: typeof AdminFeatureCallingsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/merge-people': {
@@ -1227,6 +1267,8 @@ const rootRouteChildren: RootRouteChildren = {
   YouthTeachingPlanningRoute: YouthTeachingPlanningRoute,
   AdminTableRoute: AdminTableRoute,
   AdminArchivedPeopleRoute: AdminArchivedPeopleRoute,
+  AdminCallingFeaturesRoute: AdminCallingFeaturesRoute,
+  AdminFeatureCallingsRoute: AdminFeatureCallingsRoute,
   AdminMergePeopleRoute: AdminMergePeopleRoute,
   AdminPersonCallingsRoute: AdminPersonCallingsRoute,
   AdminVerifyLoginsRoute: AdminVerifyLoginsRoute,
