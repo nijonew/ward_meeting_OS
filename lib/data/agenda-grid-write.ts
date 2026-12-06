@@ -219,57 +219,16 @@ export async function writeAgendaGrid(
     if (roleFailure?.error) return { error: roleFailure.error };
   }
 
-  // --- free_text / person_and_text elements ----------------------------
   if (notes.size > 0) {
-    const { data: existingNoteRows, error: fetchError } = await supabase
-      .from("meeting_element_notes")
-      .select("element_key, person_id, text_value")
-      .eq("meeting_id", meetingId)
-      .in("element_key", Array.from(notes.keys()));
-    if (fetchError) return { error: fetchError.message };
-
-    type ExistingNoteRow = { element_key: string; person_id: string | null; text_value: string | null };
-    const existingByKey = new Map(((existingNoteRows ?? []) as ExistingNoteRow[]).map((r) => [r.element_key, r]));
-
-    const changedNotes = Array.from(notes.entries()).filter(([key, entry]) => {
-      const existing = existingByKey.get(key);
-      const currentPersonId = existing?.person_id ?? null;
-      const currentText = existing?.text_value ?? null;
-      return currentPersonId !== (entry.person || null) || currentText !== (entry.text || null);
+    const { error } = await supabase.rpc("patch_sacrament_agenda_notes", {
+      p_meeting_id: meetingId,
+      p_changes: Array.from(notes, ([key, entry]) => ({
+        element_key: key,
+        ...(entry.person !== undefined && { person_id: entry.person || null }),
+        ...(entry.text !== undefined && { text_value: entry.text || null }),
+      })),
     });
-
-    const noteResults = await Promise.all(
-      changedNotes.map(async ([key, entry]) => {
-        const personId = entry.person || null;
-        const textValue = entry.text || null;
-
-        if (!personId && !textValue) {
-          // Nothing left in this element -- drop the row rather than leaving
-          // an all-null one behind (meeting_element_notes is a sparse table:
-          // no row simply means nothing was entered).
-          const { error } = await supabase
-            .from("meeting_element_notes")
-            .delete()
-            .eq("meeting_id", meetingId)
-            .eq("element_key", key);
-          return { error: error?.message ?? null };
-        }
-
-        const { error } = await supabase.from("meeting_element_notes").upsert(
-          {
-            meeting_id: meetingId,
-            element_key: key,
-            person_id: personId,
-            text_value: textValue,
-            updated_at: new Date().toISOString(),
-          },
-          { onConflict: "meeting_id,element_key" }
-        );
-        return { error: error?.message ?? null };
-      })
-    );
-    const noteFailure = noteResults.find((r) => r.error);
-    if (noteFailure?.error) return { error: noteFailure.error };
+    if (error) return { error: error.message };
   }
 
   // --- sacrament_planning columns ---------------------------------------

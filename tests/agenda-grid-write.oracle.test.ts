@@ -53,3 +53,49 @@ oracleProperty({
   },
   check: (_input, trace, expected) => differs("writes", "agenda checkbox patch", trace[0]?.value, expected) ?? pass,
 });
+
+oracleProperty({
+  id: "agenda-note-field-patch",
+  owns: ["lib/data/agenda-grid-write.ts#writeAgendaGrid"],
+  law: {
+    statement: "Saving one part of an agenda note leaves the other part intact. A blank submitted value clears only that part.",
+    authority: "The agenda writer preserves fields that were omitted from a save.",
+    limits: "Checks the agenda writer request using a Supabase fixture. PostgreSQL tests separately verify storage behavior.",
+  },
+  histories: ["person", "text"].flatMap((field) => [true, false].map((clear) => ({ field, clear }))),
+  model: ({ field, clear }) => ({
+    person_id: field === "person" ? (clear ? null : "new-person") : "existing-person",
+    text_value: field === "text" ? (clear ? null : "new note") : "existing note",
+  }),
+  driver: async ({ field, clear }, observe) => {
+    let saved: { person_id: string | null; text_value: string | null } = {
+      person_id: "existing-person", text_value: "existing note",
+    };
+    const supabase = createClient("http://127.0.0.1:6543", "fixture-key", {
+      auth: { persistSession: false },
+      global: {
+        fetch: async (request, options) => {
+          if (options?.method === "GET") return Response.json([{ element_key: "devotional", ...saved }]);
+          if (options?.method === "DELETE") {
+            saved = { person_id: null, text_value: null };
+            return new Response(null, { status: 204 });
+          }
+          const body = JSON.parse(String(options?.body));
+          if (String(request).endsWith("/rpc/patch_sacrament_agenda_notes")) {
+            const [{ person_id, text_value }] = body.p_changes;
+            if (person_id !== undefined) saved.person_id = person_id;
+            if (text_value !== undefined) saved.text_value = text_value;
+          } else {
+            saved = { person_id: body.person_id, text_value: body.text_value };
+          }
+          return new Response(null, { status: 204 });
+        },
+      },
+    });
+    const form = new FormData();
+    form.set(`note::devotional::${field}`, clear ? "" : field === "person" ? "new-person" : "new note");
+    const result = await writeAgendaGrid(supabase, "fixture-meeting", "sacrament_assignments", "fixture-user", form, async () => new Map());
+    observe("note", result.error ?? saved);
+  },
+  check: (_input, trace, expected) => differs("note", "saved agenda note", trace[0]?.value, expected) ?? pass,
+});

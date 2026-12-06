@@ -166,6 +166,7 @@ test("Start serves public announcements and account routes", async (t) => {
   const reviewLate = "c0fb1747-2d21-4d89-9bd4-24eb4eedfdc2";
   let savedReview = [];
   const agendaStructureEdits = [];
+  let sacramentDevotional = "Fixture original agenda note";
   let councilAgendaNote = "Fixture private devotional notes";
   let canEditCouncilAgenda = false;
   let councilFeature = "ward_council_viewing";
@@ -574,6 +575,8 @@ test("Start serves public announcements and account routes", async (t) => {
           meeting_elements: { key: "announcements", label: "Announcements", resolution_kind: "none" } },
         { id: anotherAnnouncementBlockId, element_id: "fixture-announcement-element", sort_order: -2, slot_count: null,
           meeting_elements: { key: "announcements", label: "Closing announcements", resolution_kind: "none" } },
+        { id: "fixture-sacrament-devotional", element_id: "fixture-sacrament-devotional-element", sort_order: -1, slot_count: null,
+          meeting_elements: { key: "devotional", label: "Devotional", resolution_kind: "person_and_text" } },
         { id: "fixture-agenda-role", element_id: "fixture-role", sort_order: 0, slot_count: null,
           meeting_elements: { key: "opening_prayer", label: "Opening Prayer", resolution_kind: "person_role", repeatable: false, max_slots: null } },
         { id: "fixture-agenda-hymn", element_id: "fixture-hymn", sort_order: 10, slot_count: null,
@@ -786,6 +789,20 @@ test("Start serves public announcements and account routes", async (t) => {
         { id: "council-prayer", meeting_elements: { key: "opening_prayer", label: "Council opening prayer", resolution_kind: "person_role" } },
         { id: "council-devotional", meeting_elements: { key: "devotional", label: "Devotional", resolution_kind: "free_text" } },
       ]));
+      return;
+    }
+    if (url.pathname === "/rest/v1/meeting_element_notes" && url.searchParams.get("meeting_id") === `eq.${editableId}`) {
+      res.end(JSON.stringify([{ element_key: "devotional", person: { id: historyPersonId, name: "Fixture prayer assignee" }, text_value: sacramentDevotional }]));
+      return;
+    }
+    if (url.pathname === "/rest/v1/rpc/patch_sacrament_agenda_notes") {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const { p_meeting_id, p_changes } = JSON.parse(Buffer.concat(chunks).toString());
+      assert.equal(p_meeting_id, editableId);
+      assert.deepEqual(p_changes, [{ element_key: "devotional", text_value: "Fixture revised agenda note" }]);
+      sacramentDevotional = p_changes[0].text_value;
+      res.end("null");
       return;
     }
     if (url.pathname === "/rest/v1/meeting_element_notes" && url.searchParams.get("meeting_id") === `eq.${councilId}`) {
@@ -1395,6 +1412,13 @@ test("Start serves public announcements and account routes", async (t) => {
     assert.match(await (await rpc("submitFeedback", feedbackForm("image/png"))).text(), /Could not send feedback/);
     assert.deepEqual([...feedbackImages], [feedbackFile]);
     failFeedbackInsert = false;
+
+    const changeDevotionalText = new FormData();
+    changeDevotionalText.set("meeting_id", editableId);
+    changeDevotionalText.set("note::devotional::text", "Fixture revised agenda note");
+    assert.match(await (await rpc("saveMeetingAgenda", changeDevotionalText)).text(), /success/);
+    const revisedAgenda = await app.fetch(new Request(`http://localhost/meetings/${editableId}/planning`, { headers: { Cookie: cookie } }));
+    assert.match(await revisedAgenda.text(), /Fixture revised agenda note/);
 
     const openYouth = (suffix, signedIn = true) => app.fetch(new Request(`http://localhost/youth-activities${suffix}`, {
       headers: signedIn ? { Cookie: cookie } : {},
