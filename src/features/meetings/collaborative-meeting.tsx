@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, Navigate } from "@tanstack/react-router";
 import { formatAnnouncementDate } from "@/lib/data/announcement-schedule";
-import { saveCollaborativeNotes, setCollaborativeActionItem } from "./collaborative.functions";
+import { saveCollaborativeNotes, setCollaborativeActionItem, updateCollaborativeAgenda, type CollaborativeAgendaUpdate } from "./collaborative.functions";
 import { collaborativeQuery, meetingKey } from "./meeting.queries";
 
 export function CollaborativeMeeting({ id, planning = false }: { id: string; planning?: boolean }) {
@@ -35,6 +35,31 @@ export function CollaborativeMeeting({ id, planning = false }: { id: string; pla
     },
   });
 
+  const updateAgenda = useMutation({
+    mutationFn: (input: CollaborativeAgendaUpdate) => updateCollaborativeAgenda({ data: input }),
+    onMutate: async (update) => {
+      await queryClient.cancelQueries({ queryKey: query.queryKey, exact: true });
+      const previous = queryClient.getQueryData(query.queryKey);
+      if (previous?.status !== "ready") return;
+      const updated = queryClient.setQueryData<typeof previous>(query.queryKey, {
+        ...previous,
+        agenda: previous.agenda.map((item) => {
+          if (item.id !== update.itemId) return item;
+          return update.field === "notes"
+            ? { ...item, notes: update.value.trim() || null }
+            : { ...item, status: update.value };
+        }),
+      });
+      return { previous, updated };
+    },
+    onSettled: async (result, error, _variables, snapshot) => {
+      if ((error || result?.error) && snapshot && queryClient.getQueryData(query.queryKey) === snapshot.updated) {
+        queryClient.setQueryData(query.queryKey, snapshot.previous);
+      }
+      await queryClient.invalidateQueries({ queryKey: meetingKey(id) });
+    },
+  });
+
   if (data.status === "signed-out") return <Navigate to="/login" search={{ error: undefined }} />;
   if (data.status === "sacrament") return <Link to="/meetings/$id/public" params={{ id }}>Public program</Link>;
   if (data.status !== "ready") return <p>This meeting isn’t available to view.</p>;
@@ -57,6 +82,35 @@ export function CollaborativeMeeting({ id, planning = false }: { id: string; pla
               <li key={item.id} className="rounded border border-rule bg-surface p-3">
                 <h3 className="font-semibold">{item.title}</h3>
                 {item.body && <p className="whitespace-pre-wrap">{item.body}</p>}
+                {planning && data.canChangeAgendaStatus && (
+                  <div className="flex flex-wrap gap-3">
+                    {(["published", "archived"] as const).map((status) => (
+                      <button key={status} className="underline" type="button"
+                        disabled={updateAgenda.isPending || item.status === status}
+                        onClick={() => updateAgenda.mutate({ meetingId: id, itemId: item.id, field: "status", value: status })}>
+                        {status === "published" ? "Publish" : "Archive"}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {data.canEditNotes ? (
+                  <form className="grid gap-2" onSubmit={(event) => {
+                    event.preventDefault();
+                    const value = new FormData(event.currentTarget).get("notes");
+                    if (typeof value === "string") {
+                      updateAgenda.mutate({ meetingId: id, itemId: item.id, field: "notes", value });
+                    }
+                  }}>
+                    <label className="grid gap-1">
+                      Discussion notes
+                      <textarea name="notes" className="rounded border border-rule bg-surface p-2" defaultValue={item.notes ?? ""} />
+                    </label>
+                    <button className="justify-self-start underline" disabled={updateAgenda.isPending}>Save discussion notes</button>
+                  </form>
+                ) : item.notes && <p className="whitespace-pre-wrap">{item.notes}</p>}
+                {updateAgenda.variables?.itemId === item.id && (updateAgenda.data?.error || updateAgenda.isError) && (
+                  <p role="alert">{updateAgenda.data?.error ?? "Could not update this agenda item."}</p>
+                )}
               </li>
             ))}
           </ul>

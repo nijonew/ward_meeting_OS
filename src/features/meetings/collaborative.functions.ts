@@ -15,7 +15,7 @@ async function readCollaborativeAccess(id: string) {
 
   const canView = !canPlan && (await readVisibleMeetingTypesForUser(supabase, user.id, profile?.features, profile?.personId))
     .includes(meeting.slug);
-  const { canRead, canEditNotes, canReadNotes } = collaborativeAccess({
+  const { canRead, canEditNotes, canReadNotes, canChangeAgendaStatus } = collaborativeAccess({
     stage: meeting.stage,
     canPlan,
     canView,
@@ -26,6 +26,7 @@ async function readCollaborativeAccess(id: string) {
   return {
     ...context,
     canPlan,
+    canChangeAgendaStatus,
     canEditNotes,
     canReadNotes,
     bishopric: meeting.slug === "bishopric-meeting",
@@ -39,8 +40,11 @@ export const getCollaborativeMeeting = createServerFn({ method: "GET" })
     const access = await readCollaborativeAccess(id);
     if (access.status !== "ready") return access;
 
-    const { supabase, meeting, canEditNotes, canReadNotes, canPlan, bishopric } = access;
-    const agendaRequest = supabase.from("agenda_items").select("id, title, body, status, submitted_by_name")
+    const { supabase, meeting, canEditNotes, canReadNotes, canPlan, canChangeAgendaStatus, bishopric } = access;
+    const agendaTable = supabase.from("agenda_items");
+    const agendaRequest = (canReadNotes
+      ? agendaTable.select("id, title, body, status, notes")
+      : agendaTable.select("id, title, body, status"))
       .eq("meeting_id", id).order("sort_order").order("created_at");
     const [agenda, notes, actionItems] = await Promise.all([
       agendaRequest,
@@ -60,8 +64,9 @@ export const getCollaborativeMeeting = createServerFn({ method: "GET" })
       canEditNotes,
       canReadNotes,
       canPlan,
+      canChangeAgendaStatus,
       bishopric,
-      agenda: agenda.data,
+      agenda: agenda.data.map((item) => ({ ...item, notes: canReadNotes && "notes" in item ? item.notes : null })),
       notes: notes?.data ?? null,
       actionItems: actionItems?.data ?? [],
     } as const;
@@ -105,4 +110,30 @@ export const setCollaborativeActionItem = createServerFn({ method: "POST" })
     const { data, error } = await access.supabase.from("meeting_action_items")
       .update({ completed }).eq("id", itemId).eq("meeting_id", meetingId).select("id").maybeSingle();
     return error || !data ? { error: "Could not update this action item." } : { success: true };
+  });
+
+export type CollaborativeAgendaUpdate = { meetingId: string; itemId: string } & (
+  { field: "status"; value: "published" | "archived" } |
+  { field: "notes"; value: string }
+);
+
+export const updateCollaborativeAgenda = createServerFn({ method: "POST" })
+  .validator((input: CollaborativeAgendaUpdate) => {
+    if (!isMeetingId(input.meetingId) || !isMeetingId(input.itemId)) throw new Error("Invalid agenda item.");
+    if (input.field === "notes" && typeof input.value === "string") return { ...input, value: input.value.trim() };
+    if (input.field === "status" && (input.value === "published" || input.value === "archived")) return input;
+    throw new Error("Invalid agenda update.");
+  })
+  .handler(async ({ data: update }) => {
+    const access = await readCollaborativeAccess(update.meetingId);
+    if (access.status !== "ready") return { error: "You can’t edit this agenda item." };
+    const allowed = update.field === "notes"
+      ? access.canEditNotes
+      : access.canChangeAgendaStatus;
+    if (!allowed) return { error: "You can’t edit this agenda item." };
+
+    const { data, error } = await access.supabase.from("agenda_items")
+      .update(update.field === "notes" ? { notes: update.value || null } : { status: update.value })
+      .eq("id", update.itemId).eq("meeting_id", update.meetingId).select("id").maybeSingle();
+    return error || !data ? { error: "Could not update this agenda item." } : { success: true };
   });

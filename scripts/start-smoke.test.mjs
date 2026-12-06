@@ -94,7 +94,7 @@ test("Start serves public announcements and account routes", async () => {
       return;
     }
     if (url.pathname === "/rest/v1/agenda_items") {
-      res.end(JSON.stringify([{ id: "fixture-agenda-item", title: "Fixture council agenda", body: "Plan the next service project." }]));
+      res.end(JSON.stringify([{ id: "fixture-agenda-item", title: "Fixture council agenda", body: "Plan the next service project.", status: "published", notes: "Fixture discussion notes" }]));
       return;
     }
     if (url.pathname === "/rest/v1/bishopric_minutes") {
@@ -301,19 +301,22 @@ test("Start serves public announcements and account routes", async () => {
     const councilView = await app.fetch(new Request(`${councilUrl}/archived`, { headers: { Cookie: cookie } }));
     const councilHtml = await councilView.text();
     assert.match(councilHtml, /Fixture council agenda/);
-    assert.doesNotMatch(councilHtml, /Fixture council notes/);
+    assert.doesNotMatch(councilHtml, /Fixture council notes|Fixture discussion notes/);
     assert.ok(!requests.some(({ url }) => url.pathname === "/rest/v1/council_notes"));
 
     councilStage = "archived";
     const councilArchive = await app.fetch(new Request(`${councilUrl}/archived`, { headers: { Cookie: cookie } }));
     const councilArchiveHtml = await councilArchive.text();
     assert.match(councilArchiveHtml, /Fixture council notes/);
+    assert.match(councilArchiveHtml, /Fixture discussion notes/);
     assert.doesNotMatch(councilArchiveHtml, /Save notes/);
 
     councilStage = "planning";
     councilFeature = "ward_council_planning";
     const councilEdit = await app.fetch(new Request(`${councilUrl}/planning`, { headers: { Cookie: cookie } }));
-    assert.match(await councilEdit.text(), /Save notes/);
+    const councilEditHtml = await councilEdit.text();
+    assert.match(councilEditHtml, /Save notes/);
+    assert.match(councilEditHtml, /Save discussion notes/);
 
     councilFeature = "bishopric_meeting_planning";
     const bishopricEdit = await app.fetch(new Request(`http://localhost/meetings/${bishopricId}/planning`, { headers: { Cookie: cookie } }));
