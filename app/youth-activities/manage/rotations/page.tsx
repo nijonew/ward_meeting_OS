@@ -1,3 +1,4 @@
+import { saveRotationMonths, saveWeeklyActivityTypes } from "./actions";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { AppHeader } from "@/components/AppHeader";
@@ -62,6 +63,7 @@ function RotationCard({ rotation, currentMonth }: { rotation: YouthActivityRotat
         months={rotation.months}
         eligibleClasses={eligibleClasses}
         currentMonth={currentMonth}
+        save={async (form) => { "use server"; return saveRotationMonths(null, form); }}
       />
     </div>
   );
@@ -105,7 +107,7 @@ export default async function YouthActivityRotationsPage() {
         </p>
       </section>
 
-      <WeeklyActivityTypesForm ym={weeklyTypes.ym} yw={weeklyTypes.yw} />
+      <WeeklyActivityTypesForm ym={weeklyTypes.ym} yw={weeklyTypes.yw} save={async (form) => { "use server"; return saveWeeklyActivityTypes(null, form); }} />
 
       <div className="flex flex-col gap-4">
         {rotations.map((r) => (

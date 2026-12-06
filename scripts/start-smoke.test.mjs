@@ -14,6 +14,9 @@ const rabnmId = "9ac06f74-5280-42a8-8fdb-aac325bbbc36";
 const wardEventId = "9ac06f74-5280-42a8-8fdb-aac325bbbc37";
 const wardRuleId = "9ac06f74-5280-42a8-8fdb-aac325bbbc38";
 const youthActivityId = "9ac06f74-5280-42a8-8fdb-aac325bbbc39";
+const youthRotationId = "9ac06f74-5280-42a8-8fdb-aac325bbbc40";
+const youthRuleId = "9ac06f74-5280-42a8-8fdb-aac325bbbc41";
+const youthCancellationId = "9ac06f74-5280-42a8-8fdb-aac325bbbc42";
 const reminderId = "9ac06f74-5280-42a8-8fdb-aac325bbbc30";
 const privateReminderId = "9ac06f74-5280-42a8-8fdb-aac325bbbc31";
 const reminderCallingId = "9ac06f74-5280-42a8-8fdb-aac325bbbc32";
@@ -70,6 +73,10 @@ test("Start serves public announcements and account routes", async () => {
   let canManageSchedule = false;
   let canManageYouthActivities = false;
   const youthActivityWrites = [];
+  let youthRule;
+  let youthCancellation;
+  let rotationMonths = [];
+  let weeklyTypes = [];
   let canManageWardEvents = false;
   let wardEvent = null;
   let wardEventRule = null;
@@ -532,8 +539,42 @@ test("Start serves public announcements and account routes", async () => {
       }]));
       return;
     }
-    if (url.pathname === "/rest/v1/youth_activity_cancellations") {
-      res.end("[]");
+    if (url.pathname === "/rest/v1/youth_activity_rotations") {
+      res.end(JSON.stringify([{ id: youthRotationId, key: "combined_ym", youth_activity_rotation_months: rotationMonths }]));
+      return;
+    }
+    if (url.pathname === "/rest/v1/youth_activity_rotation_months" || url.pathname === "/rest/v1/youth_weekly_activity_types") {
+      if (req.method === "POST") {
+        const chunks = [];
+        for await (const chunk of req) chunks.push(chunk);
+        const payload = JSON.parse(Buffer.concat(chunks).toString());
+        if (url.pathname.endsWith("_months")) rotationMonths = payload;
+        else weeklyTypes = payload;
+        res.writeHead(201).end();
+        return;
+      }
+      res.end(JSON.stringify(weeklyTypes));
+      return;
+    }
+    if (["/rest/v1/youth_activity_schedule_rules", "/rest/v1/youth_activity_cancellations"].includes(url.pathname)) {
+      const rule = url.pathname.endsWith("_rules");
+      if (req.method === "POST") {
+        const chunks = [];
+        for await (const chunk of req) chunks.push(chunk);
+        const payload = JSON.parse(Buffer.concat(chunks).toString());
+        if (rule) youthRule = { id: youthRuleId, active: true, ...payload };
+        else youthCancellation = { id: youthCancellationId, ...payload };
+        res.writeHead(201).end();
+        return;
+      }
+      if (req.method === "DELETE") {
+        if (rule) youthRule = undefined;
+        else youthCancellation = undefined;
+        res.writeHead(204).end();
+        return;
+      }
+      const row = rule ? youthRule : youthCancellation;
+      res.end(JSON.stringify(row ? [row] : []));
       return;
     }
     if (url.pathname === "/rest/v1/youth_activities") {
@@ -785,6 +826,42 @@ test("Start serves public announcements and account routes", async () => {
     assert.equal(youthActivityWrites[0].group_name, "Combined YM/YW");
     assert.equal(youthActivityWrites.length, 7);
     assert.ok(youthActivityWrites.slice(1).every((row) => row.title === "Fixture youth outing" && row.group_name !== "Combined YM/YW"));
+    const youthSchedule = (action, fields = {}) => {
+      const form = new FormData();
+      for (const [name, value] of Object.entries({ action, ...fields })) form.set(name, value);
+      return rpc("changeYouthActivitySchedule", form);
+    };
+    assert.match(await (await openYouth("/manage")).text(), /Generate activities from rules/);
+    assert.match(await (await openYouth("/manage/rotations")).text(), /Weekly Activity Type/);
+    assert.match(await (await youthSchedule("rotation", { rotation_id: youthRotationId, month_1: "Builders of Faith" })).text(), /classes that attend/);
+    assert.match(await (await youthSchedule("rotation", { rotation_id: youthRotationId, month_1: "Deacons" })).text(), /success/);
+    assert.equal(rotationMonths.length, 12);
+    assert.equal(rotationMonths[0].group_name, "Deacons");
+    assert.match(await (await youthSchedule("weekly", { ym_week_1: "bogus" })).text(), /valid activity type/);
+    const weekFields = {};
+    for (let week = 1; week <= 5; week++) {
+      weekFields[`ym_week_${week}`] = "quorum";
+      weekFields[`yw_week_${week}`] = "class";
+    }
+    assert.match(await (await youthSchedule("weekly", weekFields)).text(), /success/);
+    assert.equal(weeklyTypes.length, 10);
+    assert.match(await (await youthSchedule("rule-add", { cadence: "weekly", day_of_week: "3", title: "Fixture youth rule", group_name: "Deacons" })).text(), /success/);
+    assert.match(await (await openYouth("/manage")).text(), /Fixture youth rule/);
+    assert.match(await (await youthSchedule("generate-combined", { through_date: "2026-02-30" })).text(), /valid end date/);
+    assert.match(await (await youthSchedule("rule-delete", { id: youthRuleId })).text(), /success/);
+
+    const cancelYouth = (action) => {
+      const form = new FormData();
+      for (const [name, value] of Object.entries({
+        action, id: youthCancellationId, start_date: "2026-12-06", end_date: "2026-12-06", reason: "Fixture youth window", group_names: "Deacons",
+      })) form.set(name, value);
+      return rpc("changeYouthCancellationWindow", form);
+    };
+    assert.match(await (await cancelYouth("add")).text(), /success/);
+    const cancellationPage = () => app.fetch(new Request("http://localhost/youth-activity-cancellations", { headers: { Cookie: cookie } }));
+    assert.match(await (await cancellationPage()).text(), /Fixture youth window/);
+    assert.match(await (await cancelYouth("remove")).text(), /success/);
+    assert.doesNotMatch(await (await cancellationPage()).text(), /Fixture youth window/);
     canManageYouthActivities = false;
 
     const openEvents = (path, signedIn = true) => app.fetch(new Request(`http://localhost/${path}`, { headers: signedIn ? { Cookie: cookie } : {} }));

@@ -25,6 +25,9 @@ function YouthActivityIndex() {
             <li key={view}><Link to="/youth-activities/$view" params={{ view }} search={search}
               className="block rounded border border-rule bg-surface p-3">{title}</Link></li>
           ))}
+          {data.canManage && !search.readonly && (
+            <li><Link to="/youth-activities/manage" className="block rounded border border-rule bg-surface p-3">Manage youth activities</Link></li>
+          )}
         </ul>
       )}
     </section>

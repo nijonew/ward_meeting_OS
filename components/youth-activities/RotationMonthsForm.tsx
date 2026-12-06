@@ -1,7 +1,6 @@
 "use client";
 
 import { useActionState } from "react";
-import { saveRotationMonths } from "@/app/youth-activities/manage/rotations/actions";
 import type { YouthActivityRotationMonth } from "@/lib/data/youth-activity-schedule";
 
 const MONTH_NAMES = [
@@ -37,13 +36,15 @@ export function RotationMonthsForm({
   months,
   eligibleClasses,
   currentMonth,
+  save,
 }: {
   rotationId: string;
   months: YouthActivityRotationMonth[];
   eligibleClasses: string[];
   currentMonth: number;
+  save: (form: FormData) => Promise<{ error?: string; success?: boolean }>;
 }) {
-  const [state, formAction, pending] = useActionState(saveRotationMonths, initialState);
+  const [state, formAction, pending] = useActionState((_previous: typeof initialState, form: FormData) => save(form), initialState);
   const byMonth = new Map(months.map((m) => [m.month_of_year, m.group_name]));
 
   return (

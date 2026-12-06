@@ -1,7 +1,6 @@
 "use client";
 
 import { useActionState } from "react";
-import { saveWeeklyActivityTypes } from "@/app/youth-activities/manage/rotations/actions";
 import { YM_WEEKLY_TYPES, YW_WEEKLY_TYPES, WEEKLY_ACTIVITY_WEEK_NUMBERS } from "@/lib/data/youth-weekly-activity-constants";
 import type { WeeklyActivityTypeRow } from "@/lib/data/youth-activity-schedule";
 
@@ -15,8 +14,8 @@ const initialState: { error?: string; success?: boolean } = {};
  * the user's own confirmed choice -- changing a week's type here
  * changes what actually gets generated for that week going forward.
  */
-export function WeeklyActivityTypesForm({ ym, yw }: { ym: WeeklyActivityTypeRow[]; yw: WeeklyActivityTypeRow[] }) {
-  const [state, formAction, pending] = useActionState(saveWeeklyActivityTypes, initialState);
+export function WeeklyActivityTypesForm({ ym, yw, save }: { ym: WeeklyActivityTypeRow[]; yw: WeeklyActivityTypeRow[]; save: (form: FormData) => Promise<{ error?: string; success?: boolean }> }) {
+  const [state, formAction, pending] = useActionState((_previous: typeof initialState, form: FormData) => save(form), initialState);
   const ymByWeek = new Map(ym.map((r) => [r.week_number, r.activity_type]));
   const ywByWeek = new Map(yw.map((r) => [r.week_number, r.activity_type]));
 

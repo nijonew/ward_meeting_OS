@@ -101,7 +101,6 @@ type ColumnKey = (typeof ALL_COLUMNS)[number]["key"];
 type ResizableKey = ColumnKey | "confirmed" | "overwrite";
 
 const INPUT_CLASS = "w-full rounded border border-rule bg-paper px-2 py-1.5 text-xs text-ink";
-const initialSaveState: { error?: string; success?: boolean } = {};
 
 /** First-visit-only starting widths (px) -- see
  *  CallingPlanningGridForm's own 2026-11-28 comment for the full
