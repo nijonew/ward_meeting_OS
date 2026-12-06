@@ -649,6 +649,10 @@ test("Start serves public announcements and account routes", async (t) => {
       return;
     }
     if (url.pathname === "/rest/v1/meetings") {
+      if (url.searchParams.get("select") === "id,date,cancellation_note,meeting_types!inner(slug)" && url.searchParams.get("cancelled") === "eq.true") {
+        res.end(JSON.stringify([{ id: cancelledId, date: "2026-12-06", cancellation_note: "snow" }]));
+        return;
+      }
       if (url.searchParams.get("select") === "id,date" && url.searchParams.get("date")?.startsWith("lt.")) {
         res.end(JSON.stringify([{ id: priorAgendaId, date: "2026-11-29" }]));
         return;
@@ -1429,6 +1433,8 @@ test("Start serves public announcements and account routes", async (t) => {
     const calendarHtml = await calendar.text();
     assert.match(calendarHtml, /December 2026/);
     assert.match(calendarHtml, /Fixture ward event/);
+    assert.match(calendarHtml, /href="\/events\?view=ward"/);
+    assert.ok(calendarHtml.includes(`href="/meetings/${cancelledId}/public"`));
     assert.doesNotMatch(calendarHtml, />Youth Activity</);
     const wardEvents = requests.find(({ url }) => url.pathname === "/rest/v1/ward_events");
     assert.deepEqual(wardEvents.url.searchParams.getAll("event_date"), ["gte.2026-11-29", "lte.2027-01-02"]);

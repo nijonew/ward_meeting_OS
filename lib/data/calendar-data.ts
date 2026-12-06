@@ -25,10 +25,7 @@ export interface CalendarItem {
    *  is folded directly into `title` instead (see getCalendarItems'
    *  own comment), not carried here. */
   note: string | null;
-  /** Only Sacrament Meeting links anywhere -- Ward Events/
-   *  Announcements have no single-item public page of their own to
-   *  link to. */
-  href: string | null;
+  meetingLink: { id: string; view: "public" | "member" } | null;
 }
 
 interface SacramentMeetingRow {
@@ -245,7 +242,7 @@ function buildYouthActivityItems(youthActivities: CalendarYouthActivity[]): Cale
         title: `Youth Activities Cancelled${reasons.length > 0 ? ` due to ${reasons.join("; ")}` : ""}`,
         kind: "youth",
         note: null,
-        href: null,
+        meetingLink: null,
       });
       continue;
     }
@@ -261,7 +258,7 @@ function buildYouthActivityItems(youthActivities: CalendarYouthActivity[]): Cale
       const title = r.cancelled
         ? `${r.group_name}: ${r.title} (Cancelled${r.cancellation_note ? ` due to ${r.cancellation_note}` : ""})`
         : `${r.group_name}: ${r.title}`;
-      items.push({ date, time: r.activity_time, title, kind: "youth", note: r.group_name, href: null });
+      items.push({ date, time: r.activity_time, title, kind: "youth", note: r.group_name, meetingLink: null });
     }
   }
 
@@ -367,7 +364,7 @@ function buildPersonalMeetingItems(rows: PersonalMeetingRow[]): CalendarItem[] {
       title,
       kind: "meeting",
       note: null,
-      href: `/meetings/${row.id}`,
+      meetingLink: { id: row.id, view: "member" },
     };
   });
 }
@@ -421,7 +418,7 @@ export async function readCalendarItems({
       title: `Sacrament Meeting (No Sacrament Meeting${meeting.cancellation_note ? ` due to ${meeting.cancellation_note}` : ""})`,
       kind: "sacrament",
       note: null,
-      href: `/meetings/${meeting.id}/public`,
+      meetingLink: { id: meeting.id, view: "public" },
     });
   }
 
@@ -432,7 +429,7 @@ export async function readCalendarItems({
       title: e.title,
       kind: "ward",
       note: e.location,
-      href: null,
+      meetingLink: null,
     });
   }
 
@@ -441,7 +438,7 @@ export async function readCalendarItems({
     if (!whereChecked.includes(CALENDAR_ANNOUNCEMENT_LABEL)) continue;
     if (an.recurrence) {
       for (const date of announcementOccurrenceDates(an, rangeStartIso, rangeEndIso)) {
-        items.push({ date, time: an.start_time, title: an.title, kind: "announcement", note: null, href: null });
+        items.push({ date, time: an.start_time, title: an.title, kind: "announcement", note: null, meetingLink: null });
       }
       continue;
     }
@@ -452,7 +449,7 @@ export async function readCalendarItems({
       title: an.title,
       kind: "announcement",
       note: null,
-      href: null,
+      meetingLink: null,
     });
   }
 

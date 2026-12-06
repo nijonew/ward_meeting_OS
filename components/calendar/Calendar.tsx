@@ -30,8 +30,8 @@ function DayItem({ item, itemLink }: { item: CalendarItem; itemLink: CalendarPro
       <span className="text-ink">{item.title}</span>
     </span>
   );
-  if (!item.href) return content;
-  return itemLink(item.href, content);
+  if (!item.meetingLink) return content;
+  return itemLink(item.meetingLink, content);
 }
 
 interface CalendarProps {
@@ -39,7 +39,7 @@ interface CalendarProps {
   items: CalendarItem[];
   isVerified: boolean;
   monthLink: (target: { y?: number; m?: number }, label: ReactNode, className: string) => ReactNode;
-  itemLink: (href: string, label: ReactNode) => ReactNode;
+  itemLink: (meeting: NonNullable<CalendarItem["meetingLink"]>, label: ReactNode) => ReactNode;
 }
 
 export function Calendar({ calendar, items, isVerified, monthLink, itemLink }: CalendarProps) {
