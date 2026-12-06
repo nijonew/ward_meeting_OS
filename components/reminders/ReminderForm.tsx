@@ -1,5 +1,3 @@
-"use client";
-
 import { useState } from "react";
 import { RecurrenceToggle } from "@/components/reminders/RecurrenceFields";
 import { LEAD_TIME_UNITS } from "@/lib/data/reminder-constants";

@@ -1,5 +1,3 @@
-"use client";
-
 import { useEffect, useMemo, useReducer, useRef, useState, useTransition } from "react";
 import { ColumnFilterDropdown } from "@/components/ColumnFilterDropdown";
 import { ColumnResizeHandle } from "@/components/ColumnResizeHandle";
@@ -13,7 +11,7 @@ import {
   type SortingState,
 } from "@tanstack/react-table";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
-import type { ActivityView } from "@/lib/data/activity-views";
+import type { ActivityView } from "@/lib/data/activity-view-data";
 import { usePersistedSortFilter } from "@/lib/hooks/use-persisted-sort-filter";
 import { useResizableColumns } from "@/lib/hooks/use-resizable-columns";
 import { DualScrollbar } from "@/components/DualScrollbar";

@@ -1,7 +1,7 @@
 @import "@fontsource-variable/archivo";
 @import "@fontsource-variable/public-sans";
 @import "@fontsource-variable/jetbrains-mono";
-@import "../app/globals.css";
+@import "./theme.css";
 
 :root {
   --font-archivo: "Archivo Variable";

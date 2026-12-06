@@ -1,7 +1,5 @@
-"use client";
-
 import { useState } from "react";
-import type { ScheduleRule } from "@/lib/data/meeting-schedule";
+import type { ScheduleRule } from "@/lib/data/meeting-schedule-service";
 import { RuleForm } from "@/components/schedule/AddRuleForm";
 import { describeCadence } from "@/components/schedule/CadenceFields";
 

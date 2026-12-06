@@ -1,8 +1,6 @@
-"use client";
-
 import { useActionState } from "react";
 import { YM_WEEKLY_TYPES, YW_WEEKLY_TYPES, WEEKLY_ACTIVITY_WEEK_NUMBERS } from "@/lib/data/youth-weekly-activity-constants";
-import type { WeeklyActivityTypeRow } from "@/lib/data/youth-activity-schedule";
+import type { WeeklyActivityTypeRow } from "@/lib/data/youth-activity-schedule-service";
 
 const initialState: { error?: string; success?: boolean } = {};
 

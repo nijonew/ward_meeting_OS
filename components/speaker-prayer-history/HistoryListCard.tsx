@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { HistoryEntry, SpeakingPrayingNote, DueCategory } from "@/lib/data/speaker-prayer-history";
+import type { HistoryEntry, SpeakingPrayingNote, DueCategory } from "@/lib/data/speaker-prayer-history-read";
 
 export function formatHistoryDate(iso: string) {
   if (!iso) return "";

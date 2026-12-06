@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { MeetingTypeSlug } from "@/lib/types";
-import type { Feature } from "@/lib/supabase/get-session-user";
+import type { Feature } from "@/lib/supabase/session-user";
 import { meetingFeature } from "@/lib/data/meeting-features";
 
 const ALL_MEETING_TYPE_SLUGS: MeetingTypeSlug[] = [

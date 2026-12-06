@@ -1,5 +1,3 @@
-"use client";
-
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getCoreRowModel, getSortedRowModel, useReactTable, type ColumnDef, type SortingState } from "@tanstack/react-table";
@@ -1131,11 +1129,6 @@ function AdminCellInput({
       <div className="flex flex-col gap-1">
         {url && (
           <a href={url} target="_blank" rel="noopener noreferrer" title="Open full image">
-            {/* A small, rarely-viewed admin thumbnail -- next/image's own
-             *  optimization needs a configured remote-pattern allowlist
-             *  for this app's Supabase Storage domain, not worth adding
-             *  for this one use. */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={url} alt="" className="h-12 w-auto max-w-[6rem] rounded border border-rule object-cover" />
           </a>
         )}

@@ -1,5 +1,3 @@
-"use client";
-
 import { useEffect, useState } from "react";
 
 const STORAGE_VERSION = "v1";
@@ -76,11 +74,9 @@ export function useResizableColumns<K extends string>(
     // into React state is exactly the legitimate useEffect case React's
     // own docs describe -- not the "derive state from a render"
     // anti-pattern react-hooks/set-state-in-effect otherwise warns about.
-    /* eslint-disable react-hooks/set-state-in-effect */
     const saved = loadWidths<K>(storageKey, userId);
     setWidths({ ...defaults, ...saved });
     setHasHydrated(true);
-    /* eslint-enable react-hooks/set-state-in-effect */
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `defaults` is a stable module-level constant at every real call site, not re-created per render
   }, [storageKey, userId]);
 

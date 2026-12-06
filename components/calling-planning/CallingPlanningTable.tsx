@@ -1,5 +1,3 @@
-"use client";
-
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -232,10 +230,6 @@ function draftOf(row: CallingPlanningRow): RowDraft {
   };
 }
 
-/** Order-insensitive array equality -- the client-side twin of
- *  `sameIdSet` in app/calling-planning/actions.ts (not imported
- *  directly, since that file is "use server" and this comparison
- *  needs to run synchronously on the client). */
 function sameStringSet(a: string[], b: string[]): boolean {
   if (a.length !== b.length) return false;
   const sortedA = [...a].sort();

@@ -17,13 +17,7 @@ function AnnouncementBody({ a }: { a: PublicAnnouncement }) {
   return (
     <>
       {a.body && <p className="mt-2 whitespace-pre-wrap text-ink-muted">{a.body}</p>}
-      {/* 2026-11-01, migration 099 -- an optional flyer/photo attached
-          at submission time. Plain <img>, not next/image: this app has
-          never used next/image anywhere, and a config-less <Image>
-          component would need the Storage CDN's own host allow-listed
-          in next.config -- not worth it for one image per announcement. */}
       {a.image_url && (
-        // eslint-disable-next-line @next/next/no-img-element
         <img
           src={a.image_url}
           alt=""

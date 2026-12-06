@@ -1070,7 +1070,7 @@ test("Start serves public announcements and account routes", async (t) => {
   process.env.SUPABASE_ANON_KEY = "fixture-key";
 
   try {
-    const { default: app } = await import("../dist/server/server.mjs");
+    const { default: app } = await import("../dist/server/server.js");
     const response = await app.fetch(new Request("http://localhost/announcements/public"));
     const html = await response.text();
 
@@ -1220,7 +1220,7 @@ test("Start serves public announcements and account routes", async (t) => {
     assert.doesNotMatch(dashboardHtml, /Fixture Bishopric Meeting|Cancel meeting/);
     assert.ok(requests.some(({ url }) => url.searchParams.has("date") && url.searchParams.get("meeting_types.slug")?.includes("ward-council")));
 
-    const manifest = await readFile(new URL("../dist/server/server.mjs", import.meta.url), "utf8");
+    const manifest = await readFile(new URL("../dist/server/server.js", import.meta.url), "utf8");
     const [, dashboardMutationId] = manifest.match(/"([a-f0-9]+)": \{\s*functionName: "updateDashboardMeeting_createServerFn_handler"/);
     const cancelCouncil = () => app.fetch(new Request(`http://localhost/_serverFn/${dashboardMutationId}`, {
       method: "POST",
@@ -2056,7 +2056,7 @@ test("Start serves public announcements and account routes", async (t) => {
     assert.match(submissionHtml, /<option value="ward-council">Fixture Ward Council/);
     assert.doesNotMatch(submissionHtml, /<option value="sacrament-meeting">/);
 
-    const serverManifest = await readFile(new URL("../dist/server/server.mjs", import.meta.url), "utf8");
+    const serverManifest = await readFile(new URL("../dist/server/server.js", import.meta.url), "utf8");
     const [, submitId] = serverManifest.match(/"([a-f0-9]+)": \{\s*functionName: "submitAgenda_createServerFn_handler"/);
     const postAgenda = (types, date) => {
       const body = new FormData();

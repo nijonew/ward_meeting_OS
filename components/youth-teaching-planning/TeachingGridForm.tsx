@@ -1,11 +1,9 @@
-"use client";
-
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ColumnResizeHandle } from "@/components/ColumnResizeHandle";
 import { DualScrollbar } from "@/components/DualScrollbar";
 import { useResizableColumns } from "@/lib/hooks/use-resizable-columns";
-import type { TeachingGridRow } from "@/lib/data/teaching-assignments";
+import type { TeachingGridRow } from "@/lib/data/teaching-grid-read";
 
 const initialState: { error?: string; success?: boolean } = {};
 
@@ -46,13 +44,6 @@ function formatDate(iso: string) {
  * AssignmentGridForm (components/rotations/AssignmentGridForm.tsx):
  * dirty-tracking and a pending/success indicator both need client
  * state, which a plain server-action <form> can't give on its own.
- *
- * formatDate is defined locally rather than passed in as a prop --
- * Next.js's Server Components model only allows a Server Action to
- * cross the server/client boundary as a function; a plain function prop
- * (this page's own server component used to pass one in) throws at
- * render time. Root-caused 2026-09-08 against a "page couldn't load"
- * report -- see the identical fix in AssignmentGridForm.tsx.
  *
  * **Reworked 2026-11-05**: one class per instance, with real Teacher
  * and Topic columns (previously a single, class-named column holding

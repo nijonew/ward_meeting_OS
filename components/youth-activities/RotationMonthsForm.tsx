@@ -1,7 +1,5 @@
-"use client";
-
 import { useActionState } from "react";
-import type { YouthActivityRotationMonth } from "@/lib/data/youth-activity-schedule";
+import type { YouthActivityRotationMonth } from "@/lib/data/youth-activity-schedule-service";
 
 const MONTH_NAMES = [
   "January",

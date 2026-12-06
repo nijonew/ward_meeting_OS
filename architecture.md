@@ -44,7 +44,7 @@ and history all support meetings.
 ### Supabase Stores Data
 
 Supabase (Postgres) is the system of record, with row-level security
-enforced on every table. Next.js provides the user experience and
+enforced on every table. TanStack Start provides the user experience and
 application logic.
 
 ## 3. Core Entities

@@ -1,5 +1,3 @@
-"use client";
-
 import { useMemo, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { parseBulkMusicText, type ParsedMusicRow } from "@/lib/data/music-parsing";

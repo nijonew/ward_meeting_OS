@@ -1,17 +1,3 @@
-/**
- * Pure types/helpers with no `createClient` import -- split out of
- * `calling-planning.ts` 2026-11-14, same reason as
- * `sacrament-program-shared.ts`/`rotations-shared.ts` before it:
- * `CallingPlanningGridForm.tsx` (a Client Component) needs
- * `formatCallingOptionLabel` as a real value import, and importing a
- * real value from a module that also imports `@/lib/supabase/server`
- * (which itself imports `next/headers`, a server-only API) drags that
- * whole dependency into the client bundle and breaks the build --
- * confirmed directly, this is not a hypothetical. `calling-planning.ts`
- * re-exports both of these for its own (server-only) callers, so
- * nothing there needed to change its own imports.
- */
-
 export interface CallingOption {
   id: string;
   name: string;

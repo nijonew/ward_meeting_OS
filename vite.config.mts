@@ -4,10 +4,10 @@ import react from "@vitejs/plugin-react";
 import { nitro } from "nitro/vite";
 import { fileURLToPath } from "node:url";
 import { defineConfig, loadEnv } from "vite";
-import { runtimeEnvironmentKeys } from "./lib/runtime-config.server";
-import vercel from "./vercel.json";
+import { runtimeEnvironmentKeys } from "./lib/runtime-config.server.ts";
+import vercel from "./vercel.json" with { type: "json" };
 
-export default defineConfig(({ command, mode }) => {
+export default defineConfig(({ command, mode, isPreview }) => {
   if (command === "serve") {
     const local = loadEnv(mode, process.cwd(), [...runtimeEnvironmentKeys]);
     for (const key of runtimeEnvironmentKeys) {
@@ -21,7 +21,9 @@ export default defineConfig(({ command, mode }) => {
     },
     plugins: [
       tanstackStart(),
-      mode === "vercel" && nitro({ preset: "vercel", vercel: { config: { version: 3, crons: vercel.crons } } }),
+      (command === "build" || isPreview) && mode !== "test" && nitro(mode === "vercel"
+        ? { preset: "vercel", vercel: { config: { version: 3, crons: vercel.crons } } }
+        : { preset: "node-server" }),
       react(),
       tailwindcss(),
     ],

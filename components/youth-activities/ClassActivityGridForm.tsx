@@ -1,12 +1,10 @@
-"use client";
-
 import { useMemo, useState, useTransition } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ColumnResizeHandle } from "@/components/ColumnResizeHandle";
 import { YOUTH_DEVELOPMENT_CATEGORIES } from "@/lib/data/youth-activity-constants";
 import { DualScrollbar } from "@/components/DualScrollbar";
 import { useResizableColumns } from "@/lib/hooks/use-resizable-columns";
-import type { ClassActivityRow } from "@/lib/data/class-activities";
+import type { ClassActivityRow } from "@/lib/data/class-activity-grid-read";
 
 const initialState: { error?: string; success?: boolean } = {};
 

@@ -13,24 +13,24 @@ npm run lint
 
 The smoke test runs the built Start server against a local HTTP fixture. It verifies SSR, the anonymous announcements query, expiration filtering, session-aware response caching, sign-in page rendering, and the 404 status. It needs no Supabase account.
 
-For a browser walkthrough, put the URL and anon key for a **test Supabase project** in `.env.local` using the names in `.env.example`, then run `npm run dev:start`. The preview serves `/`, `/login`, `/announcements/public`, `/calendar`, `/meetings/$id/public`, `/meetings/$id/conducting`, `/meetings/$id/planning` (agenda fields, speaker, publication, music, and teaching program edits), and the account request, confirmation, and password recovery routes. Set `APP_URL` to the preview origin and allow its callback URLs in the test project before trying email flows. Sign in with a test account, reload, open announcements, and sign out. Check that upcoming and undated announcements appear and expired announcements stay hidden.
+For a browser walkthrough, put the URL and anon key for a **test Supabase project** in `.env.local` using the names in `.env.example`, then run `npm run dev`. The preview serves `/`, `/login`, `/announcements/public`, `/calendar`, `/meetings/$id/public`, `/meetings/$id/conducting`, `/meetings/$id/planning` (agenda fields, speaker, publication, music, and teaching program edits), and the account request, confirmation, and password recovery routes. Set `APP_URL` to the preview origin and allow its callback URLs in the test project before trying email flows. Sign in with a test account, reload, open announcements, and sign out. Check that upcoming and undated announcements appear and expired announcements stay hidden.
 
 ## Framework boundaries
 
 - The router factory creates a Query client per server request. The announcements loader warms the same query that the route reads after hydration. Route preload delegates freshness to Query, and the loader avoids serializing the list a second time.
 - Supabase clients live in server-only files. The announcements request always uses the anon client and selects public fields. The session client uses request cookies. Sign-in and sign-out clear the browser query cache and reload router state.
 - The app's session-aware documents use private, no-store responses. Announcements can be grouped and rendered independently of the framework or the session.
-- Both apps share announcement expiry, scheduled archival, and image cleanup. Start filters expired announcements on read and serves the existing cron URL. The live deployment still has one daily schedule in `vercel.json`.
+- Start filters expired announcements on read and runs cleanup and Ward Business placement from the daily schedule in `vercel.json`.
 
 ## Before switching production
 
-The existing deployment still builds the Next.js app. The Start preview is an incomplete migration. It needs the following before it can serve as the deployment entry point.
+The repository builds TanStack Start for both Node and Vercel. Use the following checks before promoting the first Start deployment.
 
 1. **Database setup.** Capture and review the Supabase schema before migration 022, including roles, policies, functions and triggers. Rebuild the project in CI using fictional ward data. Check the current installed schema before applying the later SQL files to any test copy.
 2. **Auth parity.** Verify access requests, email confirmation and callback routes, and password recovery. Prove cookies and redirects against real test Supabase accounts, including expired sessions and unverified members.
-3. **Meetings and publication.** The public program is available in Start. Verify agenda structure, visiting authorities, announcement pulls, and archived Sacrament access on staging. Finish Ward Business and collaborative agenda parity. Assert public program access for anonymous, early-preview and planner roles before and after the Mountain Time cutoff. Check cancelled and archived programs against both route behavior and database policies.
+3. **Meetings and publication.** The public program is available in Start. Verify agenda structure, visiting authorities, announcement pulls, and archived Sacrament access on staging. Assert public program access for anonymous, early-preview and planner roles before and after the Mountain Time cutoff. Check cancelled and archived programs against both route behavior and database policies.
 4. **Calendar and workspaces.** Verify the Start calendar against real verified and unverified test accounts. Preserve drafts, keyboard navigation, selection and scroll behavior in the existing Table and Virtual grids. Put shared read/write state in Query and keep unfinished form edits local until save.
-5. **Scheduled work.** Move youth scheduling writes out of page loads. Make generation safe under retries and parallel calls before giving the job an independent trigger. Verify `/api/cron/sweep-announcements` with the Start deployment's `CRON_SECRET` and `SUPABASE_SERVICE_ROLE_KEY`. Keep one scheduler during rollout.
+5. **Scheduled work.** Verify youth scheduling and generation against staging data. Verify `/api/cron/sweep-announcements` with the Start deployment's `CRON_SECRET` and `SUPABASE_SERVICE_ROLE_KEY`. Keep one scheduler during rollout.
 6. **Deployment.** Preview against test Supabase, check deep links and email URLs, and smoke-test the supported Vercel Start adapter. Switch the hosting entry point after route, permission and job parity. Keep the old deployment available for rollback.
 
 Run `npm run build:vercel` to package the Start app with Nitro. The build writes `.vercel/output`, including the announcement sweep schedule from `vercel.json`. Run `npm exec --no -- vite preview --mode vercel` with the test environment variables to serve that build locally.
@@ -53,21 +53,21 @@ Run `npm run test:oracles` for logic checks and `npm run test:oracle-gaps` to se
 
 ### Teaching program migration
 
-Apply `122_atomic_teaching_program.sql` before deploying the editor. Both apps call this database function for adding, removing, and reordering items. Reordering checks the order the planner started from so a stale edit can’t silently replace someone else’s work. The function requires an active Sacrament planning grant and refuses edits to archived meetings.
+Apply `122_atomic_teaching_program.sql` before deploying the editor. Start calls this database function for adding, removing, and reordering items. Reordering checks the order the planner started from so a stale edit can’t silently replace someone else’s work. The function requires an active Sacrament planning grant and refuses edits to archived meetings.
 
 Run `psql -X -d <disposable-empty-database> -f tests/sql/teaching-program.sql` for the standalone PostgreSQL checks. The fixture rolls back. Validate the same paths with staging Supabase roles and policies before applying the migration to production.
 
 ## Cutover requirements
 
-The migration ends with TanStack Start as the app runtime. Remove the Next.js dependency, scripts, configuration, App Router tree, proxy, Next cache and navigation calls, and server-action directives after their callers have moved. Use Start routes, middleware, and server functions for request handling and typed navigation.
+Start routes and server functions handle requests and navigation. Configure `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `APP_URL`, and the daily job settings in Vercel before running deployment checks.
 
 Use TanStack Query or TanStack DB for app data synchronization. A Router loader may warm a Query, and the route reads the same Query key. Planning writes invalidate the affected meeting's Query keys. Teaching-program reorder updates the Query cache immediately and rolls back on failure. TanStack DB is an option for collections that need reactive local queries or coordinated optimistic writes. Keep Supabase as the persistence and authorization boundary.
 
-Apply `123_atomic_recognition_planning.sql` before deploying changes to the Ward Business queue. Both runtimes use this function to add, remove, place, and return queued items. The database keeps each queue item, its people, and its meeting assignment in step.
+Apply `123_atomic_recognition_planning.sql` before deploying changes to the Ward Business queue. Start uses this function to add, remove, place, and return queued items. The database keeps each queue item, its people, and its meeting assignment in step.
 
 Apply `124_atomic_teaching_schedule.sql` before deploying the Start teaching planners. Each save checks the original rows before committing the full batch. The lesson views use the same class data as the planners.
 
-Apply `125_atomic_ward_event_generation.sql` before deploying the Ward Events generator. Both runtimes use this function to serialize generation and skip dates and titles already on record, including drafts.
+Apply `125_atomic_ward_event_generation.sql` before deploying the Ward Events generator. Start uses this function to serialize generation and skip dates and titles already on record, including drafts.
 
 Apply `126_atomic_youth_activity_edits.sql` before deploying the youth activity editors. Both runtimes use it to commit Combined activities and class copies together. A class save checks that the displayed source is still current before changing it.
 

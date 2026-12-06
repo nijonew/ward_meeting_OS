@@ -17,4 +17,4 @@ npm run typecheck
 npm run lint
 ```
 
-The current production build still uses Next.js. See the [migration guide](docs/tanstack-start-migration.md) for database migrations, local checks, and the remaining cutover work.
+Run `npm run build` and `npm start` to serve the production build locally. Vercel uses `npm run build:vercel`. See the [migration guide](docs/tanstack-start-migration.md) for database migrations and deployment checks.
