@@ -21,6 +21,7 @@ function Calling() {
         <div className="rounded border border-rule bg-surface p-6">
           <h1 className="font-display text-3xl">{data.calling.name}</h1>
           <p className="text-ink-muted">Current holder: {data.calling.current_holder_name ?? "Vacant"}</p>
+          {data.canPlanCallings && <Link to="/calling-planning" search={{ calling: id }} className="underline">View calling changes</Link>}
         </div>
       ) : <p>Could not find that calling.</p>}
     </section>

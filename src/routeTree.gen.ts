@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdultTeachingLessonsRouteImport } from './routes/adult-teaching-lessons'
 import { Route as AdultTeachingPlanningRouteImport } from './routes/adult-teaching-planning'
 import { Route as CalendarRouteImport } from './routes/calendar'
+import { Route as CallingPlanningRouteImport } from './routes/calling-planning'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as EventsRouteImport } from './routes/events'
 import { Route as LoginRouteImport } from './routes/login'
@@ -78,6 +79,11 @@ const AdultTeachingPlanningRoute = AdultTeachingPlanningRouteImport.update({
 const CalendarRoute = CalendarRouteImport.update({
   id: '/calendar',
   path: '/calendar',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CallingPlanningRoute = CallingPlanningRouteImport.update({
+  id: '/calling-planning',
+  path: '/calling-planning',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DashboardRoute = DashboardRouteImport.update({
@@ -323,6 +329,7 @@ export interface FileRoutesByFullPath {
   '/adult-teaching-lessons': typeof AdultTeachingLessonsRoute
   '/adult-teaching-planning': typeof AdultTeachingPlanningRoute
   '/calendar': typeof CalendarRoute
+  '/calling-planning': typeof CallingPlanningRoute
   '/dashboard': typeof DashboardRoute
   '/events': typeof EventsRoute
   '/login': typeof LoginRoute
@@ -375,6 +382,7 @@ export interface FileRoutesByTo {
   '/adult-teaching-lessons': typeof AdultTeachingLessonsRoute
   '/adult-teaching-planning': typeof AdultTeachingPlanningRoute
   '/calendar': typeof CalendarRoute
+  '/calling-planning': typeof CallingPlanningRoute
   '/dashboard': typeof DashboardRoute
   '/events': typeof EventsRoute
   '/login': typeof LoginRoute
@@ -428,6 +436,7 @@ export interface FileRoutesById {
   '/adult-teaching-lessons': typeof AdultTeachingLessonsRoute
   '/adult-teaching-planning': typeof AdultTeachingPlanningRoute
   '/calendar': typeof CalendarRoute
+  '/calling-planning': typeof CallingPlanningRoute
   '/dashboard': typeof DashboardRoute
   '/events': typeof EventsRoute
   '/login': typeof LoginRoute
@@ -482,6 +491,7 @@ export interface FileRouteTypes {
     | '/adult-teaching-lessons'
     | '/adult-teaching-planning'
     | '/calendar'
+    | '/calling-planning'
     | '/dashboard'
     | '/events'
     | '/login'
@@ -534,6 +544,7 @@ export interface FileRouteTypes {
     | '/adult-teaching-lessons'
     | '/adult-teaching-planning'
     | '/calendar'
+    | '/calling-planning'
     | '/dashboard'
     | '/events'
     | '/login'
@@ -586,6 +597,7 @@ export interface FileRouteTypes {
     | '/adult-teaching-lessons'
     | '/adult-teaching-planning'
     | '/calendar'
+    | '/calling-planning'
     | '/dashboard'
     | '/events'
     | '/login'
@@ -639,6 +651,7 @@ export interface RootRouteChildren {
   AdultTeachingLessonsRoute: typeof AdultTeachingLessonsRoute
   AdultTeachingPlanningRoute: typeof AdultTeachingPlanningRoute
   CalendarRoute: typeof CalendarRoute
+  CallingPlanningRoute: typeof CallingPlanningRoute
   DashboardRoute: typeof DashboardRoute
   EventsRoute: typeof EventsRoute
   LoginRoute: typeof LoginRoute
@@ -715,6 +728,13 @@ declare module '@tanstack/react-router' {
       path: '/calendar'
       fullPath: '/calendar'
       preLoaderRoute: typeof CalendarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/calling-planning': {
+      id: '/calling-planning'
+      path: '/calling-planning'
+      fullPath: '/calling-planning'
+      preLoaderRoute: typeof CallingPlanningRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dashboard': {
@@ -1047,6 +1067,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdultTeachingLessonsRoute: AdultTeachingLessonsRoute,
   AdultTeachingPlanningRoute: AdultTeachingPlanningRoute,
   CalendarRoute: CalendarRoute,
+  CallingPlanningRoute: CallingPlanningRoute,
   DashboardRoute: DashboardRoute,
   EventsRoute: EventsRoute,
   LoginRoute: LoginRoute,

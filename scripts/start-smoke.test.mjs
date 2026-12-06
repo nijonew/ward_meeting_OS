@@ -54,6 +54,9 @@ test("Start serves public announcements and account routes", async () => {
   let canEnterMusic = false;
   let canSeeHistory = false;
   let canManageCallings = false;
+  let canPlanCallings = false;
+  const callingChanges = [];
+  const callingPatches = [];
   const callingId = "4d1858d3-4b63-45b8-9854-ef1dfdd983e4";
   const roster = [{ id: callingId, name: "Fixture ward clerk", title_prefix: null, active: true,
     current_holder_id: "fixture-person", people: { name: "Fixture Member" } }];
@@ -367,6 +370,56 @@ test("Start serves public announcements and account routes", async () => {
       ]));
       return;
     }
+    if (url.pathname === "/rest/v1/admin_select_options") {
+      res.end(JSON.stringify([]));
+      return;
+    }
+    if (url.pathname === "/rest/v1/rpc/announce_calling_change") {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const { p_plan_id, p_meeting_id } = JSON.parse(Buffer.concat(chunks).toString());
+      const row = callingChanges.find(({ id }) => id === p_plan_id);
+      assert.ok(row);
+      assert.equal(p_meeting_id, editableId);
+      row.announced_meeting_id = p_meeting_id;
+      res.end(JSON.stringify(p_plan_id));
+      return;
+    }
+    if (url.pathname === "/rest/v1/calling_planning") {
+      const rowId = url.searchParams.get("id");
+      const callingFilter = url.searchParams.get("calling_id");
+      const visibleRows = callingChanges.filter(({ id, calling_id }) =>
+        (!rowId || rowId === `eq.${id}` || rowId === `in.(${id})`) && (!callingFilter || callingFilter === `eq.${calling_id}`));
+      if (req.method === "DELETE") {
+        for (const row of visibleRows) callingChanges.splice(callingChanges.indexOf(row), 1);
+        res.writeHead(204).end();
+        return;
+      }
+      if (req.method === "PATCH" || req.method === "POST") {
+        const chunks = [];
+        for await (const chunk of req) chunks.push(chunk);
+        const payload = JSON.parse(Buffer.concat(chunks).toString());
+        if (req.method === "PATCH") {
+          callingPatches.push(payload);
+          visibleRows.forEach((row) => Object.assign(row, payload));
+        } else {
+          callingChanges.push({
+            id: crypto.randomUUID(), calling_status: "discussing", candidate_person_ids: [],
+            notes: null, date_set_apart: null, announced_meeting_id: null, created_at: "2026-12-06T00:00:00Z",
+            callings: { name: roster.find(({ id }) => id === payload.calling_id)?.name, title_prefix: null },
+            ...payload,
+          });
+        }
+        res.writeHead(204).end();
+        return;
+      }
+      res.end(JSON.stringify(visibleRows));
+      return;
+    }
+    if (url.pathname === "/rest/v1/callings" && url.searchParams.get("select") === "current_holder_id") {
+      res.end(JSON.stringify(roster.filter(({ id }) => url.searchParams.get("id") === `eq.${id}`)));
+      return;
+    }
     if (url.pathname === "/rest/v1/callings" &&
         (req.method === "POST" || url.searchParams.get("select")?.includes("people:current_holder_id(name)"))) {
       if (req.method === "POST") {
@@ -551,7 +604,7 @@ test("Start serves public announcements and account routes", async () => {
         res.end(JSON.stringify([{ id: historyPersonId, name: "Fixture history speaker", age_group: "adult", speaking_note: "Fixture note" }]));
         return;
       }
-      const featureKeys = [canPlan ? "sacrament_planning" : null, canConduct ? "sacrament_conducting" : null, canManageSchedule ? "meeting_schedule" : null, canManageCancellations ? "meeting_cancellations" : null, canAddAnnouncement ? "announcement_adding" : null, canManageAnnouncements ? "announcement_management" : null, canAdminAnnouncements ? "table_admin_announcements" : null, canEnterMusic ? "sacrament_music" : null, canSeeHistory ? "speaker_prayer_history" : null, canManageCallings ? "callings_roster" : null, canManageRabnm ? "sacrament_rabnm" : null, canTeachDeacons ? "teaching_schedule_deacons" : null, canManageWardEvents ? "ward_event_planning" : null, canManageYouthActivities ? "youth_activity_planning" : null, councilFeature].filter(Boolean);
+      const featureKeys = [canPlan ? "sacrament_planning" : null, canConduct ? "sacrament_conducting" : null, canManageSchedule ? "meeting_schedule" : null, canManageCancellations ? "meeting_cancellations" : null, canAddAnnouncement ? "announcement_adding" : null, canManageAnnouncements ? "announcement_management" : null, canAdminAnnouncements ? "table_admin_announcements" : null, canEnterMusic ? "sacrament_music" : null, canSeeHistory ? "speaker_prayer_history" : null, canManageCallings ? "callings_roster" : null, canPlanCallings ? "calling_planning" : null, canManageRabnm ? "sacrament_rabnm" : null, canTeachDeacons ? "teaching_schedule_deacons" : null, canManageWardEvents ? "ward_event_planning" : null, canManageYouthActivities ? "youth_activity_planning" : null, councilFeature].filter(Boolean);
       res.end(JSON.stringify([{ id: "fixture-person", name: "Fixture Member",
         callings: [{ active: true, calling_features: featureKeys.map((feature_key) => ({ feature_key })) }],
       }]));
@@ -1023,6 +1076,36 @@ test("Start serves public announcements and account routes", async () => {
     assert.equal(roster[1].name, "Fixture activity coordinator");
     assert.match(await (await openRoster()).text(), /Fixture activity coordinator/);
     canManageCallings = false;
+
+    const openCallingPlan = (suffix = "") => app.fetch(new Request(`http://localhost/calling-planning${suffix}`, { headers: { Cookie: cookie } }));
+    const submitCallingChange = (name, fields) => {
+      const form = new FormData();
+      for (const [key, value] of Object.entries(fields)) form.append(key, value);
+      return rpc(name, form);
+    };
+    assert.match(await (await openCallingPlan()).text(), /doesn’t have access/);
+    assert.match(await (await submitCallingChange("addCallingChange", { calling_id: callingId })).text(), /cannot manage/);
+    canPlanCallings = true;
+    assert.match(await (await openCallingPlan(`?calling=${callingId}`)).text(), /Filtered to (?:<!-- -->)?Fixture ward clerk/);
+    assert.match(await (await submitCallingChange("addCallingChange", { calling_id: callingId, date_initiated: "2026-12-06" })).text(), /success/);
+    const [plan] = callingChanges;
+    assert.equal(plan.release_status, "to_be_released");
+    assert.equal(plan.release_person_id, "fixture-person");
+    assert.match(await (await submitCallingChange("saveCallingChanges", { [`${plan.id}::notes`]: "A notes-only edit" })).text(), /success/);
+    assert.deepEqual(Object.keys(callingPatches[0]).sort(), ["notes", "updated_at"]);
+    assert.equal(plan.release_status, "to_be_released");
+    assert.match(await (await submitCallingChange("duplicateCallingChange", {
+      calling_id: roster[1].id, calling_status: "approved", notes: "Fixture duplicate",
+    })).text(), /success/);
+    assert.match(await (await openCallingPlan()).text(), /Fixture duplicate/);
+    assert.doesNotMatch(await (await openCallingPlan(`?calling=${callingId}`)).text(), /Fixture duplicate/);
+    assert.match(await (await rpc("deleteCallingChange", callingChanges[1].id)).text(), /success/);
+    assert.equal(callingChanges.length, 1);
+    assert.match(await (await submitCallingChange("saveCallingChanges", { [`${plan.id}::release_status`]: "to_announce" })).text(), /success/);
+    assert.match(await (await openCallingPlan()).text(), /Ready to announce/);
+    assert.match(await (await submitCallingChange("announceCallingChange", { planning_id: plan.id, meeting_id: editableId })).text(), /success/);
+    assert.doesNotMatch(await (await openCallingPlan()).text(), /Ready to announce/);
+    canPlanCallings = false;
 
     const historyPage = (suffix = "") => app.fetch(new Request(`http://localhost/speaker-prayer-history${suffix}`, { headers: { Cookie: cookie } }));
     const historyChange = (fields) => rpc("changeAssignmentHistory", fields);

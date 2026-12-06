@@ -2,7 +2,8 @@ import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-q
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { CALLING_TITLE_PREFIXES } from "@/lib/data/calling-title-prefixes";
 import { addCalling } from "@/src/features/callings/roster.functions";
-import { callingKey, callingRosterQuery } from "@/src/features/callings/roster.queries";
+import { refreshCallingPlanning } from "@/src/features/callings/planning.queries";
+import { callingRosterQuery } from "@/src/features/callings/roster.queries";
 
 export const Route = createFileRoute("/callings/")({
   loader: async ({ context }) => {
@@ -22,7 +23,7 @@ function Callings() {
     },
     onSuccess: async (_, { form }) => {
       form.reset();
-      await queryClient.invalidateQueries({ queryKey: callingKey });
+      await refreshCallingPlanning(queryClient);
     },
   });
   return (

@@ -12,7 +12,7 @@ async function rosterAccess() {
   const { user, profile } = await readSessionUser(supabase);
   if (!user) return { status: "signed-out" } as const;
   if (!hasFeature(profile, "callings_roster")) return { status: "forbidden" } as const;
-  return { status: "ready", supabase } as const;
+  return { status: "ready", supabase, canPlanCallings: hasFeature(profile, "calling_planning") } as const;
 }
 
 export const getCallingRoster = createServerFn({ method: "GET" }).handler(async () => {
@@ -26,7 +26,7 @@ export const getCalling = createServerFn({ method: "GET" })
   .handler(async ({ data: id }) => {
     const access = await rosterAccess();
     if (access.status !== "ready") return access;
-    return { status: "ready", calling: isMeetingId(id) ? await readCalling(access.supabase, id) : null } as const;
+    return { status: "ready", canPlanCallings: access.canPlanCallings, calling: isMeetingId(id) ? await readCalling(access.supabase, id) : null } as const;
   });
 
 export const addCalling = createServerFn({ method: "POST" })

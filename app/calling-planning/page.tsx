@@ -12,11 +12,17 @@ import {
 import { getActivePeople } from "@/lib/data/people";
 import { getUpcomingMeetings } from "@/lib/data/meetings";
 import { getSelectOptions } from "@/lib/data/select-options";
-import { createCallingPlanningEntry } from "@/app/calling-planning/actions";
+import { saveCallingPlanningGrid, deleteCallingPlanningEntry, duplicateCallingPlanningEntry, createCallingPlanningEntry } from "@/app/calling-planning/actions";
+import { fetchCallingPlanningRows, fetchOpenCallingPlanningCallingIds } from "./query-actions";
 import { CallingPlanningTable } from "@/components/calling-planning/CallingPlanningTable";
 import { PushCallingForm } from "@/components/calling-planning/PushCallingForm";
 import { FormSubmitButton } from "@/components/FormSubmitButton";
 import { SearchableSelect } from "@/components/SearchableSelect";
+
+async function saveGrid(form: FormData) {
+  "use server";
+  return saveCallingPlanningGrid(null, form);
+}
 
 export default async function CallingPlanningPage({
   searchParams,
@@ -137,6 +143,11 @@ export default async function CallingPlanningPage({
         ) : (
           <CallingPlanningTable
             rows={rows}
+            actions={{
+              fetchRows: fetchCallingPlanningRows, fetchOpenIds: fetchOpenCallingPlanningCallingIds,
+              add: createCallingPlanningEntry, duplicate: duplicateCallingPlanningEntry,
+              save: saveGrid, remove: deleteCallingPlanningEntry,
+            }}
             callingFilter={callingFilter}
             callingOptions={callingOptions}
             people={people}

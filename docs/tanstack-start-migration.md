@@ -67,3 +67,5 @@ Apply `124_atomic_teaching_schedule.sql` before deploying the Start teaching pla
 Apply `125_atomic_ward_event_generation.sql` before deploying the Ward Events generator. Both runtimes use this function to serialize generation and skip dates and titles already on record, including drafts.
 
 Apply `126_atomic_youth_activity_edits.sql` before deploying the youth activity editors. Both runtimes use it to commit Combined activities and class copies together. A class save checks that the displayed source is still current before changing it.
+
+Apply `127_atomic_calling_announcement.sql` before deploying calling planning. Both runtimes use it to place calling and release announcements, update the calling change, and clear meeting exclusions in one transaction. Run `psql -X -d <disposable-empty-database> -f tests/sql/calling-announcement.sql` to check permissions, rollback, and retries.
