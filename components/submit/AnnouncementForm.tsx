@@ -160,115 +160,126 @@ export interface AnnouncementFormInitial {
 export function AnnouncementForm({
   onSubmit,
   initial,
+  pending,
   mode = "create",
 }: {
   onSubmit: (formData: FormData) => Promise<void>;
   initial?: AnnouncementFormInitial;
+  pending?: boolean;
   mode?: "create" | "edit";
 }) {
   const whereChecked = new Set(parseMultiSelectValue(initial?.where_announced ?? null, ANNOUNCEMENT_WHERE));
   const audienceChecked = new Set(parseMultiSelectValue(initial?.audience ?? null, ANNOUNCEMENT_AUDIENCES));
 
   return (
-    <form action={onSubmit} className="mt-6 flex flex-col gap-3">
-      {mode === "edit" && (
-        <label className={LABEL_CLASS}>
-          Status
-          <select name="status" defaultValue={initial?.status ?? "published"} className={`mt-1 block w-full ${INPUT_CLASS}`}>
-            {STATUS_OPTIONS.map((s) => (
-              <option key={s.value} value={s.value}>
-                {s.label}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-
-      <RadioSelectWithOther
-        name="organization"
-        label="Which organization is originating this announcement?"
-        options={ANNOUNCEMENT_ORGANIZATIONS}
-        defaultValue={initial?.organization}
-      />
-
-      <div>
-        <p className={LABEL_CLASS}>Who does this announcement pertain to?</p>
-        <div className="mt-1">
-          <CheckboxGroup name="audience" options={ANNOUNCEMENT_AUDIENCES} defaultChecked={audienceChecked} />
-        </div>
-      </div>
-
-      <div>
-        <p className={LABEL_CLASS}>Where should it be announced?</p>
-        <div className="mt-1">
-          <CheckboxGroup name="where_announced" options={ANNOUNCEMENT_WHERE} defaultChecked={whereChecked} />
-        </div>
-      </div>
-
-      <RadioSelectWithOther
-        name="announcement_type"
-        label="What type of announcement is this?"
-        options={ANNOUNCEMENT_TYPES}
-        defaultValue={initial?.announcement_type}
-      />
-
-      <input
-        type="text"
-        name="title"
-        required
-        defaultValue={initial?.title}
-        placeholder="Announcement Title (short name)"
-        className={INPUT_CLASS}
-      />
-      <textarea name="body" required rows={4} defaultValue={initial?.body} placeholder="Full Description" className={INPUT_CLASS} />
-
-      <RecurrenceToggle
-        initial={
-          initial
-            ? {
-                recurring: initial.recurrence != null,
-                recurrence: initial.recurrence,
-                dayOfWeek: initial.recurrence_day_of_week,
-                nthOccurrence: initial.recurrence_nth_occurrence,
-                dayOfMonth: initial.recurrence_day_of_month,
-              }
-            : undefined
-        }
-      >
-        {(recurring) => (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <label className={LABEL_CLASS}>
-              {recurring ? "Series Start Date" : "Start Date"}
-              <input type="date" name="start_date" defaultValue={initial?.start_date ?? ""} className={`mt-1 block w-full ${INPUT_CLASS}`} />
-            </label>
-            <label className={LABEL_CLASS}>
-              {recurring ? "Each Occurrence's Start Time" : "Start Time"}
-              <input type="time" name="start_time" defaultValue={initial?.start_time ?? ""} className={`mt-1 block w-full ${INPUT_CLASS}`} />
-            </label>
-            <label className={LABEL_CLASS}>
-              {recurring ? "Series End Date (leave blank if ongoing)" : "End Date"}
-              <input type="date" name="end_date" defaultValue={initial?.end_date ?? ""} className={`mt-1 block w-full ${INPUT_CLASS}`} />
-            </label>
-            <label className={LABEL_CLASS}>
-              {recurring ? "Each Occurrence's End Time" : "End Time"}
-              <input type="time" name="end_time" defaultValue={initial?.end_time ?? ""} className={`mt-1 block w-full ${INPUT_CLASS}`} />
-            </label>
-          </div>
+    <form action={pending === undefined ? onSubmit : undefined} onSubmit={pending === undefined ? undefined : (event) => {
+      event.preventDefault();
+      if (!pending) void onSubmit(new FormData(event.currentTarget));
+    }} className="mt-6">
+      <fieldset className="flex flex-col gap-3" disabled={pending}>
+        {mode === "edit" && (
+          <label className={LABEL_CLASS}>
+            Status
+            <select name="status" defaultValue={initial?.status ?? "published"} className={`mt-1 block w-full ${INPUT_CLASS}`}>
+              {STATUS_OPTIONS.map((s) => (
+                <option key={s.value} value={s.value}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
+          </label>
         )}
-      </RecurrenceToggle>
 
-      <input type="text" name="location" defaultValue={initial?.location ?? ""} placeholder="Location" className={INPUT_CLASS} />
-      <input type="url" name="link_url" defaultValue={initial?.link_url ?? ""} placeholder="Link to event info" className={INPUT_CLASS} />
+        <RadioSelectWithOther
+          name="organization"
+          label="Which organization is originating this announcement?"
+          options={ANNOUNCEMENT_ORGANIZATIONS}
+          defaultValue={initial?.organization}
+        />
 
-      {/* Optional flyer/photo, 2026-11-01 -- same optional-upload
-          pattern as the Feedback Widget's own screenshot field. A real
-          styled button, not a bare <input type="file">, since
-          2026-11-04 -- see ImageUploadField's own comment. Choosing a
-          new file on edit replaces the existing one; leaving it blank
-          keeps whatever's already saved (see updateAnnouncement). */}
-      <ImageUploadField name="image" existingUrl={initial?.image_url ?? null} />
+        <div>
+          <p className={LABEL_CLASS}>Who does this announcement pertain to?</p>
+          <div className="mt-1">
+            <CheckboxGroup name="audience" options={ANNOUNCEMENT_AUDIENCES} defaultChecked={audienceChecked} />
+          </div>
+        </div>
 
-      <SubmitButton />
+        <div>
+          <p className={LABEL_CLASS}>Where should it be announced?</p>
+          <div className="mt-1">
+            <CheckboxGroup name="where_announced" options={ANNOUNCEMENT_WHERE} defaultChecked={whereChecked} />
+          </div>
+        </div>
+
+        <RadioSelectWithOther
+          name="announcement_type"
+          label="What type of announcement is this?"
+          options={ANNOUNCEMENT_TYPES}
+          defaultValue={initial?.announcement_type}
+        />
+
+        <input
+          type="text"
+          name="title"
+          required
+          defaultValue={initial?.title}
+          placeholder="Announcement Title (short name)"
+          className={INPUT_CLASS}
+        />
+        <textarea name="body" required rows={4} defaultValue={initial?.body} placeholder="Full Description" className={INPUT_CLASS} />
+
+        <RecurrenceToggle
+          initial={
+            initial
+              ? {
+                  recurring: initial.recurrence != null,
+                  recurrence: initial.recurrence,
+                  dayOfWeek: initial.recurrence_day_of_week,
+                  nthOccurrence: initial.recurrence_nth_occurrence,
+                  dayOfMonth: initial.recurrence_day_of_month,
+                }
+              : undefined
+          }
+        >
+          {(recurring) => (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <label className={LABEL_CLASS}>
+                {recurring ? "Series Start Date" : "Start Date"}
+                <input type="date" name="start_date" defaultValue={initial?.start_date ?? ""} className={`mt-1 block w-full ${INPUT_CLASS}`} />
+              </label>
+              <label className={LABEL_CLASS}>
+                {recurring ? "Each Occurrence's Start Time" : "Start Time"}
+                <input type="time" name="start_time" defaultValue={initial?.start_time ?? ""} className={`mt-1 block w-full ${INPUT_CLASS}`} />
+              </label>
+              <label className={LABEL_CLASS}>
+                {recurring ? "Series End Date (leave blank if ongoing)" : "End Date"}
+                <input type="date" name="end_date" defaultValue={initial?.end_date ?? ""} className={`mt-1 block w-full ${INPUT_CLASS}`} />
+              </label>
+              <label className={LABEL_CLASS}>
+                {recurring ? "Each Occurrence's End Time" : "End Time"}
+                <input type="time" name="end_time" defaultValue={initial?.end_time ?? ""} className={`mt-1 block w-full ${INPUT_CLASS}`} />
+              </label>
+            </div>
+          )}
+        </RecurrenceToggle>
+
+        <input type="text" name="location" defaultValue={initial?.location ?? ""} placeholder="Location" className={INPUT_CLASS} />
+        <input type="url" name="link_url" defaultValue={initial?.link_url ?? ""} placeholder="Link to event info" className={INPUT_CLASS} />
+
+        {/* Optional flyer/photo, 2026-11-01 -- same optional-upload
+            pattern as the Feedback Widget's own screenshot field. A real
+            styled button, not a bare <input type="file">, since
+            2026-11-04 -- see ImageUploadField's own comment. Choosing a
+            new file on edit replaces the existing one; leaving it blank
+            keeps whatever's already saved (see updateAnnouncement). */}
+        <ImageUploadField name="image" existingUrl={initial?.image_url ?? null} />
+
+        {pending === undefined ? <SubmitButton /> : (
+          <button className="w-fit rounded bg-accent px-4 py-2 text-paper">
+            {pending ? "Saving…" : mode === "edit" ? "Save announcement" : "Publish announcement"}
+          </button>
+        )}
+      </fieldset>
     </form>
   );
 }

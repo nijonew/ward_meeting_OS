@@ -19,6 +19,8 @@ const councilId = "9ac06f74-5280-42a8-8fdb-aac325bbbc23";
 const editableId = "9ac06f74-5280-42a8-8fdb-aac325bbbc22";
 const cancelledId = "9ac06f74-5280-42a8-8fdb-aac325bbbc21";
 
+const managedAnnouncementId = "9ac06f74-5280-42a8-8fdb-aac325bbbc33";
+
 const announcement = {
   id: "fixture-announcement",
   title: "Fixture announcement",
@@ -33,6 +35,11 @@ const announcement = {
 test("Start serves public announcements and account routes", async () => {
   const requests = [];
   const submittedItems = [];
+  let managedAnnouncement = null;
+  let canAddAnnouncement = false;
+  let canManageAnnouncements = false;
+  let rejectAnnouncementWrite = false;
+  const announcementStorage = [];
   let reminder = null;
   let reminderWrites = 0;
   const meetingUpdates = [];
@@ -56,8 +63,42 @@ test("Start serves public announcements and account routes", async () => {
       res.end(JSON.stringify([{ ward_name: "Fixture" }]));
       return;
     }
+    if (url.pathname.startsWith("/storage/v1/object/announcement-images")) {
+      if (req.method === "POST") {
+        req.resume();
+        const path = url.pathname.split("/").at(-1);
+        announcementStorage.push({ operation: "upload", path });
+        res.end(JSON.stringify({ Key: `announcement-images/${path}` }));
+        return;
+      }
+      if (req.method === "DELETE") {
+        const chunks = [];
+        for await (const chunk of req) chunks.push(chunk);
+        for (const path of JSON.parse(Buffer.concat(chunks).toString()).prefixes) {
+          announcementStorage.push({ operation: "remove", path });
+        }
+        res.end("[]");
+        return;
+      }
+    }
     if (url.pathname === "/rest/v1/announcements") {
+      if (req.method === "POST" || req.method === "PATCH") {
+        const chunks = [];
+        for await (const chunk of req) chunks.push(chunk);
+        if (rejectAnnouncementWrite) {
+          res.writeHead(400).end(JSON.stringify({ code: "23514", message: "Fixture rejected write" }));
+          return;
+        }
+        managedAnnouncement = { ...managedAnnouncement, ...JSON.parse(Buffer.concat(chunks).toString()), id: managedAnnouncementId };
+        res.end(JSON.stringify([{ id: managedAnnouncementId }]));
+        return;
+      }
+      if (url.searchParams.get("id") === `eq.${managedAnnouncementId}` || !url.searchParams.has("status")) {
+        res.end(JSON.stringify(managedAnnouncement ? [managedAnnouncement] : []));
+        return;
+      }
       res.end(JSON.stringify([
+        ...(managedAnnouncement?.status === "published" ? [managedAnnouncement] : []),
         announcement,
         { ...announcement, id: "expired", title: "Expired notice", start_date: "2000-01-01" },
         { ...announcement, id: "ongoing", title: "Ongoing notice", start_date: "2000-01-01", recurrence: "weekly" },
@@ -312,7 +353,7 @@ test("Start serves public announcements and account routes", async () => {
       return;
     }
     if (url.pathname === "/rest/v1/people") {
-      const featureKeys = [canPlan ? "sacrament_planning" : null, canConduct ? "sacrament_conducting" : null, canManageSchedule ? "meeting_schedule" : null, canManageCancellations ? "meeting_cancellations" : null, councilFeature].filter(Boolean);
+      const featureKeys = [canPlan ? "sacrament_planning" : null, canConduct ? "sacrament_conducting" : null, canManageSchedule ? "meeting_schedule" : null, canManageCancellations ? "meeting_cancellations" : null, canAddAnnouncement ? "announcement_adding" : null, canManageAnnouncements ? "announcement_management" : null, councilFeature].filter(Boolean);
       res.end(JSON.stringify([{ id: "fixture-person", name: "Fixture Member",
         callings: [{ active: true, calling_features: featureKeys.map((feature_key) => ({ feature_key })) }],
       }]));
@@ -523,6 +564,47 @@ test("Start serves public announcements and account routes", async () => {
         method: "POST", headers, body: body instanceof FormData ? body : JSON.stringify(toJSON({ data: body })),
       }));
     };
+    const announcementForm = (fields = {}, filename) => {
+      const form = new FormData();
+      for (const [key, value] of Object.entries({
+        title: "Fixture managed announcement", body: "A fixture update", organization: "Ward",
+        announcement_type: "Event", audience: "Ward", where_announced: "Sacrament Meeting", ...fields,
+      })) form.set(key, value);
+      if (filename) form.set("image", new File([new Uint8Array([137, 80, 78, 71])], filename, { type: "image/png" }));
+      return rpc("saveAnnouncement", form);
+    };
+    const openAnnouncements = (path) => app.fetch(new Request(`http://localhost${path}`, { headers: { Cookie: cookie } }));
+    assert.match(await (await announcementForm()).text(), /permission to save/);
+    assert.equal(managedAnnouncement, null);
+    canAddAnnouncement = true;
+    assert.match(await (await openAnnouncements("/submit/announcement")).text(), /Publish announcement/);
+    assert.match(await (await announcementForm({ link_url: "mailto:example@example.com" })).text(), /HTTP or HTTPS link/);
+    assert.match(await (await announcementForm({}, "first.png")).text(), /success/);
+    const initialImage = managedAnnouncement.image_url;
+    const initialPath = announcementStorage[0].path;
+    assert.ok(initialImage.endsWith(initialPath));
+    assert.equal(managedAnnouncement.status, "published");
+    assert.match(await (await openAnnouncements("/announcements/public")).text(), /Fixture managed announcement/);
+    assert.match(await (await announcementForm({ announcement_id: managedAnnouncementId })).text(), /permission to save/);
+    canManageAnnouncements = true;
+    assert.match(await (await openAnnouncements("/announcements")).text(), /Manage announcements/);
+    assert.match(await (await openAnnouncements(`/announcements/${managedAnnouncementId}/edit`)).text(), /Save announcement/);
+    rejectAnnouncementWrite = true;
+    assert.match(await (await announcementForm({ announcement_id: managedAnnouncementId }, "rejected.png")).text(), /Could not save/);
+    assert.equal(managedAnnouncement.image_url, initialImage);
+    assert.deepEqual(announcementStorage.slice(1).map(({ operation }) => operation), ["upload", "remove"]);
+    assert.equal(announcementStorage[1].path, announcementStorage[2].path);
+    rejectAnnouncementWrite = false;
+    assert.match(await (await announcementForm({ announcement_id: managedAnnouncementId }, "replacement.png")).text(), /success/);
+    assert.notEqual(managedAnnouncement.image_url, initialImage);
+    assert.deepEqual(announcementStorage.at(-1), { operation: "remove", path: initialPath });
+    assert.match(await (await rpc("updateAnnouncementInbox", {
+      kind: "announcement", id: managedAnnouncementId, action: "archived",
+    })).text(), /success/);
+    assert.doesNotMatch(await (await openAnnouncements("/announcements/public")).text(), /Fixture managed announcement/);
+    canAddAnnouncement = false;
+    canManageAnnouncements = false;
+
     const remindersUrl = "http://localhost/reminders";
     const openReminders = (suffix = "") => app.fetch(new Request(remindersUrl + suffix, { headers: { Cookie: cookie } }));
     const reminderForm = (fields = {}) => {

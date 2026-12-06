@@ -86,6 +86,8 @@ function MeetingDashboard() {
       ) : (
         <>
           <div className="flex flex-wrap gap-4">
+            {data.canAddAnnouncement && <Link to="/submit/announcement" className="underline">Submit announcement</Link>}
+            {data.canManageAnnouncements && <Link to="/announcements" className="underline">Manage announcements</Link>}
             {data.canManageSchedule && <Link to="/meeting-schedule" className="underline">Meeting schedule</Link>}
             {data.canManageCancellations && <Link to="/meeting-cancellations" className="underline">Meeting cancellations</Link>}
             {data.canCreate && <Link to="/meetings/new" className="underline">New meeting</Link>}

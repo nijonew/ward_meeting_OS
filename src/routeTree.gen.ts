@@ -16,6 +16,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as MeetingCancellationsRouteImport } from './routes/meeting-cancellations'
 import { Route as MeetingScheduleRouteImport } from './routes/meeting-schedule'
 import { Route as RemindersRouteImport } from './routes/reminders'
+import { Route as AnnouncementsIndexRouteImport } from './routes/announcements.index'
 import { Route as AnnouncementsPublicRouteImport } from './routes/announcements.public'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AuthConfirmRouteImport } from './routes/auth.confirm'
@@ -23,8 +24,11 @@ import { Route as AuthRequestAccessRouteImport } from './routes/auth.request-acc
 import { Route as AuthResetPasswordRouteImport } from './routes/auth.reset-password'
 import { Route as AuthUpdatePasswordRouteImport } from './routes/auth.update-password'
 import { Route as MeetingsNewRouteImport } from './routes/meetings.new'
+import { Route as SubmitIndexRouteImport } from './routes/submit.index'
 import { Route as SubmitAgendaItemRouteImport } from './routes/submit.agenda-item'
+import { Route as SubmitAnnouncementRouteImport } from './routes/submit.announcement'
 import { Route as SubmitReminderRouteImport } from './routes/submit.reminder'
+import { Route as AnnouncementsIdEditRouteImport } from './routes/announcements_.$id.edit'
 import { Route as MeetingsIdIndexRouteImport } from './routes/meetings.$id.index'
 import { Route as MeetingsIdArchivedRouteImport } from './routes/meetings.$id.archived'
 import { Route as MeetingsIdConductingRouteImport } from './routes/meetings.$id.conducting'
@@ -67,6 +71,11 @@ const RemindersRoute = RemindersRouteImport.update({
   path: '/reminders',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AnnouncementsIndexRoute = AnnouncementsIndexRouteImport.update({
+  id: '/announcements/',
+  path: '/announcements/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AnnouncementsPublicRoute = AnnouncementsPublicRouteImport.update({
   id: '/announcements/public',
   path: '/announcements/public',
@@ -102,14 +111,29 @@ const MeetingsNewRoute = MeetingsNewRouteImport.update({
   path: '/meetings/new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SubmitIndexRoute = SubmitIndexRouteImport.update({
+  id: '/submit/',
+  path: '/submit/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SubmitAgendaItemRoute = SubmitAgendaItemRouteImport.update({
   id: '/submit/agenda-item',
   path: '/submit/agenda-item',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SubmitAnnouncementRoute = SubmitAnnouncementRouteImport.update({
+  id: '/submit/announcement',
+  path: '/submit/announcement',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SubmitReminderRoute = SubmitReminderRouteImport.update({
   id: '/submit/reminder',
   path: '/submit/reminder',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AnnouncementsIdEditRoute = AnnouncementsIdEditRouteImport.update({
+  id: '/announcements_/$id/edit',
+  path: '/announcements/$id/edit',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MeetingsIdIndexRoute = MeetingsIdIndexRouteImport.update({
@@ -159,7 +183,11 @@ export interface FileRoutesByFullPath {
   '/auth/update-password': typeof AuthUpdatePasswordRoute
   '/meetings/new': typeof MeetingsNewRoute
   '/submit/agenda-item': typeof SubmitAgendaItemRoute
+  '/submit/announcement': typeof SubmitAnnouncementRoute
   '/submit/reminder': typeof SubmitReminderRoute
+  '/announcements/': typeof AnnouncementsIndexRoute
+  '/submit/': typeof SubmitIndexRoute
+  '/announcements/$id/edit': typeof AnnouncementsIdEditRoute
   '/meetings/$id/archived': typeof MeetingsIdArchivedRoute
   '/meetings/$id/conducting': typeof MeetingsIdConductingRoute
   '/meetings/$id/planning': typeof MeetingsIdPlanningRoute
@@ -183,7 +211,11 @@ export interface FileRoutesByTo {
   '/auth/update-password': typeof AuthUpdatePasswordRoute
   '/meetings/new': typeof MeetingsNewRoute
   '/submit/agenda-item': typeof SubmitAgendaItemRoute
+  '/submit/announcement': typeof SubmitAnnouncementRoute
   '/submit/reminder': typeof SubmitReminderRoute
+  '/announcements': typeof AnnouncementsIndexRoute
+  '/submit': typeof SubmitIndexRoute
+  '/announcements/$id/edit': typeof AnnouncementsIdEditRoute
   '/meetings/$id/archived': typeof MeetingsIdArchivedRoute
   '/meetings/$id/conducting': typeof MeetingsIdConductingRoute
   '/meetings/$id/planning': typeof MeetingsIdPlanningRoute
@@ -208,7 +240,11 @@ export interface FileRoutesById {
   '/auth/update-password': typeof AuthUpdatePasswordRoute
   '/meetings/new': typeof MeetingsNewRoute
   '/submit/agenda-item': typeof SubmitAgendaItemRoute
+  '/submit/announcement': typeof SubmitAnnouncementRoute
   '/submit/reminder': typeof SubmitReminderRoute
+  '/announcements/': typeof AnnouncementsIndexRoute
+  '/submit/': typeof SubmitIndexRoute
+  '/announcements_/$id/edit': typeof AnnouncementsIdEditRoute
   '/meetings/$id/archived': typeof MeetingsIdArchivedRoute
   '/meetings/$id/conducting': typeof MeetingsIdConductingRoute
   '/meetings/$id/planning': typeof MeetingsIdPlanningRoute
@@ -234,7 +270,11 @@ export interface FileRouteTypes {
     | '/auth/update-password'
     | '/meetings/new'
     | '/submit/agenda-item'
+    | '/submit/announcement'
     | '/submit/reminder'
+    | '/announcements/'
+    | '/submit/'
+    | '/announcements/$id/edit'
     | '/meetings/$id/archived'
     | '/meetings/$id/conducting'
     | '/meetings/$id/planning'
@@ -258,7 +298,11 @@ export interface FileRouteTypes {
     | '/auth/update-password'
     | '/meetings/new'
     | '/submit/agenda-item'
+    | '/submit/announcement'
     | '/submit/reminder'
+    | '/announcements'
+    | '/submit'
+    | '/announcements/$id/edit'
     | '/meetings/$id/archived'
     | '/meetings/$id/conducting'
     | '/meetings/$id/planning'
@@ -282,7 +326,11 @@ export interface FileRouteTypes {
     | '/auth/update-password'
     | '/meetings/new'
     | '/submit/agenda-item'
+    | '/submit/announcement'
     | '/submit/reminder'
+    | '/announcements/'
+    | '/submit/'
+    | '/announcements_/$id/edit'
     | '/meetings/$id/archived'
     | '/meetings/$id/conducting'
     | '/meetings/$id/planning'
@@ -307,7 +355,11 @@ export interface RootRouteChildren {
   AuthUpdatePasswordRoute: typeof AuthUpdatePasswordRoute
   MeetingsNewRoute: typeof MeetingsNewRoute
   SubmitAgendaItemRoute: typeof SubmitAgendaItemRoute
+  SubmitAnnouncementRoute: typeof SubmitAnnouncementRoute
   SubmitReminderRoute: typeof SubmitReminderRoute
+  AnnouncementsIndexRoute: typeof AnnouncementsIndexRoute
+  SubmitIndexRoute: typeof SubmitIndexRoute
+  AnnouncementsIdEditRoute: typeof AnnouncementsIdEditRoute
   MeetingsIdArchivedRoute: typeof MeetingsIdArchivedRoute
   MeetingsIdConductingRoute: typeof MeetingsIdConductingRoute
   MeetingsIdPlanningRoute: typeof MeetingsIdPlanningRoute
@@ -367,6 +419,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RemindersRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/announcements/': {
+      id: '/announcements/'
+      path: '/announcements'
+      fullPath: '/announcements/'
+      preLoaderRoute: typeof AnnouncementsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/announcements/public': {
       id: '/announcements/public'
       path: '/announcements/public'
@@ -416,6 +475,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MeetingsNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/submit/': {
+      id: '/submit/'
+      path: '/submit'
+      fullPath: '/submit/'
+      preLoaderRoute: typeof SubmitIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/submit/agenda-item': {
       id: '/submit/agenda-item'
       path: '/submit/agenda-item'
@@ -423,11 +489,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SubmitAgendaItemRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/submit/announcement': {
+      id: '/submit/announcement'
+      path: '/submit/announcement'
+      fullPath: '/submit/announcement'
+      preLoaderRoute: typeof SubmitAnnouncementRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/submit/reminder': {
       id: '/submit/reminder'
       path: '/submit/reminder'
       fullPath: '/submit/reminder'
       preLoaderRoute: typeof SubmitReminderRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/announcements_/$id/edit': {
+      id: '/announcements_/$id/edit'
+      path: '/announcements/$id/edit'
+      fullPath: '/announcements/$id/edit'
+      preLoaderRoute: typeof AnnouncementsIdEditRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/meetings/$id/': {
@@ -491,7 +571,11 @@ const rootRouteChildren: RootRouteChildren = {
   AuthUpdatePasswordRoute: AuthUpdatePasswordRoute,
   MeetingsNewRoute: MeetingsNewRoute,
   SubmitAgendaItemRoute: SubmitAgendaItemRoute,
+  SubmitAnnouncementRoute: SubmitAnnouncementRoute,
   SubmitReminderRoute: SubmitReminderRoute,
+  AnnouncementsIndexRoute: AnnouncementsIndexRoute,
+  SubmitIndexRoute: SubmitIndexRoute,
+  AnnouncementsIdEditRoute: AnnouncementsIdEditRoute,
   MeetingsIdArchivedRoute: MeetingsIdArchivedRoute,
   MeetingsIdConductingRoute: MeetingsIdConductingRoute,
   MeetingsIdPlanningRoute: MeetingsIdPlanningRoute,

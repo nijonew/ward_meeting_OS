@@ -38,6 +38,8 @@ export const getMeetingDashboard = createServerFn({ method: "GET" })
     return {
       status: "ready",
       canCreate,
+      canAddAnnouncement: hasFeature(profile, "announcement_adding"),
+      canManageAnnouncements: hasFeature(profile, "announcement_management"),
       canManageSchedule: hasFeature(profile, "meeting_schedule"),
       canManageCancellations: hasFeature(profile, "meeting_cancellations"),
       unassigned: inbox?.data ?? [],
