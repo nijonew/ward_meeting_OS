@@ -3,8 +3,6 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getSessionUser, hasFeature } from "@/lib/supabase/get-session-user";
-import { getMeetingWithType, mergeFormatTemplateIntoMeeting } from "@/lib/data/meeting-elements";
-import { mergeSacramentProgramTemplateIntoMeeting } from "@/lib/data/sacrament-program";
 
 type ActionResult = { success: true } | { error: string };
 
@@ -55,8 +53,7 @@ async function requireSacramentPlanning(): Promise<ActionResult | null> {
  * Meeting, the Speakers & Music list -- into this meeting, adding
  * whatever's missing without ever touching or removing anything
  * already there (confirmed directly with the user: additive, not
- * destructive). See `mergeFormatTemplateIntoMeeting`/
- * `mergeSacramentProgramTemplateIntoMeeting` for the full story.
+ * destructive). The database saves the format and appends missing rows in one transaction.
  */
 export async function savePlanningInfo(meetingId: string, formData: FormData): Promise<ActionResult> {
   const denied = await requireSacramentPlanning();
@@ -68,25 +65,20 @@ export async function savePlanningInfo(meetingId: string, formData: FormData): P
     meeting_id: meetingId,
     updated_at: new Date().toISOString(),
   };
-  for (const column of ["special_format", "ward_business", "stake_business", "recognitions", "hidden_notes"]) {
+  for (const column of ["ward_business", "stake_business", "recognitions", "hidden_notes"]) {
     if (!formData.has(column)) continue;
     const value = String(formData.get(column) ?? "").trim();
-    payload[column] = column === "special_format" ? value || "standard" : value || null;
-  }
-
-  const { error } = await supabase.from("sacrament_planning").upsert(payload, { onConflict: "meeting_id" });
-
-  if (error) {
-    return { error: error.message };
+    payload[column] = value || null;
   }
 
   if (formData.has("special_format")) {
-    const formatKey = String(payload.special_format ?? "standard");
-    const meetingWithType = await getMeetingWithType(meetingId);
-    if (meetingWithType) {
-      await mergeFormatTemplateIntoMeeting(meetingId, meetingWithType.meetingTypeId, formatKey);
-      await mergeSacramentProgramTemplateIntoMeeting(meetingId, formatKey);
-    }
+    const format = String(formData.get("special_format") || "standard");
+    const { error } = await supabase.rpc("apply_sacrament_meeting_format", { p_meeting_id: meetingId, p_format: format });
+    if (error) return { error: error.message };
+  }
+  if (Object.keys(payload).length > 2) {
+    const { error } = await supabase.from("sacrament_planning").upsert(payload, { onConflict: "meeting_id" });
+    if (error) return { error: error.message };
   }
 
   revalidatePath(`/meetings/${meetingId}/planning`);

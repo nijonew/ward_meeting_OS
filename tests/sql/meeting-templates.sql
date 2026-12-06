@@ -4,8 +4,8 @@ create role anon;
 create role authenticated;
 create schema auth;
 create function auth.uid() returns uuid language sql as $$ select nullif(current_setting('test.user',true),'')::uuid $$;
-create table people(id uuid primary key default gen_random_uuid(), profile_id uuid, archived_at timestamptz);
-create table callings(id uuid primary key default gen_random_uuid(), current_holder_id uuid references people, active bool default true);
+create table people(id uuid primary key default gen_random_uuid(), profile_id uuid, archived_at timestamptz, active boolean not null default true);
+create table callings(id uuid primary key default gen_random_uuid(), name text, current_holder_id uuid references people, active bool default true);
 create table calling_features(calling_id uuid references callings, feature_key text);
 create table meeting_types(id uuid primary key default gen_random_uuid(), slug text);
 create table meetings(id uuid primary key default gen_random_uuid(), meeting_type_id uuid references meeting_types, stage text default 'planning');
@@ -16,8 +16,10 @@ create table meeting_planned_elements(id uuid primary key default gen_random_uui
 create table meeting_templates(id uuid primary key default gen_random_uuid(), meeting_type_id uuid references meeting_types, format_key text,
   element_id uuid references meeting_elements, sort_order integer, slot_count integer);
 create unique index meeting_templates_type_format_element_key on meeting_templates(meeting_type_id, coalesce(format_key, ''), element_id);
-create table sacrament_planning(meeting_id uuid references meetings, special_format text);
-create table sacrament_program_items(meeting_id uuid references meetings, item_key text, sort_order integer);
+create table sacrament_planning(meeting_id uuid primary key references meetings, special_format text, updated_at timestamptz, hidden_notes text);
+create table sacrament_program_items(meeting_id uuid references meetings, item_key text check (item_key <> 'invalid'), sort_order integer);
+create table sacrament_visiting_authorities(id uuid primary key default gen_random_uuid(), meeting_id uuid references meetings,
+  person_id uuid references people, guest_name text, sort_order integer);
 create table sacrament_program_templates(format_key text, item_key text, sort_order integer, unique(format_key,item_key));
 grant usage on schema public,auth to authenticated;
 grant select,update,insert,delete on all tables in schema public to authenticated;
@@ -34,6 +36,7 @@ end;
 $$;
 
 \ir ../../131_atomic_meeting_templates.sql
+\ir ../../132_atomic_sacrament_format_and_visitors.sql
 
 set role authenticated;
 do $test$
@@ -152,4 +155,98 @@ begin
   end if;
 end;
 $test$;
+do $planning$
+declare
+  actor uuid := gen_random_uuid();
+  admin_id uuid;
+  visitor_person uuid;
+  active_calling uuid;
+  sac_type uuid;
+  another_type uuid;
+  target uuid;
+  wrong_type uuid;
+  archived uuid;
+  visitor_id uuid;
+  block_id uuid;
+  existing_block uuid;
+  old_hymn uuid;
+begin
+  insert into people(profile_id) values(actor) returning id into admin_id;
+  insert into callings(current_holder_id) values(admin_id) returning id into active_calling;
+  insert into calling_features values(active_calling,'sacrament_planning');
+  insert into people default values returning id into visitor_person;
+  insert into callings(name,current_holder_id) values('Stake High Councilor (North)',visitor_person);
+  select id into sac_type from meeting_types where slug='sacrament-meeting';
+  insert into meeting_types(slug) values('ward-council') returning id into another_type;
+  insert into meetings(meeting_type_id) values(sac_type) returning id into target;
+  insert into meetings(meeting_type_id) values(another_type) returning id into wrong_type;
+  insert into meetings(meeting_type_id,stage) values(sac_type,'archived') returning id into archived;
+  select id into block_id from meeting_elements where key='announcements';
+  insert into meeting_elements(key) values('old_hymn') returning id into old_hymn;
+  insert into meeting_planned_elements(meeting_id,element_id,sort_order) values(target,block_id,35) returning id into existing_block;
+  insert into meeting_planned_elements(meeting_id,element_id,sort_order) values(target,old_hymn,99);
+  insert into sacrament_planning(meeting_id,special_format,hidden_notes) values(target,'standard','existing private notes');
+  insert into sacrament_program_items values(target,'speaker_1',55);
+  insert into sacrament_program_templates values('primary_program','primary_program',20),('easter_meeting','invalid',10);
+  insert into meeting_templates(meeting_type_id,format_key,element_id,sort_order,instance) values
+    (sac_type,'primary_program',block_id,10,1),(sac_type,'primary_program',block_id,20,2),
+    (sac_type,'easter_meeting',old_hymn,10,1);
+  perform set_config('test.user','',true);
+  begin
+    perform apply_sacrament_meeting_format(target,'primary_program');
+    raise exception 'Unauthorized format edit succeeded';
+  exception when insufficient_privilege then null;
+  end;
+  perform set_config('test.user',actor::text,true);
+  begin
+    perform apply_sacrament_meeting_format(wrong_type,'primary_program');
+    raise exception 'Format accepted on a council meeting';
+  exception when insufficient_privilege then null;
+  end;
+  perform apply_sacrament_meeting_format(target,'primary_program');
+  perform apply_sacrament_meeting_format(target,'primary_program');
+  if (select count(*) from meeting_planned_elements where meeting_id=target and element_id=block_id) <> 2 or
+     not exists (select 1 from meeting_planned_elements where id=existing_block and sort_order=35) or
+     not exists (select 1 from meeting_planned_elements where meeting_id=target and element_id=old_hymn and sort_order=99) or
+     not exists (select 1 from sacrament_planning where meeting_id=target and special_format='primary_program' and hidden_notes='existing private notes') or
+     (select count(*) from sacrament_program_items where meeting_id=target and item_key='primary_program') <> 1 or     not exists (select 1 from sacrament_program_items where meeting_id=target and item_key='speaker_1' and sort_order=55)
+  then raise exception 'Applying the format changed existing assignments or missed a template item'; end if;
+  begin
+    perform apply_sacrament_meeting_format(target,'easter_meeting');
+    raise exception 'Invalid program item was accepted';
+  exception when check_violation then null;
+  end;
+  if (select special_format from sacrament_planning where meeting_id=target) <> 'primary_program' then
+    raise exception 'A failed apply changed the format';
+  end if;
+
+  perform change_sacrament_visitor(target,'add',p_person_id=>visitor_person);
+  select id into visitor_id from sacrament_visiting_authorities where meeting_id=target and person_id=visitor_person;
+  perform change_sacrament_visitor(target,'add',p_guest_name=>'  Visiting guest  ');
+  begin
+    perform change_sacrament_visitor(target,'add',p_person_id=>admin_id);
+    raise exception 'An ineligible visitor was accepted';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform change_sacrament_visitor(archived,'add',p_guest_name=>'Guest');
+    raise exception 'Archived meeting accepted a visitor';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform change_sacrament_visitor(target,'remove',visitor_id,p_expected_guest_name=>'wrong snapshot');
+    raise exception 'A stale visitor delete succeeded';
+  exception when serialization_failure then null;
+  end;
+  perform change_sacrament_visitor(target,'edit',visitor_id,p_guest_name=>'Replacement guest',p_expected_person_id=>visitor_person);
+  if (select count(*) from sacrament_visiting_authorities where meeting_id=target) <> 2 or
+     not exists (select 1 from sacrament_visiting_authorities where id=visitor_id and guest_name='Replacement guest' and person_id is null) or
+     not exists (select 1 from sacrament_visiting_authorities where meeting_id=target and guest_name='Visiting guest')
+  then raise exception 'A visitor edit changed the rest of the list'; end if;
+  perform change_sacrament_visitor(target,'remove',visitor_id,p_expected_guest_name=>'Replacement guest');
+  if (select count(*) from sacrament_visiting_authorities where meeting_id=target) <> 1 then
+    raise exception 'Visitor removal deleted other entries';
+  end if;
+end;
+$planning$;
 rollback;

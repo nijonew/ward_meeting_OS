@@ -1,3 +1,5 @@
+import { SPECIAL_FORMATS } from "@/lib/data/sacrament-constants";
+import { VisitingAuthorities } from "@/src/features/meetings/visiting-authorities";
 import { MeetingRabnm } from "@/src/features/rabnm/meeting-rabnm";
 import { meetingRabnmQuery } from "@/src/features/rabnm/rabnm.queries";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
@@ -10,7 +12,7 @@ import { StartAgendaFields } from "@/components/planning/StartAgendaFields";
 import { editableAgendaFields } from "@/lib/data/agenda-form-fields";
 import { allProgramItemOptions } from "@/lib/data/sacrament-program-shared";
 import { formatAnnouncementDate } from "@/lib/data/announcement-schedule";
-import { addMeetingProgramItem, removeMeetingProgramItem, reorderMeetingProgram, saveMeetingAgenda, saveMeetingMusic, saveMeetingPublication, saveMeetingSpeaker } from "../features/meetings/planning.functions";
+import { addMeetingProgramItem, removeMeetingProgramItem, reorderMeetingProgram, saveMeetingAgenda, saveMeetingMusic, saveMeetingPublication, saveMeetingSpeaker, saveSacramentMeetingFormat } from "../features/meetings/planning.functions";
 import { CollaborativeMeeting } from "../features/meetings/collaborative-meeting";
 import { collaborativeQuery, meetingKey, planningQuery } from "../features/meetings/meeting.queries";
 import { reorderProgram } from "../features/meetings/optimistic-program-order";
@@ -158,6 +160,14 @@ function PlanningPage() {
         {data.canConduct && <Link to="/meetings/$id/conducting" params={{ id }}>Conducting</Link>}
         <Link to="/meetings/$id/public" params={{ id }}>Public program</Link>
       </nav>
+      <PlanningForm key={data.specialFormat} id={id} save={(form) => saveSacramentMeetingFormat({ data: form })} submitLabel="Apply format">
+        <label className="grid gap-1 text-sm">Meeting format
+          <select name="special_format" defaultValue={data.specialFormat} className="rounded border border-rule bg-paper p-2">
+            {SPECIAL_FORMATS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        <p className="text-sm text-ink-muted">Adds missing agenda and program items for this format. Existing assignments stay in place.</p>
+      </PlanningForm>
       {data.agenda.opening.some((row) => editableAgendaFields(row).length > 0) && (
         <section className="flex flex-col gap-3">
           <h2 className="font-display text-xl">Agenda</h2>
@@ -173,6 +183,7 @@ function PlanningPage() {
         </label>
       </PlanningForm>
       <Link to="/meetings/$id/template" params={{ id }} className="w-fit underline">Edit agenda elements</Link>
+      {data.agenda.visitors && <VisitingAuthorities meetingId={id} {...data.agenda.visitors} />}
       {data.canManageRabnm && <MeetingRabnm id={id} />}
       <section className="flex flex-col gap-3">
         <h2 className="font-display text-xl">Teaching program</h2>

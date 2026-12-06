@@ -130,7 +130,7 @@ export async function setTemplateSlotCount(
 }
 
 /**
- * The reverse direction from `mergeFormatTemplateIntoMeeting`
+ * The reverse direction from `apply_sacrament_meeting_format`
  * (`app/meetings/[id]/planning/actions.ts`) -- takes this meeting's
  * own CURRENT agenda and makes it the new standing default template
  * for its type (and, for Sacrament Meeting, its own current Format),

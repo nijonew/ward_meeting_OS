@@ -42,7 +42,11 @@ export async function readSacramentAgenda(
   let closing = elements.findIndex(({ key }) => key === "closing_hymn" || key === "closing_prayer");
   if (closing > 0 && elements[closing - 1].key === "announcements") closing -= 1;
   if (closing === -1) closing = elements.length;
+  const activeIds = new Set(people.map(({ id }) => id));
   return {
+    visitors: elements.some(({ key }) => key === "visiting_authorities")
+      ? { rows: visitingAuthorities, eligible: (eligibilityByKey.visiting_authorities ?? []).filter(({ id }) => activeIds.has(id)) }
+      : null,
     opening: buildAgendaRows({ ...inputs, elements: elements.slice(0, closing) }),
     closing: buildAgendaRows({ ...inputs, elements: elements.slice(closing) }),
   };

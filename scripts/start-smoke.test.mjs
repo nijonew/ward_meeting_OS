@@ -62,6 +62,10 @@ test("Start serves public announcements and account routes", async (t) => {
   const agendaTypeId = "70000000-0000-0000-0000-000000000001";
   const agendaElementId = "70000000-0000-0000-0000-000000000002";
   const agendaEdits = [];
+  const formatWrites = [];
+  const visitorWrites = [];
+  const visitingRows = [];
+  let meetingFormat = "standard";
   const agendaElement = { id: agendaElementId, key: "announcements", label: "Fixture announcement block",
     resolution_kind: "text", sort_order: 10, repeatable: false, max_slots: null };
   let rabnmPlan = null;
@@ -417,6 +421,8 @@ test("Start serves public announcements and account routes", async (t) => {
     }
     if (url.pathname === "/rest/v1/meeting_planned_elements" && url.searchParams.get("meeting_id") === `eq.${editableId}`) {
       res.end(JSON.stringify([
+        { id: "fixture-visiting-authorities", element_id: "fixture-visiting", sort_order: -5, slot_count: null,
+          meeting_elements: { key: "visiting_authorities", label: "Visiting authorities", resolution_kind: "free_text" } },
         { id: "fixture-agenda-role", element_id: "fixture-role", sort_order: 0, slot_count: null,
           meeting_elements: { key: "opening_prayer", label: "Opening Prayer", resolution_kind: "person_role", repeatable: false, max_slots: null } },
         { id: "fixture-agenda-hymn", element_id: "fixture-hymn", sort_order: 10, slot_count: null,
@@ -550,6 +556,29 @@ test("Start serves public announcements and account routes", async (t) => {
     }
     if (url.pathname === "/rest/v1/meeting_type_members" && url.searchParams.has("callings.active")) {
       res.end(JSON.stringify([{ callings: { current_holder_id: historyPersonId } }]));
+      return;
+    }
+    if (url.pathname === "/rest/v1/sacrament_visiting_authorities" && url.searchParams.get("meeting_id") === `eq.${editableId}`) {
+      res.end(JSON.stringify(visitingRows));
+      return;
+    }
+    if (url.pathname === "/rest/v1/sacrament_planning" && url.searchParams.get("meeting_id") === `eq.${editableId}`) {
+      res.end(JSON.stringify([{ special_format: meetingFormat, ready_for_public: false }]));
+      return;
+    }
+    if (url.pathname === "/rest/v1/rpc/apply_sacrament_meeting_format" || url.pathname === "/rest/v1/rpc/change_sacrament_visitor") {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const body = JSON.parse(Buffer.concat(chunks).toString());
+      if (url.pathname.endsWith("apply_sacrament_meeting_format")) {
+        formatWrites.push(body);
+        meetingFormat = body.p_format;
+      } else {
+        visitorWrites.push(body);
+        if (body.p_action === "add") visitingRows.push({ id: crypto.randomUUID(), person_id: body.p_person_id, guest_name: body.p_guest_name });
+        if (body.p_action === "remove") visitingRows.splice(visitingRows.findIndex(({ id }) => id === body.p_visitor_id), 1);
+      }
+      res.end("null");
       return;
     }
     if ([
@@ -1449,6 +1478,36 @@ test("Start serves public announcements and account routes", async (t) => {
       { p_action: "add", p_type_id: agendaTypeId, p_format: "primary_program", p_element_id: agendaElementId },
     ]);
     canAdminTemplates = false;
+
+    const applyMeetingFormat = (id, format) => {
+      const form = new FormData();
+      form.set("meeting_id", id);
+      form.set("special_format", format);
+      return rpc("saveSacramentMeetingFormat", form);
+    };
+    const changeVisitor = (id, edit) => rpc("changeSacramentVisitor", { id, edit });
+    const guest = { action: "add", value: { personId: null, guestName: "  Fixture visiting guest  " } };
+    canPlan = false;
+    assert.match(await (await applyMeetingFormat(editableId, "primary_program")).text(), /can’t edit/);
+    assert.match(await (await changeVisitor(editableId, guest)).text(), /can’t edit/);
+    canPlan = true;
+    assert.match(await (await applyMeetingFormat(programId, "primary_program")).text(), /can’t edit/);
+    assert.match(await (await changeVisitor(programId, guest)).text(), /can’t edit/);
+    assert.match(await (await changeVisitor(editableId, {
+      action: "add", value: { personId: historyPersonId, guestName: "Two identities" },
+    })).text(), /Choose one person/);
+    assert.equal(formatWrites.length, 0);
+    assert.equal(visitorWrites.length, 0);
+    assert.match(await (await applyMeetingFormat(editableId, "primary_program")).text(), /success/);
+    assert.deepEqual(formatWrites, [{ p_meeting_id: editableId, p_format: "primary_program" }]);
+    assert.match(await (await changeVisitor(editableId, guest)).text(), /success/);
+    const planWithGuest = await (await openMeetingTool(`meetings/${editableId}/planning`)).text();
+    assert.match(planWithGuest, /value="primary_program" selected=""/);
+    assert.match(planWithGuest, /Fixture visiting guest/);
+    assert.match(await (await changeVisitor(editableId, {
+      action: "remove", visitorId: visitingRows[0].id, expected: { personId: null, guestName: "Fixture visiting guest" },
+    })).text(), /success/);
+    assert.doesNotMatch(await (await openMeetingTool(`meetings/${editableId}/planning`)).text(), /Fixture visiting guest/);
 
     const historyPage = (suffix = "") => app.fetch(new Request(`http://localhost/speaker-prayer-history${suffix}`, { headers: { Cookie: cookie } }));
     const historyChange = (fields) => rpc("changeAssignmentHistory", fields);

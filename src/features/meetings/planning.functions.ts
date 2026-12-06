@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { readPrivateMeeting } from "./private-meeting.server";
+import { isMeetingId, readPrivateMeeting } from "./private-meeting.server";
 import { editableAgendaFields } from "@/lib/data/agenda-form-fields";
 import { writeAgendaGrid } from "@/lib/data/agenda-grid-write";
 import { readSacramentAgenda } from "./sacrament-agenda.server";
@@ -12,6 +12,8 @@ import { writeProgramSpeaker } from "@/lib/data/program-speaker-write";
 import { readSacramentPlanningData } from "@/lib/data/sacrament-planning-read";
 import { readSacramentProgramItems } from "@/lib/data/sacrament-program-read";
 import { resolveProgramItems } from "@/lib/data/sacrament-program-shared";
+import { normalizeVisitingIdentity, type VisitorIdentity } from "./visitor-identity";
+import { isTemplateFormat } from "./template.shared";
 import { hasFeature } from "@/lib/supabase/session-user";
 
 const uuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
@@ -63,6 +65,7 @@ export const getMeetingPlanning = createServerFn({ method: "GET" })
       meeting,
       canConduct,
       canManageRabnm,
+      specialFormat: planning.planning?.special_format ?? "standard",
       readyForPublic: planning.planning?.ready_for_public ?? false,
       program,
       agenda,
@@ -74,6 +77,54 @@ function readPlanningForm(form: FormData) {
   if (!(form instanceof FormData)) throw new Error("Expected a planning form.");
   return { form, id: readMeetingId(form.get("meeting_id")) };
 }
+
+export const saveSacramentMeetingFormat = createServerFn({ method: "POST" })
+  .validator((form: FormData) => {
+    const { id, form: fields } = readPlanningForm(form);
+    const format = fields.get("special_format");
+    if (!isTemplateFormat(format)) throw new Error("Choose a valid meeting format.");
+    return { id, format };
+  })
+  .handler(async ({ data: { id, format } }) => {
+    const context = await planningContext(id);
+    if (context.status !== "ready") return { error: "You can’t edit this meeting." };
+    const { error } = await context.supabase.rpc("apply_sacrament_meeting_format", { p_meeting_id: id, p_format: format });
+    return error ? { error: error.message } : { success: true };
+  });
+
+type VisitorEdit =
+  | { action: "add"; value: VisitorIdentity }
+  | { action: "edit"; visitorId: string; expected: VisitorIdentity; value: VisitorIdentity }
+  | { action: "remove"; visitorId: string; expected: VisitorIdentity };
+
+function isVisitorIdentity(input: VisitorIdentity) {
+  return input && (input.personId === null || isMeetingId(input.personId)) &&
+    (input.guestName === null || (typeof input.guestName === "string" && input.guestName.length <= 200));
+}
+
+export const changeSacramentVisitor = createServerFn({ method: "POST" })
+  .validator((input: { id: string; edit: VisitorEdit }) => {
+    if (!isMeetingId(input?.id) || !input.edit) throw new Error("Invalid visitor.");
+    const { edit } = input;
+    if (edit.action === "add" && isVisitorIdentity(edit.value)) return input;
+    if (edit.action === "edit" && isMeetingId(edit.visitorId) && isVisitorIdentity(edit.expected) && isVisitorIdentity(edit.value)) return input;
+    if (edit.action === "remove" && isMeetingId(edit.visitorId) && isVisitorIdentity(edit.expected)) return input;
+    throw new Error("Invalid visitor.");
+  })
+  .handler(async ({ data: { id, edit } }) => {
+    const context = await planningContext(id);
+    if (context.status !== "ready") return { error: "You can’t edit this meeting." };
+    const value = edit.action === "remove" ? null : normalizeVisitingIdentity(edit.value);
+    if (edit.action !== "remove" && !value) return { error: "Choose one person or enter a guest name." };
+    const { error } = await context.supabase.rpc("change_sacrament_visitor", {
+      p_meeting_id: id, p_action: edit.action,
+      ...(edit.action !== "add" && {
+        p_visitor_id: edit.visitorId, p_expected_person_id: edit.expected.personId, p_expected_guest_name: edit.expected.guestName,
+      }),
+      ...(value && { p_person_id: value.personId, p_guest_name: value.guestName }),
+    });
+    return error ? { error: error.message } : { success: true };
+  });
 
 export const saveMeetingPublication = createServerFn({ method: "POST" })
   .validator((form: FormData) => {
