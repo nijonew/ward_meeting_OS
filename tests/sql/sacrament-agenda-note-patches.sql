@@ -20,6 +20,7 @@ grant usage on schema public to authenticated;
 grant select,insert,update,delete on all tables in schema public to authenticated;
 
 \ir ../../144_sacrament_agenda_note_patches.sql
+\ir ../../148_sacrament_agenda_note_conflicts.sql
 
 set role authenticated;
 do $test$
@@ -37,12 +38,12 @@ begin
   insert into meeting_element_notes(meeting_id,element_key,person_id,text_value)
     values(meeting,'devotional',person,'Original note');
   begin
-    perform patch_sacrament_agenda_notes(meeting,'[{"element_key":"devotional","text_value":"New note"}]');
+    perform patch_sacrament_agenda_notes(meeting,'[{"element_key":"devotional","text_value":"New note","expected_text_value":"Original note"}]');
     raise exception 'Missing planning grant accepted';
   exception when insufficient_privilege then null;
   end;
   perform set_config('fixture.grant','sacrament_planning',true);
-  perform patch_sacrament_agenda_notes(meeting,'[{"element_key":"devotional","text_value":"New note"}]');
+  perform patch_sacrament_agenda_notes(meeting,'[{"element_key":"devotional","text_value":"New note","expected_text_value":"Original note"}]');
   if (select person_id from meeting_element_notes where meeting_id=meeting) is distinct from person
     or (select text_value from meeting_element_notes where meeting_id=meeting) is distinct from 'New note' then
     raise exception 'Changing text altered the assigned person';
@@ -54,6 +55,13 @@ begin
     ]');
     raise exception 'Unlisted field was accepted';
   exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform patch_sacrament_agenda_notes(meeting,'[
+      {"element_key":"devotional","text_value":"Overwritten note","expected_text_value":"Original note"}
+    ]');
+    raise exception 'Stale agenda note was accepted';
+  exception when serialization_failure then null;
   end;
   perform patch_sacrament_agenda_notes(meeting,'[{"element_key":"devotional","person_id":null}]');
   if (select text_value from meeting_element_notes where meeting_id=meeting) is distinct from 'New note'

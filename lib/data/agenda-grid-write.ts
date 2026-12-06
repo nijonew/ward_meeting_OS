@@ -189,12 +189,20 @@ export async function writeAgendaGrid(
   if (notes.size > 0) {
     const { error } = await supabase.rpc("patch_sacrament_agenda_notes", {
       p_meeting_id: meetingId,
-      p_changes: Array.from(notes, ([key, entry]) => ({
-        element_key: key,
-        ...(entry.person !== undefined && { person_id: entry.person || null }),
-        ...(entry.text !== undefined && { text_value: entry.text || null }),
-      })),
+      p_changes: Array.from(notes, ([key, entry]) => {
+        const prefix = `note${FIELD_SEPARATOR}${key}${FIELD_SEPARATOR}`;
+        const expectedPerson = baseline.get(`${prefix}person`);
+        const expectedText = baseline.get(`${prefix}text`);
+        return {
+          element_key: key,
+          ...(entry.person !== undefined && { person_id: entry.person || null }),
+          ...(entry.text !== undefined && { text_value: entry.text || null }),
+          ...(expectedPerson !== undefined && { expected_person_id: expectedPerson || null }),
+          ...(expectedText !== undefined && { expected_text_value: expectedText || null }),
+        };
+      }),
     });
+    if (error?.code === "40001") return { error: error.message, conflict: true };
     if (error) return { error: error.message };
   }
 

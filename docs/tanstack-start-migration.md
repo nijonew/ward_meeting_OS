@@ -114,3 +114,5 @@ Apply `145_sacrament_agenda_role_patches.sql` before deploying the Sacrament age
 Apply `146_apply_meeting_cancellations_on_insert.sql` so new meetings start cancelled when they fall inside a saved cancellation window. The database applies the same window priority as the daily job and preserves any cancellation supplied with the new meeting.
 
 Apply `147_reminder_edit_revisions.sql` before deploying the reminder editor. An edit uses the revision loaded with the form. If another save or an admin update changes the reminder first, the editor keeps the draft and asks the user to reload.
+
+Apply `148_sacrament_agenda_note_conflicts.sql` to check the original value of each edited agenda note field inside the save transaction. If another editor changed that field first, the draft stays open and the editor offers to reload.

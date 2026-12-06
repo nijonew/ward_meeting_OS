@@ -1104,7 +1104,9 @@ test("Start serves public announcements and account routes", async (t) => {
       for await (const chunk of req) chunks.push(chunk);
       const { p_meeting_id, p_changes } = JSON.parse(Buffer.concat(chunks).toString());
       assert.equal(p_meeting_id, editableId);
-      assert.deepEqual(p_changes, [{ element_key: "devotional", text_value: "Fixture revised agenda note" }]);
+      assert.deepEqual(p_changes, [{
+        element_key: "devotional", text_value: "Fixture revised agenda note", expected_text_value: sacramentDevotional,
+      }]);
       sacramentDevotional = p_changes[0].text_value;
       res.end("null");
       return;
