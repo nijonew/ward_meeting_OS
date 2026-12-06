@@ -36,6 +36,22 @@ async function readCollaborativeAccess(id: string) {
   };
 }
 
+async function readPreviousMinutes(access: Extract<Awaited<ReturnType<typeof readCollaborativeAccess>>, { status: "ready" }>) {
+  const { supabase, meeting, bishopric } = access;
+  const { data: previous, error } = await supabase.from("meetings").select("id, date")
+    .eq("meeting_type_id", meeting.typeId).lt("date", meeting.date)
+    .order("date", { ascending: false }).limit(1).maybeSingle();
+  if (error) throw error;
+  if (!previous) return null;
+
+  const { data, error: notesError } = await (bishopric
+    ? supabase.from("bishopric_minutes").select("text:minutes_body")
+    : supabase.from("council_notes").select("text:notes"))
+    .eq("meeting_id", previous.id).maybeSingle();
+  if (notesError) throw notesError;
+  return data?.text ? { date: previous.date, text: data.text } : null;
+}
+
 export const getCollaborativeMeeting = createServerFn({ method: "GET" })
   .validator((id: string) => isMeetingId(id) ? id : null)
   .handler(async ({ data: id }) => {
@@ -56,7 +72,7 @@ export const getCollaborativeMeeting = createServerFn({ method: "GET" })
       ? agendaTable.select("id, title, body, status, notes")
       : agendaTable.select("id, title, body, status"))
       .eq("meeting_id", id).order("sort_order").order("created_at").order("id");
-    const [agenda, notes, actionItems, assignees, past] = await Promise.all([
+    const [agenda, notes, actionItems, assignees, past, previousMinutes] = await Promise.all([
       agendaRequest,
       !canReadNotes ? null : bishopric
         ? supabase.from("bishopric_minutes").select("notes:minutes_body, next_meeting_date").eq("meeting_id", id).maybeSingle()
@@ -69,6 +85,7 @@ export const getCollaborativeMeeting = createServerFn({ method: "GET" })
       canManageAgenda ? supabase.from("agenda_items").select("id,title,meetings!inner(date)")
         .eq("meetings.meeting_type_id", meeting.typeId).lt("meetings.date", meeting.date)
         .order("meetings(date)", { ascending: false }).order("id").limit(30) : null,
+      canReadNotes ? readPreviousMinutes(access) : null,
     ]);
     if (agenda.error || notes?.error || actionItems?.error || past?.error) throw new Error("Could not load this meeting’s agenda.");
 
@@ -86,6 +103,7 @@ export const getCollaborativeMeeting = createServerFn({ method: "GET" })
       bishopric,
       agenda: agenda.data.map((item) => ({ ...item, notes: canReadNotes && "notes" in item ? item.notes : null })),
       notes: notes?.data ?? null,
+      previousMinutes,
       actionItems: actionItems?.data.map(({ assignee, ...item }) => ({
         ...item, assignee: (Array.isArray(assignee) ? assignee[0]?.name : (assignee as { name?: string } | null)?.name) ?? null,
       })) ?? [],

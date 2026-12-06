@@ -381,6 +381,10 @@ test("Start serves public announcements and account routes", async (t) => {
       return;
     }
     if (url.pathname === "/rest/v1/meetings") {
+      if (url.searchParams.get("select") === "id,date" && url.searchParams.get("date")?.startsWith("lt.")) {
+        res.end(JSON.stringify([{ id: priorAgendaId, date: "2026-11-29" }]));
+        return;
+      }
       if (url.searchParams.get("meeting_type_id") === "eq.fixture-history-type") {
         res.end(JSON.stringify(includeArchivedHistory ? [{ id: programId, date: "2026-12-06" }] : []));
         return;
@@ -733,6 +737,10 @@ test("Start serves public announcements and account routes", async (t) => {
       return;
     }
     if (url.pathname === "/rest/v1/council_notes") {
+      if (url.searchParams.get("meeting_id") === `eq.${priorAgendaId}`) {
+        res.end(JSON.stringify([{ text: "Fixture prior council minutes" }]));
+        return;
+      }
       res.end(JSON.stringify([{ notes: "Fixture council notes", next_meeting_date: "2026-12-13" }]));
       return;
     }
@@ -1130,7 +1138,7 @@ test("Start serves public announcements and account routes", async (t) => {
     const councilView = await app.fetch(new Request(`${councilUrl}/archived`, { headers: { Cookie: cookie } }));
     const councilHtml = await councilView.text();
     assert.match(councilHtml, /Fixture council agenda/);
-    assert.doesNotMatch(councilHtml, /Fixture council notes|Fixture discussion notes/);
+    assert.doesNotMatch(councilHtml, /Fixture council notes|Fixture discussion notes|Fixture prior council minutes/);
     assert.ok(!requests.some(({ url }) => url.pathname === "/rest/v1/council_notes"));
 
     const dashboardUrl = "http://localhost/dashboard";
@@ -1645,6 +1653,7 @@ test("Start serves public announcements and account routes", async (t) => {
     canEditCouncilAgenda = true;
     const agendaPlanning = await (await openMeetingTool(`meetings/${councilId}/planning`)).text();
     assert.match(agendaPlanning, /Fixture earlier agenda/);
+    assert.match(agendaPlanning, /Fixture prior council minutes/);
     assert.match(agendaPlanning, /Copy to this agenda/);
     assert.equal((await carryAgendaItem()).status, 200);
     assert.deepEqual(agendaStructureEdits, [{

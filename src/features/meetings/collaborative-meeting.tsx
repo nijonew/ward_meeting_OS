@@ -123,6 +123,13 @@ export function CollaborativeMeeting({ id, planning = false }: { id: string; pla
       {data.canPlan && meeting.stage !== "archived" && !planning && (
         <Link className="underline" to="/meetings/$id/planning" params={{ id }}>Planning</Link>
       )}
+      {data.previousMinutes && (
+        <section className="grid gap-2">
+          <h2 className="font-display text-xl">Previous meeting minutes</h2>
+          <p>{formatAnnouncementDate(data.previousMinutes.date)}</p>
+          <p className="whitespace-pre-wrap">{data.previousMinutes.text}</p>
+        </section>
+      )}
       <section className="grid gap-2">
         <h2 className="font-display text-xl">Agenda items</h2>
         <Link className="w-fit underline" to="/submit/agenda-item">Submit an agenda item</Link>
