@@ -35,10 +35,12 @@ export function ImageUploadField({
   name,
   label = "Image (optional)",
   existingUrl,
+  accept = "image/*",
 }: {
   name: string;
   label?: string;
   existingUrl?: string | null;
+  accept?: string;
 }) {
   const [fileName, setFileName] = useState<string | null>(null);
 
@@ -63,7 +65,7 @@ export function ImageUploadField({
       <input
         type="file"
         name={name}
-        accept="image/*"
+        accept={accept}
         className="sr-only"
         onChange={(e) => setFileName(e.target.files?.[0]?.name ?? null)}
       />

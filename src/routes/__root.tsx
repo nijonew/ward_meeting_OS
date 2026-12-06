@@ -1,6 +1,7 @@
 import { useMutation, useSuspenseQuery, type QueryClient } from "@tanstack/react-query";
 import { HeadContent, Link, Outlet, Scripts, useRouter, createRootRouteWithContext } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { FeedbackWidget } from "../features/feedback/feedback-widget";
 import styles from "../styles.css?url";
 import { getSiteDetails } from "../site.functions";
 import { signOut } from "../features/auth/session.functions";
@@ -66,6 +67,7 @@ function SiteLayout() {
       </header>
       {logout.isError && <p role="alert">Could not sign out. Try again.</p>}
       <Outlet />
+      {signedIn && <FeedbackWidget />}
     </main>
   );
 }

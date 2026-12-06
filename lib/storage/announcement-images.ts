@@ -15,8 +15,8 @@ export async function removeAnnouncementImage(supabase: SupabaseClient, imageUrl
 export async function removeUploadedImage(storage: ReturnType<SupabaseClient["storage"]["from"]>, path: string) {
   try {
     const { error } = await storage.remove([path]);
-    if (error) console.error("Could not clean up announcement image.", error.message);
+    if (error) console.error("Could not clean up uploaded image.", error.message);
   } catch (error) {
-    console.error("Could not clean up announcement image.", error);
+    console.error("Could not clean up uploaded image.", error);
   }
 }

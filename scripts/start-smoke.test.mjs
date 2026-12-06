@@ -123,6 +123,9 @@ test("Start serves public announcements and account routes", async (t) => {
   let rejectAnnouncementWrite = false;
   const announcementStorage = [];
   const archiveAttempts = [];
+  const feedbackReports = [];
+  const feedbackImages = new Set();
+  let failFeedbackInsert = false;
   let placementRuns = 0;
   let failPlacement = false;
   let archiveRows = [];
@@ -190,6 +193,33 @@ test("Start serves public announcements and account routes", async (t) => {
     }
     if (url.pathname === "/rest/v1/ward_settings") {
       res.end(JSON.stringify([{ ward_name: "Fixture" }]));
+      return;
+    }
+    if (url.pathname.startsWith("/storage/v1/object/feedback-images")) {
+      if (req.method === "POST") {
+        req.resume();
+        const path = url.pathname.split("/").at(-1);
+        feedbackImages.add(path);
+        res.end(JSON.stringify({ Key: `feedback-images/${path}` }));
+        return;
+      }
+      if (req.method === "DELETE") {
+        const chunks = [];
+        for await (const chunk of req) chunks.push(chunk);
+        for (const path of JSON.parse(Buffer.concat(chunks).toString()).prefixes) feedbackImages.delete(path);
+        res.end("[]");
+        return;
+      }
+    }
+    if (url.pathname === "/rest/v1/feedback" && req.method === "POST") {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      if (failFeedbackInsert) {
+        res.writeHead(500).end(JSON.stringify({ code: "XX000", message: "Fixture feedback insert failure" }));
+        return;
+      }
+      feedbackReports.push(JSON.parse(Buffer.concat(chunks).toString()));
+      res.writeHead(201).end();
       return;
     }
     if (url.pathname.startsWith("/storage/v1/object/announcement-images")) {
@@ -1240,14 +1270,44 @@ test("Start serves public announcements and account routes", async (t) => {
     councilStage = "planning";
     councilFeature = "ward_council_viewing";
 
-    const rpc = (name, body) => {
+    const rpc = (name, body, signedIn = true) => {
       const [, id] = manifest.match(new RegExp(`"([a-f0-9]+)": \\{\\s*functionName: "${name}_createServerFn_handler"`));
-      const headers = { Cookie: cookie, "x-tsr-serverFn": "true", Origin: "http://localhost" };
+      const headers = { ...(signedIn ? { Cookie: cookie } : {}), "x-tsr-serverFn": "true", Origin: "http://localhost" };
       if (!(body instanceof FormData)) headers["Content-Type"] = "application/json";
       return app.fetch(new Request(`http://localhost/_serverFn/${id}`, {
         method: "POST", headers, body: body instanceof FormData ? body : JSON.stringify(toJSON({ data: body })),
       }));
     };
+    const openFeedbackPage = (signedIn) => app.fetch(new Request("http://localhost/announcements/public", {
+      headers: signedIn ? { Cookie: cookie } : {},
+    }));
+    assert.match(await (await openFeedbackPage(true)).text(), /Send feedback/);
+    assert.doesNotMatch(await (await openFeedbackPage(false)).text(), /Send feedback/);
+    const feedbackForm = (imageType) => {
+      const form = new FormData();
+      form.set("type", "bug");
+      form.set("body", "  Fixture report  ");
+      form.set("page_path", "/announcements/public");
+      form.set("submitted_by_name", "Impersonated user");
+      if (imageType) form.set("image", new File([new Uint8Array([137, 80, 78, 71])], "fixture.png", { type: imageType }));
+      return form;
+    };
+    assert.match(await (await rpc("submitFeedback", feedbackForm(), false)).text(), /Sign in to send feedback/);
+    assert.match(await (await rpc("submitFeedback", feedbackForm("image/svg+xml"))).text(), /Choose a PNG/);
+    assert.equal(feedbackReports.length, 0);
+    assert.equal(feedbackImages.size, 0);
+    assert.match(await (await rpc("submitFeedback", feedbackForm("image/png"))).text(), /success/);
+    const [feedbackFile] = feedbackImages;
+    assert.equal(feedbackReports[0].body, "Fixture report");
+    assert.equal(feedbackReports[0].page_path, "/announcements/public");
+    assert.notEqual(feedbackReports[0].submitted_by_name, "Impersonated user");
+    assert.equal(feedbackReports[0].image_url,
+      `${process.env.SUPABASE_URL}/storage/v1/object/public/feedback-images/${feedbackFile}`);
+    failFeedbackInsert = true;
+    assert.match(await (await rpc("submitFeedback", feedbackForm("image/png"))).text(), /Could not send feedback/);
+    assert.deepEqual([...feedbackImages], [feedbackFile]);
+    failFeedbackInsert = false;
+
     const openYouth = (suffix, signedIn = true) => app.fetch(new Request(`http://localhost/youth-activities${suffix}`, {
       headers: signedIn ? { Cookie: cookie } : {},
     }));
