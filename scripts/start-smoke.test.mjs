@@ -413,6 +413,7 @@ test("Start serves public announcements and account routes", async (t) => {
   let savedReview = [];
   const agendaStructureEdits = [];
   let sacramentPrayerAssignment = null;
+  let meetingPublished = false;
   let sacramentDevotional = "Fixture original agenda note";
   let councilAgendaNote = "Fixture private devotional notes";
   let canEditCouncilAgenda = false;
@@ -1041,8 +1042,18 @@ test("Start serves public announcements and account routes", async (t) => {
       res.end(JSON.stringify(visitingRows));
       return;
     }
+    if (url.pathname === "/rest/v1/sacrament_planning" && req.method === "POST" && url.searchParams.has("on_conflict")) {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const values = JSON.parse(Buffer.concat(chunks).toString());
+      assert.equal(values.meeting_id, editableId);
+      assert.equal(typeof values.ready_for_public, "boolean");
+      meetingPublished = values.ready_for_public;
+      res.writeHead(204).end();
+      return;
+    }
     if (url.pathname === "/rest/v1/sacrament_planning" && url.searchParams.get("meeting_id") === `eq.${editableId}`) {
-      res.end(JSON.stringify([{ special_format: meetingFormat, ready_for_public: false }]));
+      res.end(JSON.stringify([{ special_format: meetingFormat, ready_for_public: meetingPublished }]));
       return;
     }
     if (url.pathname === "/rest/v1/rpc/apply_sacrament_meeting_format" || url.pathname === "/rest/v1/rpc/change_sacrament_visitor") {
@@ -1646,6 +1657,7 @@ test("Start serves public announcements and account routes", async (t) => {
     assert.ok(!requests.some(({ url }) => url.pathname === "/rest/v1/sacrament_music"));
 
     const preview = await app.fetch(new Request(archivedProgramUrl, { headers: { Cookie: cookie } }));
+    assert.match(preview.headers.get("Cache-Control") ?? "", /(?:^|,\s*)no-store(?:,|$)/i);
     assert.equal(preview.status, 200);
     assert.match(await preview.text(), /Fixture Sacrament Meeting/);
     const musicRequest = requests.find(({ url }) => url.pathname === "/rest/v1/sacrament_music");
@@ -1814,6 +1826,16 @@ test("Start serves public announcements and account routes", async (t) => {
     assert.match(await (await rpc("submitFeedback", feedbackForm("image/png"))).text(), /Could not send feedback/);
     assert.deepEqual([...feedbackImages], [feedbackFile]);
     failFeedbackInsert = false;
+
+    const publication = new FormData();
+    publication.set("meeting_id", editableId);
+    publication.set("ready_for_public", "on");
+    assert.match(await (await rpc("saveMeetingPublication", publication)).text(), /success/);
+    const publishedPlanning = await app.fetch(new Request(planningUrl, { headers: { Cookie: cookie } }));
+    assert.match(await publishedPlanning.text(), /<input[^>]*type="checkbox"[^>]*name="ready_for_public"[^>]*checked/);
+    publication.delete("ready_for_public");
+    assert.match(await (await rpc("saveMeetingPublication", publication)).text(), /success/);
+    assert.equal(meetingPublished, false);
 
     const changeDevotionalText = new FormData();
     changeDevotionalText.set("meeting_id", editableId);

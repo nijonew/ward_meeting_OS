@@ -221,7 +221,7 @@ function PlanningPage() {
       )}
       <PlanningForm id={id} tables={["sacrament_planning"]} save={(form) => saveMeetingPublication({ data: form })}>
         <label className="flex items-center gap-2">
-          <input type="checkbox" name="ready_for_public" defaultChecked={data.readyForPublic} />
+          <input key={String(data.readyForPublic)} type="checkbox" name="ready_for_public" defaultChecked={data.readyForPublic} />
           Ready for public viewing
         </label>
       </PlanningForm>
