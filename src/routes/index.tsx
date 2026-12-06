@@ -1,31 +1,26 @@
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { sessionQuery } from "../features/auth/session.queries";
-import { homeProgramQuery } from "../features/meetings/meeting.queries";
+import { getHomePage } from "../features/meetings/home-page.functions";
+import { homePageKey } from "../features/meetings/meeting-cache";
 
-import { getHomeNavigation } from "../features/meetings/home-navigation.functions";
-
-const homeNavigationQuery = queryOptions({
-  queryKey: ["home", "navigation"],
-  queryFn: () => getHomeNavigation(),
+const homePageQuery = queryOptions({
+  queryKey: homePageKey,
+  queryFn: () => getHomePage(),
 });
 
 const tileClass = "rounded border border-rule bg-surface p-4 font-display font-semibold";
 
 export const Route = createFileRoute("/")({
   loader: async ({ context }) => {
-    await Promise.all([
-      context.queryClient.fetchQuery(homeProgramQuery),
-      context.queryClient.fetchQuery(homeNavigationQuery),
-    ]);
+    await context.queryClient.fetchQuery(homePageQuery);
   },
   component: Home,
 });
 
 function Home() {
-  const { data: programId } = useSuspenseQuery(homeProgramQuery);
   const { data: { signedIn } } = useSuspenseQuery(sessionQuery);
-  const { data: navigation } = useSuspenseQuery(homeNavigationQuery);
+  const { data: { programId, ...navigation } } = useSuspenseQuery(homePageQuery);
   return (
     <>
       {signedIn && (

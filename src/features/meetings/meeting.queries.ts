@@ -2,9 +2,9 @@ import { queryOptions } from "@tanstack/react-query";
 import { getCollaborativeMeeting } from "./collaborative.functions";
 import { getConductingScript } from "./conducting.functions";
 import { getMeetingPlanning } from "./planning.functions";
-import { getHomePublicProgram, getPublicProgram } from "./public-program.functions";
+import { getPublicProgram } from "./public-program.functions";
 
-import { homePublicProgramKey, meetingKey } from "./meeting-cache";
+import { meetingKey } from "./meeting-cache";
 
 export { meetingDashboardKey, meetingKey } from "./meeting-cache";
 
@@ -44,10 +44,3 @@ export function publicProgramQuery(id: string) {
     refetchOnMount: false,
   });
 }
-
-export const homeProgramQuery = queryOptions({
-  queryKey: homePublicProgramKey,
-  queryFn: () => getHomePublicProgram(),
-  staleTime: 0,
-  refetchOnMount: false,
-});

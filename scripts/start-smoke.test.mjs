@@ -55,7 +55,7 @@ test("admin table edits invalidate dependent application views", async () => {
 
 test("meeting generation and cancellation windows refresh the affected schedules", async () => {
   const groups = [
-    ["meeting_type_slugs", "sacrament-meeting", [["meeting-dashboard"], ["meetings", "meeting", "public-program"], ["home", "public-program"]]],
+    ["meeting_type_slugs", "sacrament-meeting", [["meeting-dashboard"], ["meetings", "meeting", "public-program"], ["home"]]],
     ["cancel_youth_activities", "on", [["youth-activity-view", "upcoming", true], ["class-activity-grid", "Deacons"], ["scheduled-events", "upcoming"]]],
     ["cancel_second_hour_classes", "on", [["teaching-schedules", "youth"], ["teaching-grid", "youth"]]],
   ];
@@ -1449,7 +1449,10 @@ test("Start serves public announcements and account routes", async (t) => {
     assert.match(publicHome, /href="\/announcements\/public"/);
     assert.doesNotMatch(publicHome, /href="\/ym-yw-lessons"|href="\/announcements"/);
     const openMemberHome = () => app.fetch(new Request(homeUrl, { headers: { Cookie: cookie } }));
+    const beforeMemberHome = requests.length;
     const memberHome = await (await openMemberHome()).text();
+    assert.equal(requests.slice(beforeMemberHome).filter(({ url }) => url.pathname === "/rest/v1/profiles").length, 1);
+    assert.equal(requests.slice(beforeMemberHome).filter(({ url }) => url.pathname === "/rest/v1/people" && url.searchParams.has("profile_id")).length, 1);
     assert.match(memberHome, /href="\/ym-yw-lessons"/);
     assert.match(memberHome, /href="\/youth-activities\?readonly=1"/);
     assert.doesNotMatch(memberHome, /href="\/announcements"/);

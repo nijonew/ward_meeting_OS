@@ -2,7 +2,7 @@ import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { AdminTableEditor } from "@/components/admin/AdminTableEditor";
 import { invalidateAnnouncementViews } from "@/src/features/announcements/announcement-cache";
-import { invalidateAgendaViews, invalidateMeetingSchedule } from "@/src/features/meetings/meeting-cache";
+import { homePageKey, invalidateAgendaViews, invalidateMeetingSchedule } from "@/src/features/meetings/meeting-cache";
 import { reminderKey } from "@/src/features/reminders/reminder-cache";
 import { readAdminGridRows, writeAdminGridRow, type AdminGridRequest } from "./admin-grid.functions";
 import { invalidateAdminTableViews } from "./admin-grid-cache";
@@ -31,7 +31,7 @@ export function AdminGrid({ table, workspace }: AdminGridRequest) {
         if (table === "people" || table === "callings") void client.invalidateQueries({ queryKey: peopleAdminKey });
         if (table === "calling_features") void client.invalidateQueries();
         if (table === "callings") void client.invalidateQueries({ queryKey: callingGrantKey });
-        if (table === "people" || table === "callings") void client.invalidateQueries({ queryKey: ["home", "navigation"] });
+        if (table === "people" || table === "callings") void client.invalidateQueries({ queryKey: homePageKey });
         if (table === "reminders" || table === "callings") void client.invalidateQueries({ queryKey: reminderKey });
         if (table === "meetings") void invalidateMeetingSchedule(client);
         if (table === "youth_activities") void invalidateYouthActivitySchedule(client);

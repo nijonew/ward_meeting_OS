@@ -7,13 +7,13 @@ export const meetingDashboardKey = ["meeting-dashboard"] as const;
 export const meetingsKey = ["meetings"] as const;
 export const meetingKey = (id: string) => [...meetingsKey, id] as const;
 
-export const homePublicProgramKey = ["home", "public-program"] as const;
+export const homePageKey = ["home"] as const;
 
 export async function invalidateMeetingSchedule(client: QueryClient, meetingId?: string) {
   await Promise.all([
     client.invalidateQueries({ queryKey: meetingDashboardKey }),
     client.invalidateQueries({ queryKey: meetingId ? meetingKey(meetingId) : meetingsKey }),
-    client.invalidateQueries({ queryKey: homePublicProgramKey }),
+    client.invalidateQueries({ queryKey: homePageKey }),
     client.invalidateQueries({ queryKey: ["calendar"] }),
   ]);
 }
