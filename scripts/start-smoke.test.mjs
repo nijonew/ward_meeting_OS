@@ -524,8 +524,11 @@ test("Start serves public announcements and account routes", async (t) => {
       if (req.method === "DELETE") {
         const chunks = [];
         for await (const chunk of req) chunks.push(chunk);
-        for (const path of JSON.parse(Buffer.concat(chunks).toString()).prefixes) {
-          announcementStorage.push({ operation: "remove", path });
+        const { prefixes } = JSON.parse(Buffer.concat(chunks).toString());
+        for (const path of prefixes) announcementStorage.push({ operation: "remove", path });
+        if (prefixes.includes("cleanup-unavailable.png")) {
+          res.writeHead(503).end(JSON.stringify({ message: "Fixture storage unavailable" }));
+          return;
         }
         res.end("[]");
         return;
@@ -2639,6 +2642,18 @@ test("Start serves public announcements and account routes", async (t) => {
       { operation: "remove", path: "expired.png" }, { operation: "remove", path: "retry.png" },
     ]);
     assert.deepEqual(await (await callCron("Bearer fixture-cron-secret")).json(), { ok: true, archived: 0, callingChangesPlaced: 0 });
+    const cleanupFailureOffset = announcementStorage.length;
+    archiveRows.push(
+      { ...lapsed, id: "sweep-cleanup-unavailable", image_url: imageUrl("cleanup-unavailable.png") },
+      { ...lapsed, id: "sweep-cleanup-available", image_url: imageUrl("cleanup-available.png") },
+    );
+    const cleanupFailure = await callCron("Bearer fixture-cron-secret");
+    assert.equal(cleanupFailure.status, 200);
+    assert.deepEqual(await cleanupFailure.json(), { ok: true, archived: 2, callingChangesPlaced: 0 });
+    assert.ok(archiveRows.slice(-2).every((row) => row.status === "archived" && row.image_url === null));
+    assert.deepEqual(announcementStorage.slice(cleanupFailureOffset).map(({ path }) => path).sort(),
+      ["cleanup-available.png", "cleanup-unavailable.png"]);
+
     failPlacement = true;
     archiveRows.push({ ...lapsed, id: "sweep-ward-business-failure", image_url: null });
     const failedPlacement = await callCron("Bearer fixture-cron-secret");
