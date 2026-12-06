@@ -19,14 +19,15 @@ export interface ScheduleRule {
   active: boolean;
 }
 
-export async function readScheduleRules(supabase: SupabaseClient): Promise<ScheduleRule[]> {
-  const { data } = await supabase
+export async function readScheduleRules(supabase: SupabaseClient, { strict = false } = {}): Promise<ScheduleRule[]> {
+  const { data, error } = await supabase
     .from("meeting_schedule_rules")
     .select(
       "id, meeting_type_id, cadence, nth_occurrence, day_of_week, anchor_nth_occurrence, anchor_day_of_week, offset_days, time_of_day, duration_minutes, active, meeting_types(slug, name)"
     )
     .order("cadence");
 
+  if (strict && error) throw new Error("Could not load meeting rules.");
   return ((data ?? []) as unknown[]).map((row) => {
     const r = row as {
       id: string;
@@ -74,18 +75,19 @@ export interface GenerateResult {
  * existing dates are skipped, not duplicated.
  */
 export async function generateScheduledMeetings(supabase: SupabaseClient, throughDateISO: string): Promise<GenerateResult | { error: string }> {
-  const rules = (await readScheduleRules(supabase)).filter((r) => r.active);
-  if (rules.length === 0) return { created: 0, skippedExisting: 0 };
-
   // Mountain Time, not the server's own UTC clock (2026-10-20 bugfix) --
   // a plain UTC "today" could shift the start of this candidate-date
   // window by a day for several hours each evening, same root cause as
   // lib/data/meetings.ts's autoArchivePastMeetings.
   const today = new Date(`${getMountainTimeNow().dateIso}T00:00:00`);
   const through = new Date(`${throughDateISO}T00:00:00`);
-  if (through < today) return { error: "The end date must be in the future." };
+  if (through < today) return { error: "The end date must be today or later." };
 
-  const { data: typeRows } = await supabase.from("meeting_types").select("id, slug");
+  const rules = (await readScheduleRules(supabase, { strict: true })).filter((rule) => rule.active);
+  if (!rules.length) return { created: 0, skippedExisting: 0 };
+
+  const { data: typeRows, error: typeError } = await supabase.from("meeting_types").select("id, slug");
+  if (typeError) return { error: "Could not load meeting types." };
   const slugById = new Map(((typeRows ?? []) as { id: string; slug: string }[]).map((t) => [t.id, t.slug]));
 
   let created = 0;
@@ -95,11 +97,12 @@ export async function generateScheduledMeetings(supabase: SupabaseClient, throug
     const candidateDates = candidateDatesForCadence(today, through, rule.cadence, rule);
     if (candidateDates.length === 0) continue;
 
-    const { data: existing } = await supabase
+    const { data: existing, error: lookupError } = await supabase
       .from("meetings")
       .select("date")
       .eq("meeting_type_id", rule.meeting_type_id)
       .in("date", candidateDates);
+    if (lookupError) return { error: "Could not check for existing meetings." };
     const existingDates = new Set(((existing ?? []) as { date: string }[]).map((m) => m.date));
 
     const toCreate = candidateDates.filter((d) => !existingDates.has(d));

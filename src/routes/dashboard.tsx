@@ -86,6 +86,7 @@ function MeetingDashboard() {
       ) : (
         <>
           <div className="flex flex-wrap gap-4">
+            {data.canManageSchedule && <Link to="/meeting-schedule" className="underline">Meeting schedule</Link>}
             {data.canCreate && <Link to="/meetings/new" className="underline">New meeting</Link>}
             {search.type && <Link to="/dashboard" search={{ ...search, type: undefined }} className="underline">Show all types</Link>}
             <Link to="/dashboard" search={{ ...search, past: search.past ? undefined : 1 }} className="underline">

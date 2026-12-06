@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as CalendarRouteImport } from './routes/calendar'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as MeetingScheduleRouteImport } from './routes/meeting-schedule'
 import { Route as AnnouncementsPublicRouteImport } from './routes/announcements.public'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AuthConfirmRouteImport } from './routes/auth.confirm'
@@ -45,6 +46,11 @@ const DashboardRoute = DashboardRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MeetingScheduleRoute = MeetingScheduleRouteImport.update({
+  id: '/meeting-schedule',
+  path: '/meeting-schedule',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AnnouncementsPublicRoute = AnnouncementsPublicRouteImport.update({
@@ -118,6 +124,7 @@ export interface FileRoutesByFullPath {
   '/calendar': typeof CalendarRoute
   '/dashboard': typeof DashboardRoute
   '/login': typeof LoginRoute
+  '/meeting-schedule': typeof MeetingScheduleRoute
   '/announcements/public': typeof AnnouncementsPublicRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/confirm': typeof AuthConfirmRoute
@@ -137,6 +144,7 @@ export interface FileRoutesByTo {
   '/calendar': typeof CalendarRoute
   '/dashboard': typeof DashboardRoute
   '/login': typeof LoginRoute
+  '/meeting-schedule': typeof MeetingScheduleRoute
   '/announcements/public': typeof AnnouncementsPublicRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/confirm': typeof AuthConfirmRoute
@@ -157,6 +165,7 @@ export interface FileRoutesById {
   '/calendar': typeof CalendarRoute
   '/dashboard': typeof DashboardRoute
   '/login': typeof LoginRoute
+  '/meeting-schedule': typeof MeetingScheduleRoute
   '/announcements/public': typeof AnnouncementsPublicRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/confirm': typeof AuthConfirmRoute
@@ -178,6 +187,7 @@ export interface FileRouteTypes {
     | '/calendar'
     | '/dashboard'
     | '/login'
+    | '/meeting-schedule'
     | '/announcements/public'
     | '/auth/callback'
     | '/auth/confirm'
@@ -197,6 +207,7 @@ export interface FileRouteTypes {
     | '/calendar'
     | '/dashboard'
     | '/login'
+    | '/meeting-schedule'
     | '/announcements/public'
     | '/auth/callback'
     | '/auth/confirm'
@@ -216,6 +227,7 @@ export interface FileRouteTypes {
     | '/calendar'
     | '/dashboard'
     | '/login'
+    | '/meeting-schedule'
     | '/announcements/public'
     | '/auth/callback'
     | '/auth/confirm'
@@ -236,6 +248,7 @@ export interface RootRouteChildren {
   CalendarRoute: typeof CalendarRoute
   DashboardRoute: typeof DashboardRoute
   LoginRoute: typeof LoginRoute
+  MeetingScheduleRoute: typeof MeetingScheduleRoute
   AnnouncementsPublicRoute: typeof AnnouncementsPublicRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   AuthConfirmRoute: typeof AuthConfirmRoute
@@ -279,6 +292,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/meeting-schedule': {
+      id: '/meeting-schedule'
+      path: '/meeting-schedule'
+      fullPath: '/meeting-schedule'
+      preLoaderRoute: typeof MeetingScheduleRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/announcements/public': {
@@ -380,6 +400,7 @@ const rootRouteChildren: RootRouteChildren = {
   CalendarRoute: CalendarRoute,
   DashboardRoute: DashboardRoute,
   LoginRoute: LoginRoute,
+  MeetingScheduleRoute: MeetingScheduleRoute,
   AnnouncementsPublicRoute: AnnouncementsPublicRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   AuthConfirmRoute: AuthConfirmRoute,
