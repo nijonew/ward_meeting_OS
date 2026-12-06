@@ -166,6 +166,7 @@ test("Start serves public announcements and account routes", async (t) => {
   const reviewLate = "c0fb1747-2d21-4d89-9bd4-24eb4eedfdc2";
   let savedReview = [];
   const agendaStructureEdits = [];
+  let sacramentPrayerAssignment = null;
   let sacramentDevotional = "Fixture original agenda note";
   let councilAgendaNote = "Fixture private devotional notes";
   let canEditCouncilAgenda = false;
@@ -795,6 +796,23 @@ test("Start serves public announcements and account routes", async (t) => {
       res.end(JSON.stringify([{ element_key: "devotional", person: { id: historyPersonId, name: "Fixture prayer assignee" }, text_value: sacramentDevotional }]));
       return;
     }
+    if (url.pathname === "/rest/v1/sacrament_assignments" && url.searchParams.get("meeting_id") === `eq.${editableId}`) {
+      res.end(JSON.stringify(sacramentPrayerAssignment ? [{ role: "opening_prayer", assigned_to_id: sacramentPrayerAssignment, guest_name: null }] : []));
+      return;
+    }
+    if (url.pathname === "/rest/v1/rpc/save_sacrament_agenda_roles") {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const { p_meeting_id, p_changes } = JSON.parse(Buffer.concat(chunks).toString());
+      assert.equal(p_meeting_id, editableId);
+      assert.deepEqual(p_changes, [{
+        role: "opening_prayer", expected_person_id: sacramentPrayerAssignment, expected_guest_name: null,
+        assigned_to_id: historyPersonId, guest_name: null,
+      }]);
+      sacramentPrayerAssignment = p_changes[0].assigned_to_id;
+      res.end("null");
+      return;
+    }
     if (url.pathname === "/rest/v1/rpc/patch_sacrament_agenda_notes") {
       const chunks = [];
       for await (const chunk of req) chunks.push(chunk);
@@ -1419,6 +1437,12 @@ test("Start serves public announcements and account routes", async (t) => {
     assert.match(await (await rpc("saveMeetingAgenda", changeDevotionalText)).text(), /success/);
     const revisedAgenda = await app.fetch(new Request(`http://localhost/meetings/${editableId}/planning`, { headers: { Cookie: cookie } }));
     assert.match(await revisedAgenda.text(), /Fixture revised agenda note/);
+
+    const changePrayer = new FormData();
+    changePrayer.set("meeting_id", editableId);
+    changePrayer.set("role::opening_prayer", historyPersonId);
+    assert.match(await (await rpc("saveMeetingAgenda", changePrayer)).text(), /success/);
+    assert.equal(sacramentPrayerAssignment, historyPersonId);
 
     const openYouth = (suffix, signedIn = true) => app.fetch(new Request(`http://localhost/youth-activities${suffix}`, {
       headers: signedIn ? { Cookie: cookie } : {},

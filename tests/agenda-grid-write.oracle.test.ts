@@ -47,7 +47,7 @@ oracleProperty({
       if (publicChoice) form.append("planning::ready_for_public", "on");
     }
     form.append("planning::hidden_notes", "Outside this form");
-    const result = await writeAgendaGrid(supabase, "fixture-meeting", "sacrament_assignments", "fixture-user", form,
+    const result = await writeAgendaGrid(supabase, "fixture-meeting", "fixture-user", form,
       async () => new Map());
     observe("writes", result.error ? { error: result.error, writes } : writes);
   },
@@ -94,8 +94,47 @@ oracleProperty({
     });
     const form = new FormData();
     form.set(`note::devotional::${field}`, clear ? "" : field === "person" ? "new-person" : "new note");
-    const result = await writeAgendaGrid(supabase, "fixture-meeting", "sacrament_assignments", "fixture-user", form, async () => new Map());
+    const result = await writeAgendaGrid(supabase, "fixture-meeting", "fixture-user", form, async () => new Map());
     observe("note", result.error ?? saved);
   },
   check: (_input, trace, expected) => differs("note", "saved agenda note", trace[0]?.value, expected) ?? pass,
+});
+
+oracleProperty({
+  id: "agenda-role-write-rollback",
+  owns: ["lib/data/agenda-grid-write.ts#writeAgendaGrid"],
+  law: {
+    statement: "If replacing a role assignment fails, the existing assignment remains in place.",
+    authority: "Saving an agenda assignment updates that assignment as one operation.",
+    limits: "Checks the agenda writer request with a Supabase fixture. The database transaction has a separate PostgreSQL regression test.",
+  },
+  histories: ["opening_prayer", "closing_prayer"].flatMap((role) => [true, false].map((reject) => ({ role, reject }))),
+  model: ({ reject }) => ({ person: reject ? "existing-person" : "replacement-person", rejected: reject }),
+  driver: async ({ role, reject }, observe) => {
+    let person: string | null = "existing-person";
+    const failedWrite = () => Response.json({ code: "23503", message: "Person not found." }, { status: 409 });
+    const supabase = createClient("http://127.0.0.1:6543", "fixture-key", {
+      auth: { persistSession: false },
+      global: {
+        fetch: async (request, options) => {
+          if (options?.method === "GET") return Response.json([{ role, assigned_to_id: person, guest_name: null }]);
+          if (options?.method === "DELETE") {
+            person = null;
+          } else if (reject) {
+            return failedWrite();
+          } else {
+            const body = JSON.parse(String(options?.body));
+            person = String(request).endsWith("/rpc/save_sacrament_agenda_roles")
+              ? body.p_changes[0].assigned_to_id : body.assigned_to_id;
+          }
+          return new Response(null, { status: 204 });
+        },
+      },
+    });
+    const form = new FormData();
+    form.set(`role::${role}`, "replacement-person");
+    const result = await writeAgendaGrid(supabase, "fixture-meeting", "fixture-user", form, async () => new Map());
+    observe("role", { person, rejected: Boolean(result.error) });
+  },
+  check: (_input, trace, expected) => differs("role", "saved assignment", trace[0]?.value, expected) ?? pass,
 });

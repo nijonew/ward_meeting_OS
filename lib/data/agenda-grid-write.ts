@@ -3,7 +3,6 @@ import { FIELD_SEPARATOR } from "./agenda-rows";
 
 type SaveGridActionResult = { error?: string; success?: boolean };
 
-type RoleTable = "sacrament_assignments" | "bishopric_assignments";
 type SpeakerTable = "sacrament_speakers_adults" | "sacrament_speakers_youth";
 
 /** `sacrament_planning` columns this grid is allowed to write -- an
@@ -44,7 +43,7 @@ interface SpeakerPatch {
  *
  * Each field name encodes where its value belongs (see
  * lib/data/agenda-rows.ts, which builds them):
- *   role::<elementKey>                        -> sacrament/bishopric_assignments
+ *   role::<elementKey>                        -> sacrament_assignments
  *   role::<elementKey>::person_id|guest_name  -> sacrament_assignments
  *     (chorister/organist specifically -- Recognize Music renders both
  *     inline with their own guest option, 2026-10-07, same two-part
@@ -81,7 +80,6 @@ interface SpeakerPatch {
 export async function writeAgendaGrid(
   supabase: SupabaseClient,
   meetingId: string,
-  roleTable: RoleTable,
   userId: string,
   formData: FormData,
   lookupTitles: (numbers: string[]) => Promise<Map<string, string>>,
@@ -170,53 +168,24 @@ export async function writeAgendaGrid(
     }
   }
 
-  // --- person_role elements -------------------------------------------
   if (roles.size > 0) {
-    const selectCols = roleTable === "sacrament_assignments" ? "role, assigned_to_id, guest_name" : "role, assigned_to_id";
-    const { data: existingRoleRows, error: fetchError } = await supabase
-      .from(roleTable)
-      .select(selectCols)
-      .eq("meeting_id", meetingId)
-      .in("role", Array.from(roles.keys()));
-    if (fetchError) return { error: fetchError.message };
-
-    type ExistingRoleRow = { role: string; assigned_to_id: string | null; guest_name?: string | null };
-    const existingByRole = new Map(((existingRoleRows ?? []) as unknown as ExistingRoleRow[]).map((r) => [r.role, r]));
-
-    const changedRoles = Array.from(roles.entries()).filter(([role, entry]) => {
-      const existing = existingByRole.get(role);
-      const currentPersonId = existing?.assigned_to_id ?? null;
-      const currentGuestName = roleTable === "sacrament_assignments" ? existing?.guest_name ?? null : null;
-      return currentPersonId !== (entry.personId || null) || currentGuestName !== (entry.guestName || null);
+    const { data, error } = await supabase.from("sacrament_assignments")
+      .select("role, assigned_to_id, guest_name")
+      .eq("meeting_id", meetingId).in("role", Array.from(roles.keys())).order("id");
+    if (error) return { error: error.message };
+    const existing = new Map(data.map((assignment) => [assignment.role, assignment]));
+    const changes = Array.from(roles).flatMap(([role, entry]) => {
+      const assigned_to_id = entry.personId || null;
+      const guest_name = entry.guestName || null;
+      const expected_person_id = existing.get(role)?.assigned_to_id ?? null;
+      const expected_guest_name = existing.get(role)?.guest_name ?? null;
+      return expected_person_id === assigned_to_id && expected_guest_name === guest_name
+        ? [] : [{ role, assigned_to_id, guest_name, expected_person_id, expected_guest_name }];
     });
-
-    const roleResults = await Promise.all(
-      changedRoles.map(async ([role, entry]) => {
-        const { error: deleteError } = await supabase
-          .from(roleTable)
-          .delete()
-          .eq("meeting_id", meetingId)
-          .eq("role", role);
-        if (deleteError) return { error: deleteError.message };
-
-        if (entry.personId || entry.guestName) {
-          const insertPayload: Record<string, unknown> = {
-            meeting_id: meetingId,
-            role,
-            assigned_to_id: entry.personId || null,
-          };
-          // guest_name only exists on sacrament_assignments (migration 064,
-          // Chorister/Organist's guest option) -- never send it to
-          // bishopric_assignments, which has no such column.
-          if (roleTable === "sacrament_assignments") insertPayload.guest_name = entry.guestName || null;
-          const { error } = await supabase.from(roleTable).insert(insertPayload);
-          if (error) return { error: error.message };
-        }
-        return { error: null as string | null };
-      })
-    );
-    const roleFailure = roleResults.find((r) => r.error);
-    if (roleFailure?.error) return { error: roleFailure.error };
+    if (changes.length) {
+      const { error: saveError } = await supabase.rpc("save_sacrament_agenda_roles", { p_meeting_id: meetingId, p_changes: changes });
+      if (saveError) return { error: saveError.message };
+    }
   }
 
   if (notes.size > 0) {

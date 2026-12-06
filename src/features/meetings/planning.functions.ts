@@ -265,7 +265,7 @@ export const saveMeetingAgenda = createServerFn({ method: "POST" })
       patch.append(name, value);
     }
 
-    return writeAgendaGrid(supabase, id, "sacrament_assignments", userId, patch, async (numbers) => {
+    return writeAgendaGrid(supabase, id, userId, patch, async (numbers) => {
       if (numbers.length === 0) return new Map();
       const { data, error } = await supabase.from("hymnal_songs").select("songbook, number, title");
       if (error) throw new Error("Could not load the hymnal.");
