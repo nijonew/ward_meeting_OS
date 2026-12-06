@@ -26,8 +26,14 @@ test("Vercel output serves the Start app and includes its assets and schedule", 
     response.setHeader("Content-Type", "application/json");
     if (pathname === "/rest/v1/ward_settings") {
       response.end(JSON.stringify([{ ward_name: "Vercel Fixture" }]));
-    } else if (pathname === "/rest/v1/announcements") {
+    } else if (["/rest/v1/announcements", "/rest/v1/meetings", "/rest/v1/meeting_type_members"].includes(pathname)) {
       response.end("[]");
+    } else if (pathname === "/rest/v1/profiles" && request.headers.authorization === `Bearer ${token}`) {
+      response.end(JSON.stringify([{ display_name: "Verified Member", email: user.email }]));
+    } else if (pathname === "/rest/v1/people" && request.headers.authorization === `Bearer ${token}`) {
+      response.end(JSON.stringify([{
+        id: user.id, name: "Verified Member", callings: [{ active: true, calling_features: [{ feature_key: "ward_council_viewing" }] }],
+      }]));
     } else if (pathname === "/auth/v1/verify" && request.method === "POST") {
       response.end(JSON.stringify({ access_token: token, refresh_token: "fixture", expires_in: 3600, user }));
     } else if (pathname === "/auth/v1/user" && request.headers.authorization === `Bearer ${token}`) {
@@ -104,4 +110,17 @@ test("Vercel output serves the Start app and includes its assets and schedule", 
   const passwordHtml = await passwordForm.text();
   assert.match(passwordHtml, /<title>Set a new password<\/title>/);
   assert.match(passwordHtml, />Save password<\/button>/);
+
+  const home = () => app.fetch(new Request(origin));
+  const [memberHome, publicHome] = await Promise.all([
+    app.fetch(new Request(origin, { headers: { Cookie: sessionCookie.split(";", 1)[0] } })),
+    home(),
+  ]);
+  assert.equal(memberHome.status, 200);
+  assert.equal(memberHome.headers.get("Cache-Control"), "private, no-store");
+  assert.match(await memberHome.text(), /href="\/submit\/agenda-item"/);
+  for (const publicResponse of [publicHome, await home()]) {
+    assert.equal(publicResponse.status, 200);
+    assert.doesNotMatch(await publicResponse.text(), /href="\/submit\/agenda-item"|ward_council_viewing|member@example\.test/);
+  }
 });
