@@ -415,6 +415,7 @@ test("Start serves public announcements and account routes", async (t) => {
   let sacramentPrayerAssignment = null;
   let meetingPublished = false;
   let sacramentDevotional = "Fixture original agenda note";
+  let competingDevotionalSave = null;
   let councilAgendaNote = "Fixture private devotional notes";
   let canEditCouncilAgenda = false;
   let councilFeature = "ward_council_viewing";
@@ -1104,9 +1105,18 @@ test("Start serves public announcements and account routes", async (t) => {
       for await (const chunk of req) chunks.push(chunk);
       const { p_meeting_id, p_changes } = JSON.parse(Buffer.concat(chunks).toString());
       assert.equal(p_meeting_id, editableId);
-      assert.deepEqual(p_changes, [{
-        element_key: "devotional", text_value: "Fixture revised agenda note", expected_text_value: sacramentDevotional,
-      }]);
+      assert.equal(p_changes.length, 1);
+      const [change] = p_changes;
+      assert.equal(change.element_key, "devotional");
+      assert.equal(change.expected_text_value, sacramentDevotional);
+      if (competingDevotionalSave !== null) {
+        sacramentDevotional = competingDevotionalSave;
+        competingDevotionalSave = null;
+        res.writeHead(409).end(JSON.stringify({
+          code: "40001", message: "An agenda note changed. Reload the agenda before saving.",
+        }));
+        return;
+      }
       sacramentDevotional = p_changes[0].text_value;
       res.end("null");
       return;
@@ -1875,6 +1885,14 @@ test("Start serves public announcements and account routes", async (t) => {
     assert.match(staleAgendaResult, /"conflict"/);
     assert.ok(requests.slice(beforeStaleAgendaSave).every(({ method }) => method === "GET"));
     assert.equal(sacramentPrayerAssignment, historyPersonId);
+
+    competingDevotionalSave = "Fixture concurrently saved note";
+    const lateConflict = await (await rpc("saveMeetingAgenda", changedNoteOnly)).text();
+    assert.match(lateConflict, /An agenda note changed/);
+    assert.match(lateConflict, /"conflict"/);
+    assert.doesNotMatch(lateConflict, /"success"/);
+    const latestAgenda = await app.fetch(new Request(planningUrl, { headers: { Cookie: cookie } }));
+    assert.match(await latestAgenda.text(), /Fixture concurrently saved note/);
 
     const openYouth = (suffix, signedIn = true) => app.fetch(new Request(`http://localhost/youth-activities${suffix}`, {
       headers: signedIn ? { Cookie: cookie } : {},
