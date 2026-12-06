@@ -5,6 +5,7 @@ import { once } from "node:events";
 import test from "node:test";
 import { toJSON } from "seroval";
 import nodemailer from "nodemailer";
+import { buildAgendaPatch } from "../lib/data/agenda-form-fields.ts";
 
 const programId = "9ac06f74-5280-42a8-8fdb-aac325bbbc20";
 const bishopricId = "9ac06f74-5280-42a8-8fdb-aac325bbbc24";
@@ -1442,6 +1443,26 @@ test("Start serves public announcements and account routes", async (t) => {
     changePrayer.set("meeting_id", editableId);
     changePrayer.set("role::opening_prayer", historyPersonId);
     assert.match(await (await rpc("saveMeetingAgenda", changePrayer)).text(), /success/);
+    assert.equal(sacramentPrayerAssignment, historyPersonId);
+
+    const olderDraft = new FormData();
+    olderDraft.set("meeting_id", editableId);
+    olderDraft.set("role::opening_prayer", "");
+    olderDraft.set("note::devotional::text", "Fixture second agenda note");
+    const oldSnapshot = [
+      { "role::opening_prayer": "" },
+      { "note::devotional::text": "Fixture revised agenda note" },
+    ];
+    const changedNoteOnly = buildAgendaPatch(olderDraft, oldSnapshot);
+    assert.equal(changedNoteOnly.has("role::opening_prayer"), false);
+    assert.deepEqual(JSON.parse(changedNoteOnly.get("agenda_baseline")), {
+      "note::devotional::text": "Fixture revised agenda note",
+    });
+    olderDraft.set("role::opening_prayer", programId);
+    const beforeStaleAgendaSave = requests.length;
+    assert.match(await (await rpc("saveMeetingAgenda", buildAgendaPatch(olderDraft, oldSnapshot))).text(),
+      /Someone else changed this part of the agenda/);
+    assert.ok(requests.slice(beforeStaleAgendaSave).every(({ method }) => method === "GET"));
     assert.equal(sacramentPrayerAssignment, historyPersonId);
 
     const openYouth = (suffix, signedIn = true) => app.fetch(new Request(`http://localhost/youth-activities${suffix}`, {
