@@ -25,7 +25,7 @@ const affectedViews: Partial<Record<string, readonly (readonly string[])[]>> = {
   sacrament_speakers_adults: [meetingViews, assignmentHistory],
   sacrament_speakers_youth: [meetingViews, assignmentHistory],
   speaker_prayer_history_import: [assignmentHistory],
-  teaching_assignments: [["teaching-schedules"], ["teaching-grid"]],
+  teaching_assignments: [["teaching-schedules"]],
 };
 
 export async function invalidateAdminTableViews(client: QueryClient, table: string) {

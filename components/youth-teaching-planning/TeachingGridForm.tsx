@@ -1,6 +1,6 @@
 import { invalidateTeachingChanges } from "@/src/features/teaching/teaching-cache";
-import { useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ColumnResizeHandle } from "@/components/ColumnResizeHandle";
 import { DualScrollbar } from "@/components/DualScrollbar";
 import { useResizableColumns } from "@/lib/hooks/use-resizable-columns";
@@ -109,50 +109,23 @@ function formatDate(iso: string) {
  * component side by side, Elders Quorum and Relief Society, which need
  * their own remembered widths rather than clobbering each other's).
  */
-/**
- * Reads go through a TanStack Query cache (2026-12-02). Deliberately
- * Query only -- no TanStack Table, no virtualization. This grid has no
- * sorting and no filtering to hand to a row model, and renders a few
- * dozen rows, so both would be pure overhead (Table also opts the
- * component out of React Compiler memoization). What was actually
- * costly here was the save: it revalidated this very page, forcing a
- * full server re-render of what you were already looking at. The grid
- * now refetches just its own rows instead.
- */
 export function TeachingGridForm({
   teachingClass,
-  rows: initialRows,
-  throughDate,
+  rows: serverRows,
+  isFetching,
   userId,
-  fetchRows,
   saveRows,
-  preloaded = false,
 }: {
   teachingClass: string;
   rows: TeachingGridRow[];
-  /** The page's own "through" date -- part of the cache key, and what
-   *  the refetch action resolves rows for. */
-  throughDate: string;
+  isFetching: boolean;
   /** The signed-in account's own id, so this grid's remembered column
    *  widths are scoped per person rather than shared by whoever last
    *  touched it on the same browser -- see useResizableColumns. */
   userId?: string | null;
-  fetchRows: (teachingClass: string, through: string) => Promise<TeachingGridRow[]>;
   saveRows: (form: FormData, baseline: TeachingGridRow[]) => Promise<{ error?: string; success?: boolean }>;
-  preloaded?: boolean;
 }) {
   const queryClient = useQueryClient();
-  const queryKey = useMemo(
-    () => ["teaching-grid", teachingClass, throughDate] as const,
-    [teachingClass, throughDate]
-  );
-  const { data: serverRows = [], isFetching } = useQuery({
-    queryKey,
-    queryFn: () => fetchRows(teachingClass, throughDate),
-    initialData: initialRows,
-    refetchOnMount: !preloaded,
-  });
-
   const [draftBase, setDraftBase] = useState<TeachingGridRow[] | null>(null);
   const dirty = draftBase !== null;
   const rows = draftBase ?? serverRows;

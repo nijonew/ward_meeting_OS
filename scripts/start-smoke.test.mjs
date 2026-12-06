@@ -117,10 +117,11 @@ test("teaching changes refresh all date ranges for the edited class and the admi
   const client = new QueryClient();
   const affected = [
     ["teaching-schedules", "youth-view", {}], ["teaching-schedules", "youth-edit", { class: "Deacons" }],
-    ["teaching-grid", "Deacons", "2026-12-31"], ["teaching-grid", "Deacons", "2027-03-31"],
+    ["teaching-schedules", "youth-edit", { class: "Deacons", through: "2026-12-31" }],
+    ["teaching-schedules", "youth-edit", { class: "Deacons", through: "2027-03-31" }],
     ["admin-grid", "teaching_assignments", "admin"], ["admin-grid-page", "teaching_assignments", "admin"],
   ];
-  const otherClass = ["teaching-grid", "Teachers", "2026-12-31"];
+  const otherClass = ["teaching-schedules", "youth-edit", { class: "Teachers", through: "2026-12-31" }];
   for (const key of [...affected, otherClass]) client.setQueryData(key, "before the change");
 
   await invalidateTeachingChanges(client, "Deacons");
@@ -135,7 +136,7 @@ test("admin table edits invalidate dependent application views", async () => {
   const program = ["meetings", "meeting", "public-program"];
   const history = ["speaker-prayer-history"];
   const site = ["site-details"];
-  const teaching = ["teaching-grid", "Deacons"];
+  const teaching = ["teaching-schedules", "youth-edit", { class: "Deacons" }];
   const cases = [
     ["sacrament_assignments", [program, history]],
     ["hymnal_songs", [program]],
@@ -156,7 +157,7 @@ test("meeting generation and cancellation windows refresh the affected schedules
   const groups = [
     ["meeting_type_slugs", "sacrament-meeting", [["meeting-dashboard"], ["meetings", "meeting", "public-program"], ["home"]]],
     ["cancel_youth_activities", "on", [["youth-activity-view", "upcoming", true], ["class-activity-page", { class: "Deacons" }], ["scheduled-events", "upcoming"]]],
-    ["cancel_second_hour_classes", "on", [["teaching-schedules", "youth"], ["teaching-grid", "youth"]]],
+    ["cancel_second_hour_classes", "on", [["teaching-schedules", "youth-view"], ["teaching-schedules", "youth-edit"]]],
   ];
   const calendar = ["calendar", 2026, 12];
   const client = new QueryClient();

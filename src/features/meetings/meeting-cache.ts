@@ -34,10 +34,7 @@ export async function invalidateMeetingCancellationTargets(client: QueryClient, 
   if (form.has("meeting_type_slugs")) queries.push(invalidateMeetingSchedule(client));
   if (form.get("cancel_youth_activities") === "on") queries.push(invalidateYouthActivitySchedule(client));
   if (form.get("cancel_second_hour_classes") === "on") {
-    queries.push(
-      client.invalidateQueries({ queryKey: ["teaching-schedules"] }),
-      client.invalidateQueries({ queryKey: ["teaching-grid"] }),
-    );
+    queries.push(client.invalidateQueries({ queryKey: ["teaching-schedules"] }));
   }
   await Promise.all(queries);
 }
