@@ -2,7 +2,8 @@ import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-q
 import { Link, useNavigate } from "@tanstack/react-router";
 import { AnnouncementForm } from "@/components/submit/AnnouncementForm";
 import { saveAnnouncement } from "./announcement-manager.functions";
-import { announcementEditorQuery, announcementsKey } from "./announcement.queries";
+import { invalidateAnnouncementGrids, invalidateAnnouncementViews } from "./announcement-cache";
+import { announcementEditorQuery } from "./announcement.queries";
 
 export function AnnouncementEditor({ id }: { id?: string }) {
   const { data } = useSuspenseQuery(announcementEditorQuery(id));
@@ -13,9 +14,8 @@ export function AnnouncementEditor({ id }: { id?: string }) {
     onSuccess: async (result) => {
       if (!result.success) return;
       await Promise.all([
-        client.invalidateQueries({ queryKey: announcementsKey }),
-        client.invalidateQueries({ queryKey: ["calendar"] }),
-        client.invalidateQueries({ queryKey: ["meetings"] }),
+        invalidateAnnouncementViews(client),
+        invalidateAnnouncementGrids(client),
       ]);
       await navigate({ to: id ? "/announcements" : "/announcements/public" });
     },

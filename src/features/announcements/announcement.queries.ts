@@ -1,8 +1,8 @@
 import { queryOptions } from "@tanstack/react-query";
 import { getAnnouncementEditor, getAnnouncementInbox } from "./announcement-manager.functions";
 import { listPublicAnnouncements } from "./public-announcements.functions";
+import { announcementsKey } from "./announcement-cache";
 
-export const announcementsKey = ["announcements"] as const;
 export const publicAnnouncementsQuery = queryOptions({
   queryKey: [...announcementsKey, "public"],
   queryFn: () => listPublicAnnouncements(),

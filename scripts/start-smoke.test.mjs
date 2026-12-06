@@ -3,9 +3,29 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { once } from "node:events";
 import test from "node:test";
+import { QueryClient } from "@tanstack/react-query";
 import { toJSON } from "seroval";
 import nodemailer from "nodemailer";
 import { buildAgendaPatch } from "../lib/data/agenda-form-fields.ts";
+import { invalidateAnnouncementGrids, invalidateAnnouncementViews } from "../src/features/announcements/announcement-cache.ts";
+
+test("announcement writes invalidate public, planner, and grid caches", async () => {
+  const client = new QueryClient();
+  const affected = [
+    ["announcements", "public"], ["announcements", "inbox"], ["announcements", "editor", "changed"],
+    ["calendar", 2026, 12], ["meetings", "meeting", "collaborative"],
+    ["admin-grid-page", "announcements", "announcements"], ["admin-grid", "announcements", "announcements"],
+    ["admin-grid-page", "announcements", "admin"], ["admin-grid", "announcements", "admin"],
+  ];
+  const unrelated = ["admin-grid", "people", "admin"];
+  for (const key of [...affected, unrelated]) client.setQueryData(key, "before the write");
+
+  await Promise.all([invalidateAnnouncementViews(client), invalidateAnnouncementGrids(client)]);
+
+  for (const key of affected) assert.equal(client.getQueryState(key)?.isInvalidated, true, key.join("/"));
+  assert.equal(client.getQueryState(unrelated)?.isInvalidated, false);
+  client.clear();
+});
 
 const programId = "9ac06f74-5280-42a8-8fdb-aac325bbbc20";
 const bishopricId = "9ac06f74-5280-42a8-8fdb-aac325bbbc24";

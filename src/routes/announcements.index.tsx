@@ -2,7 +2,8 @@ import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-q
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useState } from "react";
 import { updateAnnouncementInbox, type InboxUpdate } from "@/src/features/announcements/announcement-manager.functions";
-import { announcementInboxQuery, announcementsKey } from "@/src/features/announcements/announcement.queries";
+import { invalidateAnnouncementGrids, invalidateAnnouncementViews } from "@/src/features/announcements/announcement-cache";
+import { announcementInboxQuery } from "@/src/features/announcements/announcement.queries";
 import { meetingDashboardKey } from "@/src/features/meetings/meeting.queries";
 
 export const Route = createFileRoute("/announcements/")({
@@ -40,8 +41,14 @@ function AnnouncementsInbox() {
         client.setQueryData(announcementInboxQuery.queryKey, snapshot.previous);
       }
       if (result?.success) setDeleteId(null);
-      const keys = input.kind === "announcement" ? [announcementsKey, ["calendar"], ["meetings"]] : [announcementsKey, meetingDashboardKey];
-      await Promise.all(keys.map((queryKey) => client.invalidateQueries({ queryKey })));
+      if (input.kind === "announcement") {
+        await Promise.all([invalidateAnnouncementViews(client), invalidateAnnouncementGrids(client)]);
+      } else {
+        await Promise.all([
+          client.invalidateQueries(announcementInboxQuery),
+          client.invalidateQueries({ queryKey: meetingDashboardKey }),
+        ]);
+      }
     },
   });
 

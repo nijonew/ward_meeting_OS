@@ -5,7 +5,7 @@ import { publicAnnouncementsQuery } from "../features/announcements/announcement
 
 export const Route = createFileRoute("/announcements/public")({
   loader: async ({ context }) => {
-    await context.queryClient.ensureQueryData({ ...publicAnnouncementsQuery, revalidateIfStale: true });
+    await context.queryClient.fetchQuery(publicAnnouncementsQuery);
   },
   head: () => ({ meta: [{ title: "Announcements" }] }),
   component: PublicAnnouncements,
