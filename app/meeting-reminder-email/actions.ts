@@ -2,6 +2,7 @@
 
 import { getSessionUser, hasFeature } from "@/lib/supabase/get-session-user";
 import { getEmailableAttendees } from "@/lib/data/meeting-reminder-email";
+import { resolveReminderRecipients } from "@/lib/email/reminder-recipients";
 import { sendEmail } from "@/lib/email/send-email";
 
 type SendReminderResult = { error?: string; success?: boolean; sentCount?: number };
@@ -26,23 +27,24 @@ export async function sendReminderEmail(meetingTypeId: string, _prevState: unkno
 
   const subject = String(formData.get("subject") ?? "").trim();
   const body = String(formData.get("body") ?? "").trim();
-  const selectedIds = new Set(formData.getAll("recipient_id").map(String));
+  const selectedIds = formData.getAll("recipient_id").map(String);
 
   if (!subject) return { error: "Enter a subject." };
   if (!body) return { error: "Enter a message." };
-  if (selectedIds.size === 0) return { error: "Select at least one recipient." };
+  if (selectedIds.length === 0) return { error: "Select at least one recipient." };
 
   const attendees = await getEmailableAttendees(meetingTypeId);
-  const recipients = attendees.filter((a) => selectedIds.has(a.id));
-  if (recipients.length === 0) {
-    return { error: "None of the selected recipients currently have a linked login with an email -- refresh and try again." };
-  }
+  const bcc = resolveReminderRecipients(selectedIds, attendees);
+  if (!bcc) return { error: "A selected recipient is no longer eligible. Reload the meeting and check the recipients." };
 
   try {
-    await sendEmail({ bcc: recipients.map((r) => r.email), subject, text: body });
+    const sentCount = await sendEmail({ bcc, subject, text: body });
+    if (sentCount < bcc.length) {
+      return { error: `The mail server accepted ${sentCount} of ${bcc.length} recipients.` };
+    }
+    return { success: true, sentCount };
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Could not send the email." };
   }
 
-  return { success: true, sentCount: recipients.length };
 }

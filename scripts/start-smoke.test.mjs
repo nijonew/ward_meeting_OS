@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { once } from "node:events";
 import test from "node:test";
 import { toJSON } from "seroval";
+import nodemailer from "nodemailer";
 
 const programId = "9ac06f74-5280-42a8-8fdb-aac325bbbc20";
 const bishopricId = "9ac06f74-5280-42a8-8fdb-aac325bbbc24";
@@ -41,7 +42,19 @@ const announcement = {
   recurrence: null,
 };
 
-test("Start serves public announcements and account routes", async () => {
+test("Start serves public announcements and account routes", async (t) => {
+  const reminderMessages = [];
+  let rejectReminderRecipients = false;
+  t.mock.method(nodemailer, "createTransport", () => ({
+    sendMail: async (message) => {
+      reminderMessages.push(message);
+      return { accepted: [message.to, ...(!rejectReminderRecipients ? message.bcc.map(({ address }) => address) : [])] };
+    },
+  }));
+  const previousMailUser = process.env.GMAIL_SMTP_USER;
+  const previousMailPassword = process.env.GMAIL_SMTP_APP_PASSWORD;
+  process.env.GMAIL_SMTP_USER = "sender@example.test";
+  process.env.GMAIL_SMTP_APP_PASSWORD = "fixture-password";
   const requests = [];
   const submittedItems = [];
   let canManageRabnm = false;
@@ -53,6 +66,8 @@ test("Start serves public announcements and account routes", async () => {
   let canAdminAnnouncements = false;
   let canEnterMusic = false;
   let canSeeHistory = false;
+  let canSendMeetingReminders = false;
+  let reminderMeetingCancelled = false;
   let canManageCallings = false;
   let canPlanCallings = false;
   const callingChanges = [];
@@ -305,6 +320,14 @@ test("Start serves public announcements and account routes", async () => {
         res.end(JSON.stringify([{ id: councilId }]));
         return;
       }
+      if (url.searchParams.get("select") === "id,date,time_of_day,meeting_type_id,meeting_types!inner(slug)") {
+        const id = url.searchParams.get("id");
+        res.end(JSON.stringify(reminderMeetingCancelled || (id && id !== `eq.${councilId}`) ? [] : [{
+          id: councilId, date: "2099-12-06", time_of_day: "10:30:00", meeting_type_id: councilTypeId,
+          meeting_types: { slug: "ward-council" },
+        }]));
+        return;
+      }
       if (url.searchParams.has("meeting_types.slug") && url.searchParams.has("order")) {
         res.end(JSON.stringify([
           { id: councilId, date: "2099-12-06", stage: councilStage, meeting_types: { slug: "ward-council", name: "Fixture Ward Council" } },
@@ -464,6 +487,14 @@ test("Start serves public announcements and account routes", async () => {
       res.end("[]");
       return;
     }
+    if (url.pathname === "/rest/v1/bishopric_assignments" && url.searchParams.get("select") === "role,people(id,name)") {
+      res.end(JSON.stringify([{ role: "opening_prayer", people: { id: historyPersonId, name: "Fixture prayer assignee" } }]));
+      return;
+    }
+    if (url.pathname === "/rest/v1/meeting_type_members" && url.searchParams.has("callings.active")) {
+      res.end(JSON.stringify([{ callings: { current_holder_id: historyPersonId } }]));
+      return;
+    }
     if ([
       "/rest/v1/meeting_planned_elements", "/rest/v1/meeting_templates",
       "/rest/v1/meeting_element_notes", "/rest/v1/sacrament_visiting_authorities",
@@ -600,11 +631,15 @@ test("Start serves public announcements and account routes", async () => {
       return;
     }
     if (url.pathname === "/rest/v1/people") {
+      if (url.searchParams.get("select") === "id,name,profiles:profile_id(email)") {
+        res.end(JSON.stringify([{ id: historyPersonId, name: "Fixture prayer assignee", profiles: { email: "prayer@example.test" } }]));
+        return;
+      }
       if (["id,name,age_group", "id,speaking_note,praying_note"].includes(url.searchParams.get("select"))) {
         res.end(JSON.stringify([{ id: historyPersonId, name: "Fixture history speaker", age_group: "adult", speaking_note: "Fixture note" }]));
         return;
       }
-      const featureKeys = [canPlan ? "sacrament_planning" : null, canConduct ? "sacrament_conducting" : null, canManageSchedule ? "meeting_schedule" : null, canManageCancellations ? "meeting_cancellations" : null, canAddAnnouncement ? "announcement_adding" : null, canManageAnnouncements ? "announcement_management" : null, canAdminAnnouncements ? "table_admin_announcements" : null, canEnterMusic ? "sacrament_music" : null, canSeeHistory ? "speaker_prayer_history" : null, canManageCallings ? "callings_roster" : null, canPlanCallings ? "calling_planning" : null, canManageRabnm ? "sacrament_rabnm" : null, canTeachDeacons ? "teaching_schedule_deacons" : null, canManageWardEvents ? "ward_event_planning" : null, canManageYouthActivities ? "youth_activity_planning" : null, councilFeature].filter(Boolean);
+      const featureKeys = [canPlan ? "sacrament_planning" : null, canConduct ? "sacrament_conducting" : null, canManageSchedule ? "meeting_schedule" : null, canManageCancellations ? "meeting_cancellations" : null, canAddAnnouncement ? "announcement_adding" : null, canManageAnnouncements ? "announcement_management" : null, canAdminAnnouncements ? "table_admin_announcements" : null, canEnterMusic ? "sacrament_music" : null, canSeeHistory ? "speaker_prayer_history" : null, canSendMeetingReminders ? "meeting_reminder_email" : null, canManageCallings ? "callings_roster" : null, canPlanCallings ? "calling_planning" : null, canManageRabnm ? "sacrament_rabnm" : null, canTeachDeacons ? "teaching_schedule_deacons" : null, canManageWardEvents ? "ward_event_planning" : null, canManageYouthActivities ? "youth_activity_planning" : null, councilFeature].filter(Boolean);
       res.end(JSON.stringify([{ id: "fixture-person", name: "Fixture Member",
         callings: [{ active: true, calling_features: featureKeys.map((feature_key) => ({ feature_key })) }],
       }]));
@@ -1107,6 +1142,49 @@ test("Start serves public announcements and account routes", async () => {
     assert.doesNotMatch(await (await openCallingPlan()).text(), /Ready to announce/);
     canPlanCallings = false;
 
+    const openMeetingTool = (path, signedIn = true) => app.fetch(new Request(`http://localhost/${path}`, {
+      headers: signedIn ? { Cookie: cookie } : {},
+    }));
+    const sendReminderMessage = (id, recipients, subject = "Fixture editable subject") => {
+      const form = new FormData();
+      form.set("meeting_id", id);
+      form.set("subject", subject);
+      form.set("body", "Fixture editable body");
+      for (const recipient of recipients) form.append("recipient_id", recipient);
+      return rpc("sendMeetingReminder", form);
+    };
+    for (const route of ["meeting-planning", "meeting-reminder-email"]) {
+      const response = await openMeetingTool(route, false);
+      assert.equal(new URL(response.headers.get("Location"), "http://localhost").pathname, "/login");
+    }
+    assert.doesNotMatch(await (await openMeetingTool("meeting-planning")).text(), /href="\/meeting-reminder-email"/);
+    assert.match(await (await openMeetingTool("meeting-reminder-email")).text(), /doesn’t have access/);
+    assert.match(await (await sendReminderMessage(councilId, [historyPersonId])).text(), /cannot send/);
+    canSendMeetingReminders = true;
+    assert.match(await (await openMeetingTool("meeting-planning")).text(), /href="\/meeting-reminder-email"/);
+    const compose = await openMeetingTool(`meeting-reminder-email?meeting=${councilId}`);
+    assert.match(compose.headers.get("Cache-Control"), /private, no-store/);
+    const draft = await compose.text();
+    assert.match(draft, /Opening Prayer: Fixture prayer assignee/);
+    assert.match(draft, /prayer@example.test/);
+    assert.match(draft, new RegExp(`/meetings/${councilId}`));
+    assert.match(await (await sendReminderMessage(editableId, [historyPersonId])).text(), /no longer available/);
+    assert.match(await (await sendReminderMessage(councilId, ["outside@example.test"])).text(), /recipient from the list/);
+    assert.match(await (await sendReminderMessage(councilId, [historyPersonId, roster[0].id])).text(), /no longer eligible/);
+    assert.match(await (await sendReminderMessage(councilId, [historyPersonId], "Header\nInjection")).text(), /subject on one line/);
+    reminderMeetingCancelled = true;
+    assert.match(await (await sendReminderMessage(councilId, [historyPersonId])).text(), /no longer available/);
+    reminderMeetingCancelled = false;
+    assert.equal(reminderMessages.length, 0);
+    assert.match(await (await sendReminderMessage(councilId, [historyPersonId, historyPersonId])).text(), /sentCount.*1/);
+    assert.deepEqual(reminderMessages[0], {
+      from: "sender@example.test", to: "sender@example.test", bcc: [{ name: "", address: "prayer@example.test" }],
+      subject: "Fixture editable subject", text: "Fixture editable body",
+    });
+    rejectReminderRecipients = true;
+    assert.match(await (await sendReminderMessage(councilId, [historyPersonId])).text(), /rejected 1 of 1/);
+    canSendMeetingReminders = false;
+
     const historyPage = (suffix = "") => app.fetch(new Request(`http://localhost/speaker-prayer-history${suffix}`, { headers: { Cookie: cookie } }));
     const historyChange = (fields) => rpc("changeAssignmentHistory", fields);
     const addHistory = (date) => historyChange({ action: "add", personId: historyPersonId, role: "speaker", date, notes: "Fixture assignment" });
@@ -1459,6 +1537,10 @@ test("Start serves public announcements and account routes", async () => {
     const missing = await app.fetch(new Request("http://localhost/unknown-page"));
     assert.equal(missing.status, 404);
   } finally {
+    if (previousMailUser === undefined) delete process.env.GMAIL_SMTP_USER;
+    else process.env.GMAIL_SMTP_USER = previousMailUser;
+    if (previousMailPassword === undefined) delete process.env.GMAIL_SMTP_APP_PASSWORD;
+    else process.env.GMAIL_SMTP_APP_PASSWORD = previousMailPassword;
     if (previousCronSecret === undefined) delete process.env.CRON_SECRET;
     else process.env.CRON_SECRET = previousCronSecret;
     if (previousServiceKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;

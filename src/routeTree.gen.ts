@@ -18,6 +18,8 @@ import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as EventsRouteImport } from './routes/events'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MeetingCancellationsRouteImport } from './routes/meeting-cancellations'
+import { Route as MeetingPlanningRouteImport } from './routes/meeting-planning'
+import { Route as MeetingReminderEmailRouteImport } from './routes/meeting-reminder-email'
 import { Route as MeetingScheduleRouteImport } from './routes/meeting-schedule'
 import { Route as MusicRouteImport } from './routes/music'
 import { Route as RabnmPlanningRouteImport } from './routes/rabnm-planning'
@@ -104,6 +106,16 @@ const LoginRoute = LoginRouteImport.update({
 const MeetingCancellationsRoute = MeetingCancellationsRouteImport.update({
   id: '/meeting-cancellations',
   path: '/meeting-cancellations',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MeetingPlanningRoute = MeetingPlanningRouteImport.update({
+  id: '/meeting-planning',
+  path: '/meeting-planning',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MeetingReminderEmailRoute = MeetingReminderEmailRouteImport.update({
+  id: '/meeting-reminder-email',
+  path: '/meeting-reminder-email',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MeetingScheduleRoute = MeetingScheduleRouteImport.update({
@@ -334,6 +346,8 @@ export interface FileRoutesByFullPath {
   '/events': typeof EventsRoute
   '/login': typeof LoginRoute
   '/meeting-cancellations': typeof MeetingCancellationsRoute
+  '/meeting-planning': typeof MeetingPlanningRoute
+  '/meeting-reminder-email': typeof MeetingReminderEmailRoute
   '/meeting-schedule': typeof MeetingScheduleRoute
   '/music': typeof MusicRoute
   '/rabnm-planning': typeof RabnmPlanningRoute
@@ -387,6 +401,8 @@ export interface FileRoutesByTo {
   '/events': typeof EventsRoute
   '/login': typeof LoginRoute
   '/meeting-cancellations': typeof MeetingCancellationsRoute
+  '/meeting-planning': typeof MeetingPlanningRoute
+  '/meeting-reminder-email': typeof MeetingReminderEmailRoute
   '/meeting-schedule': typeof MeetingScheduleRoute
   '/music': typeof MusicRoute
   '/rabnm-planning': typeof RabnmPlanningRoute
@@ -441,6 +457,8 @@ export interface FileRoutesById {
   '/events': typeof EventsRoute
   '/login': typeof LoginRoute
   '/meeting-cancellations': typeof MeetingCancellationsRoute
+  '/meeting-planning': typeof MeetingPlanningRoute
+  '/meeting-reminder-email': typeof MeetingReminderEmailRoute
   '/meeting-schedule': typeof MeetingScheduleRoute
   '/music': typeof MusicRoute
   '/rabnm-planning': typeof RabnmPlanningRoute
@@ -496,6 +514,8 @@ export interface FileRouteTypes {
     | '/events'
     | '/login'
     | '/meeting-cancellations'
+    | '/meeting-planning'
+    | '/meeting-reminder-email'
     | '/meeting-schedule'
     | '/music'
     | '/rabnm-planning'
@@ -549,6 +569,8 @@ export interface FileRouteTypes {
     | '/events'
     | '/login'
     | '/meeting-cancellations'
+    | '/meeting-planning'
+    | '/meeting-reminder-email'
     | '/meeting-schedule'
     | '/music'
     | '/rabnm-planning'
@@ -602,6 +624,8 @@ export interface FileRouteTypes {
     | '/events'
     | '/login'
     | '/meeting-cancellations'
+    | '/meeting-planning'
+    | '/meeting-reminder-email'
     | '/meeting-schedule'
     | '/music'
     | '/rabnm-planning'
@@ -656,6 +680,8 @@ export interface RootRouteChildren {
   EventsRoute: typeof EventsRoute
   LoginRoute: typeof LoginRoute
   MeetingCancellationsRoute: typeof MeetingCancellationsRoute
+  MeetingPlanningRoute: typeof MeetingPlanningRoute
+  MeetingReminderEmailRoute: typeof MeetingReminderEmailRoute
   MeetingScheduleRoute: typeof MeetingScheduleRoute
   MusicRoute: typeof MusicRoute
   RabnmPlanningRoute: typeof RabnmPlanningRoute
@@ -763,6 +789,20 @@ declare module '@tanstack/react-router' {
       path: '/meeting-cancellations'
       fullPath: '/meeting-cancellations'
       preLoaderRoute: typeof MeetingCancellationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/meeting-planning': {
+      id: '/meeting-planning'
+      path: '/meeting-planning'
+      fullPath: '/meeting-planning'
+      preLoaderRoute: typeof MeetingPlanningRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/meeting-reminder-email': {
+      id: '/meeting-reminder-email'
+      path: '/meeting-reminder-email'
+      fullPath: '/meeting-reminder-email'
+      preLoaderRoute: typeof MeetingReminderEmailRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/meeting-schedule': {
@@ -1072,6 +1112,8 @@ const rootRouteChildren: RootRouteChildren = {
   EventsRoute: EventsRoute,
   LoginRoute: LoginRoute,
   MeetingCancellationsRoute: MeetingCancellationsRoute,
+  MeetingPlanningRoute: MeetingPlanningRoute,
+  MeetingReminderEmailRoute: MeetingReminderEmailRoute,
   MeetingScheduleRoute: MeetingScheduleRoute,
   MusicRoute: MusicRoute,
   RabnmPlanningRoute: RabnmPlanningRoute,

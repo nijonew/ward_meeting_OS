@@ -9,7 +9,7 @@ import {
   buildReminderDraft,
 } from "@/lib/data/meeting-reminder-email";
 import { ReminderEmailForm } from "@/components/meeting-reminder-email/ReminderEmailForm";
-import type { MeetingTypeSlug } from "@/lib/types";
+import type { ReminderMeetingOption } from "@/lib/data/meeting-reminder-read";
 
 /**
  * Meeting Reminder Email -- built 2026-10-31 (the user's own request:
@@ -96,7 +96,7 @@ async function ReminderSection({
 }: {
   meetingId: string;
   meetingTypeId: string;
-  meetingTypeSlug: MeetingTypeSlug;
+  meetingTypeSlug: ReminderMeetingOption["meetingTypeSlug"];
   meetingLabel: string;
 }) {
   const [draft, assignments, attendees] = await Promise.all([

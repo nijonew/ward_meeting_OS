@@ -1,3 +1,4 @@
+import { meetingTools } from "./meeting-tools";
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { ADMIN_TABLES } from "@/lib/admin/registry";
@@ -39,16 +40,13 @@ export const getMeetingDashboard = createServerFn({ method: "GET" })
     return {
       status: "ready",
       canCreate,
-      canManageRabnm: hasFeature(profile, "sacrament_rabnm"),
+      canUseMeetingTools: meetingTools.some(({ feature }) => hasFeature(profile, feature)),
       canPlanCallings: hasFeature(profile, "calling_planning"),
       canManageCallings: hasFeature(profile, "callings_roster"),
-      canViewAssignmentHistory: hasFeature(profile, "speaker_prayer_history"),
       canPlanMusic: hasFeature(profile, "sacrament_music"),
       canAccessAdminTables: Object.values(ADMIN_TABLES).some(({ requiredFeature }) => hasFeature(profile, requiredFeature as Feature)),
       canAddAnnouncement: hasFeature(profile, "announcement_adding"),
       canManageAnnouncements: hasFeature(profile, "announcement_management"),
-      canManageSchedule: hasFeature(profile, "meeting_schedule"),
-      canManageCancellations: hasFeature(profile, "meeting_cancellations"),
       unassigned: inbox?.data ?? [],
       meetings: directory.filter((meeting) => slugs.includes(meeting.meetingType))
         .filter((meeting) => meeting.stage !== "template" || canManage(meeting.meetingType))

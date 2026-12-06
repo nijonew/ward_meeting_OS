@@ -46,6 +46,7 @@ Run `npm run test:oracles` for logic checks and `npm run test:oracle-gaps` to se
 | Reminders | Edit ownership, day/week/month lead times, archive and overdue display, and leap-day recurrence | All recurring patterns, request validation, and edit/archive behavior against real calling changes |
 | Auth | Fixture tests for email link handling and cookies | Real sign-in, account verification, recovery, and session refresh against test Supabase |
 | Conducting and private planning | Compiled Start fixture checks conducting permission, private responses, script rendering, and collaborative notes visibility | Live script refresh in a browser, edit and reorder flows, templates, and meeting transitions |
+| Meeting reminder email | Start fixture checks the feature grant, meeting eligibility, draft assignments, BCC privacy, and mail server rejection. The recipient Oracle checks that an ineligible selection blocks delivery. | Test account email delivery through the deployed SMTP configuration |
 | Admin and background jobs | The existing builds still compile | People and calling changes, data imports, role fixtures, job retries, and email delivery |
 
 ### Teaching program migration

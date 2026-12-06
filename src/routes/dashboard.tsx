@@ -91,16 +91,13 @@ function MeetingDashboard() {
             <Link to="/ym-yw-lessons" search={{ through: undefined, class: undefined }} className="underline">YM/YW lessons</Link>
             <Link to="/adult-teaching-lessons" search={{ through: undefined, class: undefined }} className="underline">Adult lessons</Link>
             <Link to="/youth-activities" search={{ readonly: undefined }} className="underline">Youth activities</Link>
-            {data.canManageRabnm && <Link to="/rabnm-planning" className="underline">Recognitions and advancements</Link>}
+            {data.canUseMeetingTools && <Link to="/meeting-planning" className="underline">Meeting planning</Link>}
             {data.canPlanCallings && <Link to="/calling-planning" search={{ calling: undefined }} className="underline">Calling planning</Link>}
             {data.canManageCallings && <Link to="/callings" className="underline">Callings</Link>}
-            {data.canViewAssignmentHistory && <Link to="/speaker-prayer-history" className="underline">Speaker and prayer history</Link>}
             {data.canPlanMusic && <Link to="/music" className="underline">Music planning</Link>}
             {data.canAccessAdminTables && <Link to="/admin" className="underline">Table admin</Link>}
             {data.canAddAnnouncement && <Link to="/submit/announcement" className="underline">Submit announcement</Link>}
             {data.canManageAnnouncements && <Link to="/announcements" className="underline">Manage announcements</Link>}
-            {data.canManageSchedule && <Link to="/meeting-schedule" className="underline">Meeting schedule</Link>}
-            {data.canManageCancellations && <Link to="/meeting-cancellations" className="underline">Meeting cancellations</Link>}
             {data.canCreate && <Link to="/meetings/new" className="underline">New meeting</Link>}
             {search.type && <Link to="/dashboard" search={{ ...search, type: undefined }} className="underline">Show all types</Link>}
             <Link to="/dashboard" search={{ ...search, past: search.past ? undefined : 1 }} className="underline">
