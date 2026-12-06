@@ -1,3 +1,4 @@
+import { readSacramentProgramItems } from "./sacrament-program-read";
 import { createClient } from "@/lib/supabase/server";
 import type { ProgramItemRow } from "@/lib/data/sacrament-program-shared";
 
@@ -37,15 +38,7 @@ import type { ProgramItemRow } from "@/lib/data/sacrament-program-shared";
 export * from "@/lib/data/sacrament-program-shared";
 
 export async function getSacramentProgramItems(meetingId: string): Promise<ProgramItemRow[]> {
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("sacrament_program_items")
-    .select("id, item_key, sort_order")
-    .eq("meeting_id", meetingId)
-    .order("sort_order", { ascending: true });
-
-  if (error || !data) return [];
-  return data.map((row) => ({ id: row.id, itemKey: row.item_key, sortOrder: row.sort_order }));
+  return readSacramentProgramItems(await createClient(), meetingId);
 }
 
 /**

@@ -19,6 +19,7 @@ const announcement = {
 
 test("Start serves public announcements and account routes", async () => {
   const requests = [];
+  let canConduct = false;
   const upstream = createServer((req, res) => {
     const url = new URL(req.url, "http://localhost");
     requests.push({ method: req.method, url });
@@ -44,9 +45,16 @@ test("Start serves public announcements and account routes", async () => {
       const cancelled = id === `eq.${cancelledId}`;
       const inactive = id === `eq.${programId}`;
       res.end(JSON.stringify(cancelled || inactive ? [{
-        date: "2020-01-05", stage: "archived", cancelled, cancellation_note: "snow",
+        date: "2020-01-05", stage: "archived", cancelled, cancellation_note: "snow", meeting_type_id: "sacrament-type",
         meeting_types: { name: "Fixture Sacrament Meeting" },
       }] : []));
+      return;
+    }
+    if ([
+      "/rest/v1/meeting_planned_elements", "/rest/v1/meeting_templates",
+      "/rest/v1/meeting_element_notes", "/rest/v1/sacrament_visiting_authorities",
+    ].includes(url.pathname)) {
+      res.end("[]");
       return;
     }
     if (url.pathname === "/rest/v1/sacrament_music") {
@@ -71,7 +79,10 @@ test("Start serves public announcements and account routes", async () => {
       return;
     }
     if (url.pathname === "/rest/v1/people") {
-      res.end(JSON.stringify([{ id: "fixture-person", name: "Fixture Member", callings: [{ active: true, calling_features: [{ feature_key: "sacrament_planning" }] }] }]));
+      const featureKeys = canConduct ? ["sacrament_planning", "sacrament_conducting"] : ["sacrament_planning"];
+      res.end(JSON.stringify([{ id: "fixture-person", name: "Fixture Member",
+        callings: [{ active: true, calling_features: featureKeys.map((feature_key) => ({ feature_key })) }],
+      }]));
       return;
     }
     if (url.pathname === "/rest/v1/youth_activities") {
@@ -183,6 +194,25 @@ test("Start serves public announcements and account routes", async () => {
     assert.match(await preview.text(), /Fixture Sacrament Meeting/);
     const musicRequest = requests.find(({ url }) => url.pathname === "/rest/v1/sacrament_music");
     assert.equal(musicRequest?.url.searchParams.get("status"), "eq.published");
+
+    const conductingUrl = `http://localhost/meetings/${programId}/conducting`;
+    const anonymousConducting = await app.fetch(new Request(conductingUrl));
+    assert.equal(new URL(anonymousConducting.headers.get("Location"), "http://localhost").pathname, "/login");
+
+    const scriptReads = (rows) => rows.filter(({ url }) => url.pathname === "/rest/v1/meeting_planned_elements").length;
+    const readsBefore = scriptReads(requests);
+    const denied = await app.fetch(new Request(conductingUrl, { headers: { Cookie: cookie } }));
+    assert.equal(new URL(denied.headers.get("Location"), "http://localhost").pathname, `/meetings/${programId}/public`);
+    assert.equal(scriptReads(requests), readsBefore);
+
+    canConduct = true;
+    const conducting = await app.fetch(new Request(conductingUrl, { headers: { Cookie: cookie } }));
+    assert.equal(conducting.status, 200);
+    assert.equal(conducting.headers.get("Cache-Control"), "private, no-store");
+    const conductingHtml = await conducting.text();
+    assert.match(conductingHtml, /Welcome to the Sacrament Meeting for the Fixture Ward/);
+    assert.match(conductingHtml, /Teaching Program/);
+    assert.ok(scriptReads(requests) > readsBefore);
 
     const invalidProgram = await app.fetch(new Request("http://localhost/meetings/not-an-id/public"));
     assert.equal(invalidProgram.status, 404);

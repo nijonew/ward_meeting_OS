@@ -1,3 +1,4 @@
+import { ANNOUNCEMENT_COLUMNS, readAnnouncementsByPlannedElement } from "./sacrament-announcements-read";
 import { createClient } from "@/lib/supabase/server";
 import { sweepPastAnnouncements } from "@/lib/data/announcements";
 import { SACRAMENT_MEETING_ANNOUNCEMENT_LABEL } from "@/lib/data/announcement-constants";
@@ -58,15 +59,6 @@ export interface PulledAnnouncement {
   recurrence_day_of_week: number | null;
   recurrence_nth_occurrence: number | null;
   recurrence_day_of_month: number | null;
-}
-
-const ANNOUNCEMENT_COLUMNS =
-  "id, title, body, organization, location, start_date, start_time, end_date, end_time, link_url, recurrence, recurrence_day_of_week, recurrence_nth_occurrence, recurrence_day_of_month";
-
-function toPulledAnnouncement(raw: unknown): PulledAnnouncement | null {
-  if (!raw) return null;
-  const r = Array.isArray(raw) ? raw[0] : raw;
-  return (r as PulledAnnouncement) ?? null;
 }
 
 /** Published, not yet pulled into THIS specific meeting (any of its
@@ -131,27 +123,9 @@ export async function getPullableAnnouncements(meetingId: string): Promise<Pulle
  * to the announcement since. */
 export async function getAnnouncementsByPlannedElement(
   meetingId: string,
-  options: { includeArchived?: boolean } = {}
+  options: { includeArchived?: boolean } = {},
 ): Promise<Map<string, PulledAnnouncement[]>> {
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from("sacrament_announcement_pulls")
-    .select(`planned_element_id, sort_order, announcements(${ANNOUNCEMENT_COLUMNS}, status)`)
-    .eq("meeting_id", meetingId)
-    .order("sort_order", { ascending: true });
-
-  const result = new Map<string, PulledAnnouncement[]>();
-  for (const row of (data ?? []) as { planned_element_id: string; announcements: unknown }[]) {
-    const raw = Array.isArray(row.announcements) ? row.announcements[0] : row.announcements;
-    const status = (raw as { status?: string } | null)?.status;
-    if (!options.includeArchived && status !== "published") continue;
-    const announcement = toPulledAnnouncement(raw);
-    if (!announcement) continue;
-    const list = result.get(row.planned_element_id);
-    if (list) list.push(announcement);
-    else result.set(row.planned_element_id, [announcement]);
-  }
-  return result;
+  return readAnnouncementsByPlannedElement(await createClient(), meetingId, options);
 }
 
 /**

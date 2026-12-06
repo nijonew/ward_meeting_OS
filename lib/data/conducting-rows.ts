@@ -3,8 +3,8 @@ import type { ElementNoteValue } from "@/lib/data/meeting-element-notes";
 import type { MusicRow, PlanningInfo, RabnmRow } from "@/lib/data/sacrament-planning";
 import type { VisitingAuthorityRow } from "@/lib/data/visiting-authorities";
 import type { PulledAnnouncement } from "@/lib/data/sacrament-announcements";
-import { formatAnnouncementScheduleLine } from "@/lib/data/announcements";
-import { formatTitleLastName, formatTitleFullName } from "@/lib/data/person-display";
+import { formatAnnouncementScheduleLine } from "@/lib/data/announcement-schedule";
+import { formatTitleLastName, formatTitleFullName } from "@/lib/data/person-display-data";
 import { resolveHymnUrl, type HymnalIndexEntry } from "@/lib/data/hymnal-shared";
 
 /**
