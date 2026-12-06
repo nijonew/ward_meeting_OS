@@ -50,3 +50,35 @@ export async function saveRotationMonths(
   revalidate();
   return { success: true };
 }
+
+/** Saves all 10 rows of the YM/YW Weekly Activity Type table at once
+ *  (migration 121) -- which weeks of the month are which kind of
+ *  activity for each group. Feeds `generateCombinedYouthActivities`
+ *  (lib/data/youth-activity-schedule.ts) directly -- editing this
+ *  changes what actually gets generated for that week going forward,
+ *  per the user's own confirmed choice. */
+export async function saveWeeklyActivityTypes(
+  _prevState: unknown,
+  formData: FormData
+): Promise<{ error?: string; success?: boolean }> {
+  const denied = await requireYouthActivityPlanningFeature();
+  if (denied) return denied;
+
+  const rows = [];
+  for (let week = 1; week <= 5; week++) {
+    const ymType = String(formData.get(`ym_week_${week}`) ?? "");
+    const ywType = String(formData.get(`yw_week_${week}`) ?? "");
+    if (!ymType || !ywType) return { error: "Choose a type for every week, both groups." };
+    rows.push({ youth_group: "YM", week_number: week, activity_type: ymType });
+    rows.push({ youth_group: "YW", week_number: week, activity_type: ywType });
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("youth_weekly_activity_types")
+    .upsert(rows, { onConflict: "youth_group,week_number" });
+  if (error) return { error: error.message };
+
+  revalidate();
+  return { success: true };
+}

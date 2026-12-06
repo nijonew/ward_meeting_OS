@@ -7,7 +7,7 @@ publishing, announcements, youth activities.
 **Production domain (always test/verify here, never a Vercel preview URL):**
 https://ward-meeting-os.vercel.app
 
-## Current migration number: 120
+## Current migration number: 121
 
 This file was reconciled 2026-09-06 after two parallel sessions
 (`main` directly, and this repo's `claude/project-workflow-review-226b91`
@@ -2067,6 +2067,96 @@ avoid confusing the two.
   Table Admin grid.
 
 ## Known open items
+
+**New: a YM/YW Weekly Activity Type table, driving Combined Activity
+generation directly -- migration `121`, not yet run, 2026-12-06.**
+The user's own request: "can we add a YM and YW weekly activity type
+table. This consists of listing weeks 1-5 for ym and for yw. Then the
+options for YW are 'Class', 'Combined YW', 'Combined YM/YW', and for
+YM it is 'Quorum', 'Combined YM', 'Combined YM/YW'. This is used to
+determine which weeks of the month are which type of activity and can
+inform the number of time per month a particular activity needs to be
+in the rotation." Confirmed via `AskUserQuestion` before building:
+should this actually drive which activities get auto-generated each
+week (replacing today's hardcoded pattern), or stay a reference table
+only for now? The user chose to have it drive generation immediately.
+
+**Replaces `NTH_WEDNESDAY_TO_ROTATION`, the one hardcoded pattern the
+whole ward shared until now.** `generateCombinedYouthActivities`
+(`lib/data/youth-activity-schedule.ts`) previously assumed ONE single
+weekly cadence applied to both genders at once (1st Wednesday =
+Combined YM, 2nd & 4th = Combined YW, 3rd = Combined YM/YW, 5th =
+nothing) -- there was no way to tell "YM's own week 2" apart from
+"YW's own week 2," since the pattern was the same shared constant for
+both. New `youth_weekly_activity_types` table (migration `121`): one
+row per `(youth_group, week_number)` -- `YM`/`YW` × weeks 1-5, ten rows
+total, plain text `activity_type` with no CHECK constraint (same house
+rule as every other admin-facing vocabulary column in this project,
+after one too many undocumented-constraint incidents). Seeded to
+reproduce exactly today's real cadence, so nothing changes the moment
+this migration runs -- correct it afterward on
+`/youth-activities/manage/rotations` if a 5th-Wednesday default (seeded
+as each group's own plain individual week, since the new options list
+has no blank/"nothing" choice) should be something else.
+
+**A week where YM and YW independently flag two different kinds of
+Combined activity (not the joint `combined_ym_yw`) now generates
+BOTH, not just one -- a real generalization, not an edge case silently
+dropped.** `generateCombinedYouthActivities`'s own per-Wednesday
+resolution (new private `resolveWeeklyTargets()`) used to produce at
+most one target per date; it now returns 0, 1, or 2, via one simple
+rule: either side flagging the joint `combined_ym_yw` always wins
+outright (one shared activity, regardless of what the other side
+says); otherwise each side's own `combined_<x>` independently produces
+its own target. This genuinely can produce two separate Combined
+activities on the same Wednesday (YM has its own Combined YM that
+week, YW independently has its own Combined YW the same week, neither
+flagged as the joint type) -- the safer, more information-preserving
+choice over silently keeping only one. The existing-row dedup check
+(skip a target that's already been generated) had to move from a
+plain `Set<activity_date>` to a `Set<"<date>::<group_name>">` composite
+key to correctly allow this -- a bare per-date check would have
+wrongly treated the second target as a duplicate of the first.
+
+**New `getWeeklyActivityTypes()`** (`lib/data/youth-activity-schedule.ts`)
+-- always returns exactly weeks 1-5 for each group, in order, even if a
+row is somehow missing (the migration seeds all ten, so this shouldn't
+happen) -- a blank `activity_type` rather than a week silently absent
+from the page. New `lib/data/youth-weekly-activity-constants.ts` (no
+`createClient` import, so it's safe for a Client Component to import
+directly, same split this app already uses elsewhere for exactly this
+reason) holds the two option lists (`YM_WEEKLY_TYPES`/`YW_WEEKLY_TYPES`)
+and the fixed week-number list.
+
+**New `saveWeeklyActivityTypes()`** (`app/youth-activities/manage/rotations/actions.ts`)
+and **`WeeklyActivityTypesForm`** (`components/youth-activities/WeeklyActivityTypesForm.tsx`)
+-- a small two-column table (Young Men / Young Women, weeks 1-5 down
+the side), one combined Save button, same "favorite grid format"
+dirty/pending-feedback convention as every other small form in this
+app. Rendered directly on `/youth-activities/manage/rotations`
+(`app/youth-activities/manage/rotations/page.tsx`), above the three
+existing per-rotation 12-month cards -- this table decides WHICH
+week-of-month produces a Combined activity at all (or two, or none);
+the rotation cards below it still decide WHO plans whichever activity
+that week turns out to need, unchanged. Gated on the same
+`youth_activity_planning` feature as everything else on this page; no
+new Table Admin fallback entry was added, matching the same decision
+already made for the sibling `youth_activity_rotation_months`/
+`youth_activity_rotations` tables (migration `118`).
+
+Confirmed via `tsc`/`eslint`/`next build --webpack` only, same no-live-
+database-access gap as everything else in this project -- **confirm
+migration number `121` is actually free before running it**, then ask
+the user to: check that nothing about the real upcoming Combined
+activities changes the moment the migration runs (the seed reproduces
+today's cadence exactly); edit a week's type for one group only (e.g.
+set YM's week 2 to "Combined YM" while leaving YW's week 2 at
+"Class") and confirm the next generation run produces a real Combined
+YM activity for that week with no corresponding YW one; and separately
+confirm that flagging the joint "Combined YM/YW" for either group on a
+given week always wins outright, generating just the one joint
+activity even if the other group's own type for that same week says
+something else.
 
 **The "Need cadence rules or to bulk-generate activities?" text link
 removed from Youth Activity Planning, no migration needed, 2026-12-06.**

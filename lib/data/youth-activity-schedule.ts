@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getMountainTimeNow } from "@/lib/data/timezone";
 import { weeklyDates } from "@/lib/data/cadence";
 import { ACTIVITY_CLASSES, combinedTypeForClass } from "@/lib/data/class-activities-shared";
+import { WEEKLY_ACTIVITY_WEEK_NUMBERS, type YouthWeeklyGroup } from "@/lib/data/youth-weekly-activity-constants";
 
 /**
  * Generates the three combined-week youth activities (Combined YM,
@@ -14,11 +15,30 @@ import { ACTIVITY_CLASSES, combinedTypeForClass } from "@/lib/data/class-activit
  * onto youth_activities rows, on an nth-Wednesday-of-month cadence that
  * has nothing to do with meetings.
  *
- * Cadence (fixed, per the user 2026-09-05 -- not read from a rules
- * table like Meeting Schedule, since there's exactly one fixed pattern
- * here, not many configurable ones): 1st Wednesday = Combined YM, 2nd
- * & 4th = Combined YW, 3rd = Combined YM/YW, 5th (when a month has one)
- * = nothing generated -- individual-group weeks aren't built yet.
+ * **Which week-of-month is which type of activity is itself an
+ * admin-editable table now, not a hardcoded pattern** (migration 121,
+ * 2026-12-06 -- the user's own request: "a YM and YW weekly activity
+ * type table... listing weeks 1-5 for ym and for yw... used to
+ * determine which weeks of the month are which type of activity").
+ * Before this, YM and YW shared one single hardcoded weekly pattern
+ * (1st Wednesday = Combined YM, 2nd & 4th = Combined YW, 3rd =
+ * Combined YM/YW, 5th = nothing). `youth_weekly_activity_types` makes
+ * the two genuinely independent -- each gets its own real row per
+ * week number 1-5, from its own vocabulary (YM: Quorum/Combined YM/
+ * Combined YM-YW; YW: Class/Combined YW/Combined YM-YW) -- seeded to
+ * reproduce exactly the old hardcoded pattern, correctable from there
+ * on `/youth-activities/manage/rotations`. `resolveWeeklyTargets`
+ * (below) derives which real activity/activities a given week
+ * actually needs: either side flagging "Combined YM/YW" always wins
+ * (one joint activity); otherwise each side's own "Combined `<X>`"
+ * independently produces its own activity -- which means a week CAN
+ * produce two separate combined activities at once (YM combined one
+ * way, YW combined a different way, not jointly) if the two tables
+ * are ever set to disagree like that, rather than silently dropping
+ * one. A week where both sides say their own plain individual type
+ * (Quorum/Class) produces nothing here at all, same as before --
+ * `fillYouthActivityPlaceholders` (below) is what gives an otherwise-
+ * uncovered class/quorum its own "TBD" placeholder.
  *
  * **Each rotation's own "who's up" is a literal, independently-editable
  * 12-month table, not a cyclic list** (migration 118, reworked
@@ -52,22 +72,58 @@ import { ACTIVITY_CLASSES, combinedTypeForClass } from "@/lib/data/class-activit
 export const ROTATION_KEYS = ["combined_ym", "combined_ym_yw", "combined_yw"] as const;
 export type RotationKey = (typeof ROTATION_KEYS)[number];
 
-/** nth Wednesday of the month (1-5) -> which rotation applies, and the
- *  attendee-scope `group_name` to store (see migration 032's comment on
- *  group_name vs. planning_group). null = nothing generated. */
-const NTH_WEDNESDAY_TO_ROTATION: Record<number, { key: RotationKey; groupName: string } | null> = {
-  1: { key: "combined_ym", groupName: "Combined YM" },
-  2: { key: "combined_yw", groupName: "Combined YW" },
-  3: { key: "combined_ym_yw", groupName: "Combined YM/YW" },
-  4: { key: "combined_yw", groupName: "Combined YW" },
-  5: null,
-};
-
 export const ROTATION_LABELS: Record<RotationKey, string> = {
   combined_ym: "Combined YM",
   combined_ym_yw: "Combined YM/YW",
   combined_yw: "Combined YW",
 };
+
+export interface WeeklyActivityTypeRow {
+  id: string;
+  youth_group: YouthWeeklyGroup;
+  week_number: number;
+  activity_type: string;
+}
+
+/** The YM/YW Weekly Activity Type table (migration 121) -- always
+ *  returns exactly weeks 1-5 for each group, in order, even if a row
+ *  is somehow missing (it shouldn't be -- the migration seeds all
+ *  ten) -- a `null` `activity_type` rather than a week silently
+ *  absent from the page. */
+export async function getWeeklyActivityTypes(): Promise<{ ym: WeeklyActivityTypeRow[]; yw: WeeklyActivityTypeRow[] }> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("youth_weekly_activity_types")
+    .select("id, youth_group, week_number, activity_type")
+    .order("week_number", { ascending: true });
+
+  const rows = (data ?? []) as WeeklyActivityTypeRow[];
+  const byGroup = (group: YouthWeeklyGroup) => {
+    const existing = new Map(rows.filter((r) => r.youth_group === group).map((r) => [r.week_number, r]));
+    return WEEKLY_ACTIVITY_WEEK_NUMBERS.map(
+      (week) => existing.get(week) ?? { id: "", youth_group: group, week_number: week, activity_type: "" }
+    );
+  };
+  return { ym: byGroup("YM"), yw: byGroup("YW") };
+}
+
+/** Which real activity/activities a given week-of-month (1-5) needs,
+ *  derived from that week's own YM/YW types -- see this file's own
+ *  top comment for the full reasoning. Either side flagging
+ *  "combined_ym_yw" always wins outright (one joint activity,
+ *  regardless of what the other side says); otherwise each side's
+ *  own "combined_<x>" independently produces its own target, so a
+ *  week can resolve to 0, 1, or 2 real activities. */
+function resolveWeeklyTargets(ymType: string, ywType: string): { key: RotationKey; groupName: string }[] {
+  if (ymType === "combined_ym_yw" || ywType === "combined_ym_yw") {
+    return [{ key: "combined_ym_yw", groupName: "Combined YM/YW" }];
+  }
+
+  const targets: { key: RotationKey; groupName: string }[] = [];
+  if (ymType === "combined_ym") targets.push({ key: "combined_ym", groupName: "Combined YM" });
+  if (ywType === "combined_yw") targets.push({ key: "combined_yw", groupName: "Combined YW" });
+  return targets;
+}
 
 interface RotationState {
   id: string;
@@ -138,43 +194,57 @@ export async function generateCombinedYouthActivities(
   // planning_group null, same "leave blank rather than block"
   // treatment every other optional field in this app already gets.
 
+  const { ym: ymWeeklyTypes, yw: ywWeeklyTypes } = await getWeeklyActivityTypes();
+  const ymTypeByWeek = new Map(ymWeeklyTypes.map((r) => [r.week_number, r.activity_type]));
+  const ywTypeByWeek = new Map(ywWeeklyTypes.map((r) => [r.week_number, r.activity_type]));
+
   const candidates = wednesdaysWithOccurrence(today, through);
   const candidateDates = candidates.map((c) => c.date);
 
+  // Keyed by (date, group_name), not just date -- a single Wednesday
+  // can now resolve to two independent activities (see
+  // resolveWeeklyTargets' own comment), so "does something already
+  // exist that day" alone is no longer precise enough to decide
+  // whether THIS specific target still needs generating.
   const { data: existing } = await supabase
     .from("youth_activities")
-    .select("activity_date")
+    .select("activity_date, group_name")
     .in("activity_date", candidateDates);
-  const existingDates = new Set(((existing ?? []) as { activity_date: string }[]).map((r) => r.activity_date));
+  const existingKeys = new Set(
+    ((existing ?? []) as { activity_date: string; group_name: string }[]).map((r) => `${r.activity_date}::${r.group_name}`)
+  );
 
   let created = 0;
   let skippedExisting = 0;
   const toInsert: Record<string, unknown>[] = [];
 
   for (const { date, nth } of candidates) {
-    const rule = NTH_WEDNESDAY_TO_ROTATION[nth];
-    if (!rule) continue; // 5th Wednesday -- nothing generated
+    const targets = resolveWeeklyTargets(ymTypeByWeek.get(nth) ?? "quorum", ywTypeByWeek.get(nth) ?? "class");
 
-    if (existingDates.has(date)) {
-      skippedExisting += 1;
-      continue;
+    for (const target of targets) {
+      const key = `${date}::${target.groupName}`;
+      if (existingKeys.has(key)) {
+        skippedExisting += 1;
+        continue;
+      }
+
+      const rotation = rotations.get(target.key);
+      const monthOfYear = Number(date.slice(5, 7));
+      const planningGroup = rotation?.byMonth.get(monthOfYear) ?? null;
+
+      toInsert.push({
+        activity_date: date,
+        activity_time: "19:00",
+        title: `${ROTATION_LABELS[target.key]} Activity (TBD)`,
+        group_name: target.groupName,
+        planning_group: planningGroup,
+        status: "draft",
+        confirmed: false,
+      });
+
+      existingKeys.add(key); // guards against this same target somehow resolving twice within one run
+      created += 1;
     }
-
-    const rotation = rotations.get(rule.key);
-    const monthOfYear = Number(date.slice(5, 7));
-    const planningGroup = rotation?.byMonth.get(monthOfYear) ?? null;
-
-    toInsert.push({
-      activity_date: date,
-      activity_time: "19:00",
-      title: `${ROTATION_LABELS[rule.key]} Activity (TBD)`,
-      group_name: rule.groupName,
-      planning_group: planningGroup,
-      status: "draft",
-      confirmed: false,
-    });
-
-    created += 1;
   }
 
   if (toInsert.length > 0) {

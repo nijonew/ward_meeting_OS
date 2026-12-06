@@ -2,10 +2,11 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { AppHeader } from "@/components/AppHeader";
 import { getSessionUser, hasFeature } from "@/lib/supabase/get-session-user";
-import { getYouthActivityRotations, type YouthActivityRotation } from "@/lib/data/youth-activity-schedule";
+import { getYouthActivityRotations, getWeeklyActivityTypes, type YouthActivityRotation } from "@/lib/data/youth-activity-schedule";
 import { getMountainTimeNow } from "@/lib/data/timezone";
 import { classesForCombinedGroup } from "@/lib/data/class-activities-shared";
 import { RotationMonthsForm } from "@/components/youth-activities/RotationMonthsForm";
+import { WeeklyActivityTypesForm } from "@/components/youth-activities/WeeklyActivityTypesForm";
 
 /**
  * Combined-week rotation planning, editable at last -- the user's
@@ -38,6 +39,17 @@ import { RotationMonthsForm } from "@/components/youth-activities/RotationMonths
  * Combined-group page, ActivitiesTable's editable column) still
  * always overrides whatever this plan would have assigned, unchanged
  * from before this rework.
+ *
+ * **Gained a Weekly Activity Type table underneath, 2026-12-06**
+ * (migration 121, the user's own request: "listing weeks 1-5 for ym
+ * and for yw... used to determine which weeks of the month are which
+ * type of activity"). This is the piece that actually decides WHICH
+ * week-of-month produces a Combined YM / Combined YW / Combined
+ * YM/YW activity at all (or none) -- the three rotation cards above
+ * only ever decide WHO plans whichever activity that week turns out
+ * to need. Confirmed via `AskUserQuestion` that editing it should
+ * drive `generateCombinedYouthActivities` directly, not just sit as a
+ * reference.
  */
 function RotationCard({ rotation, currentMonth }: { rotation: YouthActivityRotation; currentMonth: number }) {
   const eligibleClasses = classesForCombinedGroup(rotation.label) ?? [];
@@ -69,6 +81,7 @@ export default async function YouthActivityRotationsPage() {
   }
 
   const rotations = await getYouthActivityRotations();
+  const weeklyTypes = await getWeeklyActivityTypes();
   const currentMonth = Number(getMountainTimeNow().dateIso.slice(5, 7));
 
   return (
@@ -91,6 +104,8 @@ export default async function YouthActivityRotationsPage() {
           page) always overrides this, and is never overwritten by it later.
         </p>
       </section>
+
+      <WeeklyActivityTypesForm ym={weeklyTypes.ym} yw={weeklyTypes.yw} />
 
       <div className="flex flex-col gap-4">
         {rotations.map((r) => (
