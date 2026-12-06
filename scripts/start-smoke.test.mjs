@@ -277,6 +277,7 @@ test("Start serves public announcements and account routes", async (t) => {
   const feedbackImages = new Set();
   let failFeedbackInsert = false;
   let failProgramMusic = false;
+  let failAnnouncementRead = false;
   let placementRuns = 0;
   let failPlacement = false;
   let archiveRows = [];
@@ -456,6 +457,10 @@ test("Start serves public announcements and account routes", async (t) => {
       return;
     }
     if (url.pathname === "/rest/v1/announcements") {
+      if (failAnnouncementRead && req.method === "GET") {
+        res.writeHead(500).end(JSON.stringify({ code: "XX000", message: "Fixture announcement read failure" }));
+        return;
+      }
       if (url.searchParams.get("select") === "id,title,where_announced,start_date,start_time,end_date,end_time,recurrence") {
         const council = { where_announced: "Ward Council Meeting", start_time: null, end_date: null, end_time: null, recurrence: null };
         res.end(JSON.stringify([
@@ -1392,6 +1397,14 @@ test("Start serves public announcements and account routes", async (t) => {
     const request = requests.find(({ url }) => url.pathname === "/rest/v1/announcements");
     assert.equal(request.url.searchParams.get("status"), "eq.published");
     assert.doesNotMatch(request.url.searchParams.get("select"), /submitted_by/);
+
+    failAnnouncementRead = true;
+    const failedAnnouncements = await app.fetch(new Request("http://localhost/announcements/public"));
+    assert.equal(failedAnnouncements.status, 500);
+    const failedAnnouncementsHtml = await failedAnnouncements.text();
+    assert.match(failedAnnouncementsHtml, /role="alert"><p>Ward OS could not load this page\./);
+    assert.match(failedAnnouncementsHtml, />Try again<\/button>/);
+    failAnnouncementRead = false;
 
     const calendar = await app.fetch(new Request("http://localhost/calendar?y=2026&m=12"));
     assert.equal(calendar.status, 200);
