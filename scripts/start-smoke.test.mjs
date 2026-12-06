@@ -69,6 +69,13 @@ test("Start serves public announcements and account routes", async (t) => {
   let canSendMeetingReminders = false;
   let reminderMeetingCancelled = false;
   let canManageCallings = false;
+  let canManageRotations = false;
+  const prayerRotationId = "50000000-0000-0000-0000-000000000001";
+  const prayerMemberId = "50000000-0000-0000-0000-000000000002";
+  const rotationCallingId = "50000000-0000-0000-0000-000000000003";
+  const prayerCalling = { id: rotationCallingId, name: "Fixture council secretary", active: true, current_holder_id: historyPersonId };
+  const gridWrites = [];
+  const rotationOrderWrites = [];
   let canPlanCallings = false;
   const callingChanges = [];
   const callingPatches = [];
@@ -320,6 +327,11 @@ test("Start serves public announcements and account routes", async (t) => {
         res.end(JSON.stringify([{ id: councilId }]));
         return;
       }
+      if (canManageRotations && url.searchParams.get("select") === "id,date,meeting_types!inner(slug)" &&
+          url.searchParams.get("meeting_types.slug") === "eq.ward-council") {
+        res.end(JSON.stringify([{ id: councilId, date: "2099-12-06", meeting_types: { slug: "ward-council" } }]));
+        return;
+      }
       if (url.searchParams.get("select") === "id,date,time_of_day,meeting_type_id,meeting_types!inner(slug)") {
         const id = url.searchParams.get("id");
         res.end(JSON.stringify(reminderMeetingCancelled || (id && id !== `eq.${councilId}`) ? [] : [{
@@ -483,6 +495,32 @@ test("Start serves public announcements and account routes", async (t) => {
       res.end(JSON.stringify([{ id: reminderId }]));
       return;
     }
+    if (url.pathname === "/rest/v1/rpc/save_rotation_grid" || url.pathname === "/rest/v1/rpc/reorder_rotation_members") {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const body = JSON.parse(Buffer.concat(chunks).toString());
+      if (url.pathname.endsWith("save_rotation_grid")) gridWrites.push(body);
+      else rotationOrderWrites.push(body);
+      res.end("0");
+      return;
+    }
+    if (canManageRotations && url.pathname === "/rest/v1/rotations") {
+      res.end(JSON.stringify([{
+        id: prayerRotationId, element_key: "opening_prayer", meeting_type_id: councilTypeId,
+        next_index: 0, eligibility_source: "manual", meeting_types: { name: "Ward Council" },
+        rotation_members: [{ id: prayerMemberId, calling_id: rotationCallingId, sort_order: 0,
+          callings: { ...prayerCalling, people: { name: "Fixture prayer assignee" } } }],
+      }]));
+      return;
+    }
+    if (canManageRotations && url.pathname === "/rest/v1/meeting_type_members" && url.searchParams.has("callings.active")) {
+      res.end(JSON.stringify([{ callings: prayerCalling }]));
+      return;
+    }
+    if (canManageRotations && url.pathname === "/rest/v1/bishopric_assignments") {
+      res.end(JSON.stringify([{ meeting_id: councilId, role: "opening_prayer", assigned_to_id: historyPersonId }]));
+      return;
+    }
     if (url.pathname === "/rest/v1/rotations" || url.pathname === "/rest/v1/callings") {
       res.end("[]");
       return;
@@ -639,7 +677,7 @@ test("Start serves public announcements and account routes", async (t) => {
         res.end(JSON.stringify([{ id: historyPersonId, name: "Fixture history speaker", age_group: "adult", speaking_note: "Fixture note" }]));
         return;
       }
-      const featureKeys = [canPlan ? "sacrament_planning" : null, canConduct ? "sacrament_conducting" : null, canManageSchedule ? "meeting_schedule" : null, canManageCancellations ? "meeting_cancellations" : null, canAddAnnouncement ? "announcement_adding" : null, canManageAnnouncements ? "announcement_management" : null, canAdminAnnouncements ? "table_admin_announcements" : null, canEnterMusic ? "sacrament_music" : null, canSeeHistory ? "speaker_prayer_history" : null, canSendMeetingReminders ? "meeting_reminder_email" : null, canManageCallings ? "callings_roster" : null, canPlanCallings ? "calling_planning" : null, canManageRabnm ? "sacrament_rabnm" : null, canTeachDeacons ? "teaching_schedule_deacons" : null, canManageWardEvents ? "ward_event_planning" : null, canManageYouthActivities ? "youth_activity_planning" : null, councilFeature].filter(Boolean);
+      const featureKeys = [canPlan ? "sacrament_planning" : null, canConduct ? "sacrament_conducting" : null, canManageSchedule ? "meeting_schedule" : null, canManageCancellations ? "meeting_cancellations" : null, canAddAnnouncement ? "announcement_adding" : null, canManageAnnouncements ? "announcement_management" : null, canAdminAnnouncements ? "table_admin_announcements" : null, canEnterMusic ? "sacrament_music" : null, canSeeHistory ? "speaker_prayer_history" : null, canSendMeetingReminders ? "meeting_reminder_email" : null, canManageCallings ? "callings_roster" : null, canManageRotations ? "rotations" : null, canPlanCallings ? "calling_planning" : null, canManageRabnm ? "sacrament_rabnm" : null, canTeachDeacons ? "teaching_schedule_deacons" : null, canManageWardEvents ? "ward_event_planning" : null, canManageYouthActivities ? "youth_activity_planning" : null, councilFeature].filter(Boolean);
       res.end(JSON.stringify([{ id: "fixture-person", name: "Fixture Member",
         callings: [{ active: true, calling_features: featureKeys.map((feature_key) => ({ feature_key })) }],
       }]));
@@ -1184,6 +1222,28 @@ test("Start serves public announcements and account routes", async (t) => {
     rejectReminderRecipients = true;
     assert.match(await (await sendReminderMessage(councilId, [historyPersonId])).text(), /rejected 1 of 1/);
     canSendMeetingReminders = false;
+
+    const gridEdit = {
+      meeting_id: councilId, role: "opening_prayer", calling_id: null, expected_person_id: historyPersonId,
+    };
+    const saveRotation = (edits = [gridEdit]) => rpc("changeRotation", { action: "save", type: "ward-council", edits });
+    assert.match(await (await openMeetingTool("rotations?type=ward-council")).text(), /doesn’t have access/);
+    assert.match(await (await saveRotation()).text(), /cannot manage assignment rotations/);
+    canManageRotations = true;
+    assert.match(await (await openMeetingTool("meeting-planning")).text(), /href="\/rotations"/);
+    const rotationsPage = await openMeetingTool("rotations?type=ward-council&through=2099-12-31");
+    assert.equal(rotationsPage.status, 200);
+    const rotationsHtml = await rotationsPage.text();
+    assert.match(rotationsHtml, /Fixture council secretary/);
+    assert.match(rotationsHtml, /Opening Prayer/);
+    assert.match(rotationsHtml, /2099-12-31/);
+    assert.match(await (await saveRotation([gridEdit, gridEdit])).text(), /only be changed once/);
+    assert.equal(gridWrites.length, 0);
+    assert.match(await (await saveRotation()).text(), /clearedVacant/);
+    assert.deepEqual(gridWrites, [{ p_type: "ward-council", p_edits: [gridEdit] }]);
+    await rpc("changeRotation", { action: "reorder", rotationId: prayerRotationId, ids: [prayerMemberId] });
+    assert.deepEqual(rotationOrderWrites, [{ p_rotation_id: prayerRotationId, p_members: [prayerMemberId] }]);
+    canManageRotations = false;
 
     const historyPage = (suffix = "") => app.fetch(new Request(`http://localhost/speaker-prayer-history${suffix}`, { headers: { Cookie: cookie } }));
     const historyChange = (fields) => rpc("changeAssignmentHistory", fields);

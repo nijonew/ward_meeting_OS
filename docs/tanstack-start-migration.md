@@ -70,3 +70,5 @@ Apply `125_atomic_ward_event_generation.sql` before deploying the Ward Events ge
 Apply `126_atomic_youth_activity_edits.sql` before deploying the youth activity editors. Both runtimes use it to commit Combined activities and class copies together. A class save checks that the displayed source is still current before changing it.
 
 Apply `127_atomic_calling_announcement.sql` before deploying calling planning. Both runtimes use it to place calling and release announcements, update the calling change, and clear meeting exclusions in one transaction. Run `psql -X -d <disposable-empty-database> -f tests/sql/calling-announcement.sql` to check permissions, rollback, and retries.
+
+Apply `128_atomic_rotation_grid.sql` before deploying assignment rotations. The Start grid sends only edited assignments and checks for concurrent changes. Rotation pushes commit assignments and the next rotation position together. Run `psql -X -d <disposable-empty-database> -f tests/sql/rotation-grid.sql` to check the database behavior.

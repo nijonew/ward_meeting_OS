@@ -24,6 +24,7 @@ import { Route as MeetingScheduleRouteImport } from './routes/meeting-schedule'
 import { Route as MusicRouteImport } from './routes/music'
 import { Route as RabnmPlanningRouteImport } from './routes/rabnm-planning'
 import { Route as RemindersRouteImport } from './routes/reminders'
+import { Route as RotationsRouteImport } from './routes/rotations'
 import { Route as TeachingCalendarRouteImport } from './routes/teaching-calendar'
 import { Route as WardEventsRouteImport } from './routes/ward-events'
 import { Route as YmYwLessonsRouteImport } from './routes/ym-yw-lessons'
@@ -136,6 +137,11 @@ const RabnmPlanningRoute = RabnmPlanningRouteImport.update({
 const RemindersRoute = RemindersRouteImport.update({
   id: '/reminders',
   path: '/reminders',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RotationsRoute = RotationsRouteImport.update({
+  id: '/rotations',
+  path: '/rotations',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TeachingCalendarRoute = TeachingCalendarRouteImport.update({
@@ -352,6 +358,7 @@ export interface FileRoutesByFullPath {
   '/music': typeof MusicRoute
   '/rabnm-planning': typeof RabnmPlanningRoute
   '/reminders': typeof RemindersRoute
+  '/rotations': typeof RotationsRoute
   '/teaching-calendar': typeof TeachingCalendarRoute
   '/ward-events': typeof WardEventsRoute
   '/ym-yw-lessons': typeof YmYwLessonsRoute
@@ -407,6 +414,7 @@ export interface FileRoutesByTo {
   '/music': typeof MusicRoute
   '/rabnm-planning': typeof RabnmPlanningRoute
   '/reminders': typeof RemindersRoute
+  '/rotations': typeof RotationsRoute
   '/teaching-calendar': typeof TeachingCalendarRoute
   '/ward-events': typeof WardEventsRoute
   '/ym-yw-lessons': typeof YmYwLessonsRoute
@@ -463,6 +471,7 @@ export interface FileRoutesById {
   '/music': typeof MusicRoute
   '/rabnm-planning': typeof RabnmPlanningRoute
   '/reminders': typeof RemindersRoute
+  '/rotations': typeof RotationsRoute
   '/teaching-calendar': typeof TeachingCalendarRoute
   '/ward-events': typeof WardEventsRoute
   '/ym-yw-lessons': typeof YmYwLessonsRoute
@@ -520,6 +529,7 @@ export interface FileRouteTypes {
     | '/music'
     | '/rabnm-planning'
     | '/reminders'
+    | '/rotations'
     | '/teaching-calendar'
     | '/ward-events'
     | '/ym-yw-lessons'
@@ -575,6 +585,7 @@ export interface FileRouteTypes {
     | '/music'
     | '/rabnm-planning'
     | '/reminders'
+    | '/rotations'
     | '/teaching-calendar'
     | '/ward-events'
     | '/ym-yw-lessons'
@@ -630,6 +641,7 @@ export interface FileRouteTypes {
     | '/music'
     | '/rabnm-planning'
     | '/reminders'
+    | '/rotations'
     | '/teaching-calendar'
     | '/ward-events'
     | '/ym-yw-lessons'
@@ -686,6 +698,7 @@ export interface RootRouteChildren {
   MusicRoute: typeof MusicRoute
   RabnmPlanningRoute: typeof RabnmPlanningRoute
   RemindersRoute: typeof RemindersRoute
+  RotationsRoute: typeof RotationsRoute
   TeachingCalendarRoute: typeof TeachingCalendarRoute
   WardEventsRoute: typeof WardEventsRoute
   YmYwLessonsRoute: typeof YmYwLessonsRoute
@@ -831,6 +844,13 @@ declare module '@tanstack/react-router' {
       path: '/reminders'
       fullPath: '/reminders'
       preLoaderRoute: typeof RemindersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/rotations': {
+      id: '/rotations'
+      path: '/rotations'
+      fullPath: '/rotations'
+      preLoaderRoute: typeof RotationsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/teaching-calendar': {
@@ -1118,6 +1138,7 @@ const rootRouteChildren: RootRouteChildren = {
   MusicRoute: MusicRoute,
   RabnmPlanningRoute: RabnmPlanningRoute,
   RemindersRoute: RemindersRoute,
+  RotationsRoute: RotationsRoute,
   TeachingCalendarRoute: TeachingCalendarRoute,
   WardEventsRoute: WardEventsRoute,
   YmYwLessonsRoute: YmYwLessonsRoute,

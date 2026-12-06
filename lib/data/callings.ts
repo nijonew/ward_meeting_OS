@@ -1,3 +1,4 @@
+import { readCallingsForMeetingType } from "./rotation-callings-read";
 import { createClient } from "@/lib/supabase/server";
 import { readCallingRoster, type CallingListItem } from "./calling-roster";
 
@@ -84,23 +85,7 @@ export async function getCallingNamesByPersonId(): Promise<Record<string, string
  * `calling_id`.
  */
 export async function getCallingsForMeetingType(meetingTypeId: string): Promise<CallingOption[]> {
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from("meeting_type_members")
-    .select("callings!inner(id, name, title_prefix, active)")
-    .eq("meeting_type_id", meetingTypeId)
-    .eq("callings.active", true);
-
-  const seen = new Set<string>();
-  const result: CallingOption[] = [];
-  for (const row of (data ?? []) as unknown[]) {
-    const r = row as { callings: CallingOption[] | CallingOption | null };
-    const calling = Array.isArray(r.callings) ? r.callings[0] : r.callings;
-    if (!calling || seen.has(calling.id)) continue;
-    seen.add(calling.id);
-    result.push(calling);
-  }
-  return result.sort((a, b) => a.name.localeCompare(b.name));
+  return readCallingsForMeetingType(await createClient(), meetingTypeId);
 }
 
 export async function getAllCallings(): Promise<CallingListItem[]> {
