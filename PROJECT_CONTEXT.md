@@ -1,11 +1,17 @@
-# Ward OS — Project Context for Claude Code
+# Ward OS project context
 
-Next.js / TypeScript / Tailwind app on Vercel, Supabase backend. LDS ward
-meeting planning: agendas, assignments, rotations, sacrament program
-publishing, announcements, youth activities.
+This branch runs Ward OS on TanStack Start with TypeScript, Tailwind,
+and Supabase. TanStack Query handles shared server state. Ward OS helps
+wards plan agendas, assignments, rotations, sacrament programs,
+announcements, and youth activities.
 
-**Production domain (always test/verify here, never a Vercel preview URL):**
-https://ward-meeting-os.vercel.app
+Use [the migration guide](docs/tanstack-start-migration.md) for the
+current deployment steps and test the migration with a test Supabase
+project. The [production site](https://ward-meeting-os.vercel.app)
+serves the live ward.
+
+The notes below record earlier implementation decisions and may refer
+to file paths and environment variables from before the migration.
 
 ## Current migration number: 121
 
