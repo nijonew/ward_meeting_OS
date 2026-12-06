@@ -1,3 +1,4 @@
+import { assignNewMeetingRotations, holdersByCallingName, resolveSingleHolder, resolveRotationMemberIds, PERSON_AND_TEXT_ROTATION_KEYS } from "./rotation-assignment";
 import { computeEligiblePersonIds, computeEligiblePersonIdsForFixedCalling, personOptionsByIds, readEligiblePeopleByElementKey } from "./agenda-eligibility-read";
 export { computeEligiblePersonIds, personOptionsByIds } from "./agenda-eligibility-read";
 import { CONDUCTING_CALLING_ORDER, fixedCallingNamesForKey } from "./fixed-calling-names";
@@ -191,70 +192,6 @@ async function computeEligibleCallingIds(
 
 
 /**
- * Resolves each of the given calling NAMES to every distinct current
- * holder id among active `callings` rows with that exact name --
- * plural, because this app's own established convention for a calling
- * with more than one simultaneous holder (see e.g. the "Stake High
- * Councilor (<area>)" seats) is literally a second `callings` row
- * sharing the same name, which is also exactly what happens if a name
- * gets accidentally duplicated (a test account added as "another"
- * counselor, say). A caller that can only use ONE holder per name must
- * decide what "more than one" means for its own purpose -- see
- * resolveSingleHolder below -- rather than silently collapsing to
- * "whichever row the query happened to return last," which is the bug
- * a plain `new Map(rows.map((c) => [c.name, c.current_holder_id]))`
- * construction has every time.
- *
- * **Bug found and fixed 2026-10-31** (the user's own report: "since I
- * played with the first counselor position by adding a test account
- * as another first counselor it is not recognized in rotations"):
- * exactly this collapse, in three places --
- * applyFixedSacramentRoles/pushFixedSacramentRolesToUpcomingMeetings
- * (Presiding/Conducting auto-assignment) both used the plain-Map
- * pattern directly, and eligiblePeopleByColumn's own Conducting-column
- * dropdown used an equivalent single-row-per-name Map. Once a second
- * active "Bishopric First Counselor" row existed, whichever of the two
- * rows Postgres happened to return last silently became "the" holder
- * everywhere -- the real counselor could stop being assigned (or stop
- * showing as a pickable option) with no error, depending purely on
- * query result order.
- */
-async function holdersByCallingName(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  names: string[]
-): Promise<Map<string, string[]>> {
-  const { data } = await supabase.from("callings").select("name, current_holder_id").in("name", names).eq("active", true);
-  const result = new Map<string, string[]>();
-  for (const row of (data ?? []) as { name: string; current_holder_id: string | null }[]) {
-    if (!row.current_holder_id) continue;
-    const existing = result.get(row.name);
-    if (existing) {
-      if (!existing.includes(row.current_holder_id)) existing.push(row.current_holder_id);
-    } else {
-      result.set(row.name, [row.current_holder_id]);
-    }
-  }
-  return result;
-}
-
-/**
- * Narrows holdersByCallingName's per-name list down to exactly one
- * holder, for a caller that can only ever write a single person into a
- * single-value field (Presiding, Conducting). Vacant (no holder) and
- * ambiguous (2+ distinct holders -- a duplicated calling name) are both
- * treated as "nothing to assign," but counted/reported separately --
- * ambiguous is a real data problem worth surfacing to an admin
- * (duplicate calling rows), not silently indistinguishable from an
- * ordinary vacancy.
- */
-function resolveSingleHolder(holders: Map<string, string[]>, name: string): { personId: string | null; ambiguous: boolean } {
-  const ids = holders.get(name);
-  if (!ids || ids.length === 0) return { personId: null, ambiguous: false };
-  if (ids.length > 1) return { personId: null, ambiguous: true };
-  return { personId: ids[0], ambiguous: false };
-}
-
-/**
  * Finds eligible CALLINGS for a rotation's configured source, and
  * replaces its calling-based membership with them (preserving existing
  * sort order for a calling still eligible, appending a newly-eligible
@@ -339,44 +276,6 @@ export async function syncRotationMembership(rotationId: string): Promise<{ erro
   return {};
 }
 
-/**
- * Resolves a rotation's own member list (sorted by sort_order) down to a
- * plain array of concrete person ids -- a calling-based member (migration
- * `080`) resolves to that calling's CURRENT holder, read fresh right here,
- * same as applyFixedSacramentRoles already does for Presiding/Conducting;
- * a person-based member passes through unchanged. A calling-based member
- * whose calling is currently vacant is dropped entirely, matching every
- * other "skip, don't guess" vacant-calling rule in this app -- the
- * resulting array can end up shorter than the member list itself, which
- * is fine: apply_rotation_assignment's own next_index % length pointer
- * already tolerates a shrinking array the same way it already tolerates
- * someone being removed from a rotation outright.
- */
-async function resolveRotationMemberIds(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  members: { person_id: string | null; calling_id: string | null; sort_order: number }[]
-): Promise<string[]> {
-  const sorted = [...members].sort((a, b) => a.sort_order - b.sort_order);
-  const callingIds = Array.from(new Set(sorted.map((m) => m.calling_id).filter((id): id is string => Boolean(id))));
-
-  let holderByCallingId = new Map<string, string | null>();
-  if (callingIds.length > 0) {
-    const { data } = await supabase.from("callings").select("id, current_holder_id").in("id", callingIds);
-    holderByCallingId = new Map(((data ?? []) as { id: string; current_holder_id: string | null }[]).map((c) => [c.id, c.current_holder_id]));
-  }
-
-  const resolved: string[] = [];
-  for (const m of sorted) {
-    if (m.calling_id) {
-      const holderId = holderByCallingId.get(m.calling_id);
-      if (holderId) resolved.push(holderId);
-      continue;
-    }
-    if (m.person_id) resolved.push(m.person_id);
-  }
-  return resolved;
-}
-
 export interface PushRotationResult {
   filled: number;
   overwritten: number;
@@ -392,7 +291,7 @@ export interface PushRotationResult {
 // same set, which is exactly how the grid's own copy of this routing
 // went missing and stayed broken (2026-10-21, see getAssignmentGrid's
 // own doc comment below for that bug).
-export const PERSON_AND_TEXT_ROTATION_KEYS = new Set(["spiritual_thought", "handbook_training"]);
+export { PERSON_AND_TEXT_ROTATION_KEYS } from "./rotation-assignment";
 
 /**
  * "Push rotations starting <date>" (the user's own request, 2026-09-06)
@@ -749,46 +648,6 @@ export async function getEligiblePeopleByElementKey(
 }
 
 /**
- * Presiding and Conducting for a new Sacrament Meeting, resolved directly
- * from the Bishop/counselor callings rather than the generic per-meeting
- * rotation pointer -- see applyRotationsToNewMeeting. Both stay fully
- * editable afterward like any other sacrament_assignments row (via the
- * planning view or the Table Admin grid); this only sets the default.
- * Silently skips a role if the relevant calling is currently vacant,
- * matching how the generic rotation path skips an empty member list --
- * and skips it the same way if the calling name is currently
- * AMBIGUOUS (two or more active `callings` rows sharing that name with
- * different holders), rather than guessing which one is "real" (see
- * holdersByCallingName's own doc comment above).
- */
-async function applyFixedSacramentRoles(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  meetingId: string,
-  date: string
-): Promise<void> {
-  const holders = await holdersByCallingName(supabase, CONDUCTING_CALLING_ORDER);
-
-  const monthIndex = new Date(`${date}T00:00:00`).getMonth() % 3;
-  const roles: { role: string; personId: string | null }[] = [
-    { role: "presiding", personId: resolveSingleHolder(holders, "Bishop").personId },
-    { role: "conducting", personId: resolveSingleHolder(holders, CONDUCTING_CALLING_ORDER[monthIndex]).personId },
-  ];
-
-  // A brand-new meeting never has an existing row for either role, so
-  // both inserts can go in one batched call instead of two sequential
-  // ones -- a small win on its own, but this runs inside
-  // generateMeetingsFromRules' own per-meeting loop too, where it was
-  // compounding into a real delay the one time a bulk Generate actually
-  // creates several meetings at once.
-  const toInsert = roles
-    .filter((r) => r.personId)
-    .map((r) => ({ meeting_id: meetingId, role: r.role, assigned_to_id: r.personId as string }));
-  if (toInsert.length > 0) {
-    await supabase.from("sacrament_assignments").insert(toInsert);
-  }
-}
-
-/**
  * Called once, right after a new meeting is created. For every rotation
  * configured for that meeting type: writes the next-in-line person as
  * that element's assignment for the new meeting, then advances the
@@ -807,58 +666,7 @@ async function applyFixedSacramentRoles(
  * to back.
  */
 export async function applyRotationsToNewMeeting(meetingId: string, meetingTypeId: string, meetingTypeSlug: string): Promise<void> {
-  const supabase = await createClient();
-  const isSacrament = meetingTypeSlug === "sacrament-meeting";
-
-  if (isSacrament) {
-    const { data: meetingRow } = await supabase.from("meetings").select("date").eq("id", meetingId).single();
-    if (meetingRow?.date) await applyFixedSacramentRoles(supabase, meetingId, meetingRow.date);
-  }
-
-  const { data: rotations } = await supabase
-    .from("rotations")
-    .select("id, element_key, rotation_members(person_id, calling_id, sort_order)")
-    .eq("meeting_type_id", meetingTypeId);
-
-  if (!rotations) return;
-
-  const roleTable = isSacrament ? "sacrament_assignments" : "bishopric_assignments";
-
-  for (const row of rotations as unknown[]) {
-    const r = row as {
-      id: string;
-      element_key: string;
-      rotation_members: { person_id: string | null; calling_id: string | null; sort_order: number }[] | null;
-    };
-
-    // Conducting is now set by applyFixedSacramentRoles above, not this
-    // generic pointer -- skip it here so a Sacrament Meeting doesn't end
-    // up with two conflicting "conducting" assignment rows. (Its
-    // `rotations` config row, if still configured, is simply unused now.)
-    if (isSacrament && r.element_key === "conducting") continue;
-
-    if ((r.rotation_members ?? []).length === 0) continue;
-    const memberIds = await resolveRotationMemberIds(supabase, r.rotation_members ?? []);
-    if (memberIds.length === 0) continue; // all calling-based members are currently vacant
-
-    const target = PERSON_AND_TEXT_ROTATION_KEYS.has(r.element_key) ? "element_notes" : roleTable;
-
-    const { error } = await supabase.rpc("apply_rotation_assignment", {
-      p_rotation_id: r.id,
-      p_meeting_id: meetingId,
-      p_element_key: r.element_key,
-      p_target: target,
-      p_member_ids: memberIds,
-    });
-
-    if (error) {
-      // Best-effort, matching this function's existing behavior (one
-      // rotation failing shouldn't stop the rest from being applied) --
-      // but now at least surfaced instead of silently swallowed, since
-      // the two writes this replaces never checked their errors either.
-      console.error(`applyRotationsToNewMeeting: rotation ${r.id} (${r.element_key}) failed:`, error.message);
-    }
-  }
+  return assignNewMeetingRotations(await createClient(), meetingId, meetingTypeId, meetingTypeSlug);
 }
 
 // ---------------------------------------------------------------------

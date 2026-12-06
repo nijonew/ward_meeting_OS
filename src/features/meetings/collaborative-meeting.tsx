@@ -76,6 +76,7 @@ export function CollaborativeMeeting({ id, planning = false }: { id: string; pla
       )}
       <section className="grid gap-2">
         <h2 className="font-display text-xl">Agenda items</h2>
+        <Link className="w-fit underline" to="/submit/agenda-item">Submit an agenda item</Link>
         {data.agenda.length === 0 ? <p>No agenda items.</p> : (
           <ul className="grid gap-2">
             {data.agenda.map((item) => (

@@ -18,6 +18,7 @@ import { Route as AuthConfirmRouteImport } from './routes/auth.confirm'
 import { Route as AuthRequestAccessRouteImport } from './routes/auth.request-access'
 import { Route as AuthResetPasswordRouteImport } from './routes/auth.reset-password'
 import { Route as AuthUpdatePasswordRouteImport } from './routes/auth.update-password'
+import { Route as SubmitAgendaItemRouteImport } from './routes/submit.agenda-item'
 import { Route as MeetingsIdIndexRouteImport } from './routes/meetings.$id.index'
 import { Route as MeetingsIdArchivedRouteImport } from './routes/meetings.$id.archived'
 import { Route as MeetingsIdConductingRouteImport } from './routes/meetings.$id.conducting'
@@ -69,6 +70,11 @@ const AuthUpdatePasswordRoute = AuthUpdatePasswordRouteImport.update({
   path: '/auth/update-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SubmitAgendaItemRoute = SubmitAgendaItemRouteImport.update({
+  id: '/submit/agenda-item',
+  path: '/submit/agenda-item',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MeetingsIdIndexRoute = MeetingsIdIndexRouteImport.update({
   id: '/meetings/$id/',
   path: '/meetings/$id/',
@@ -105,6 +111,7 @@ export interface FileRoutesByFullPath {
   '/auth/request-access': typeof AuthRequestAccessRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/update-password': typeof AuthUpdatePasswordRoute
+  '/submit/agenda-item': typeof SubmitAgendaItemRoute
   '/meetings/$id/archived': typeof MeetingsIdArchivedRoute
   '/meetings/$id/conducting': typeof MeetingsIdConductingRoute
   '/meetings/$id/planning': typeof MeetingsIdPlanningRoute
@@ -121,6 +128,7 @@ export interface FileRoutesByTo {
   '/auth/request-access': typeof AuthRequestAccessRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/update-password': typeof AuthUpdatePasswordRoute
+  '/submit/agenda-item': typeof SubmitAgendaItemRoute
   '/meetings/$id/archived': typeof MeetingsIdArchivedRoute
   '/meetings/$id/conducting': typeof MeetingsIdConductingRoute
   '/meetings/$id/planning': typeof MeetingsIdPlanningRoute
@@ -138,6 +146,7 @@ export interface FileRoutesById {
   '/auth/request-access': typeof AuthRequestAccessRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/update-password': typeof AuthUpdatePasswordRoute
+  '/submit/agenda-item': typeof SubmitAgendaItemRoute
   '/meetings/$id/archived': typeof MeetingsIdArchivedRoute
   '/meetings/$id/conducting': typeof MeetingsIdConductingRoute
   '/meetings/$id/planning': typeof MeetingsIdPlanningRoute
@@ -156,6 +165,7 @@ export interface FileRouteTypes {
     | '/auth/request-access'
     | '/auth/reset-password'
     | '/auth/update-password'
+    | '/submit/agenda-item'
     | '/meetings/$id/archived'
     | '/meetings/$id/conducting'
     | '/meetings/$id/planning'
@@ -172,6 +182,7 @@ export interface FileRouteTypes {
     | '/auth/request-access'
     | '/auth/reset-password'
     | '/auth/update-password'
+    | '/submit/agenda-item'
     | '/meetings/$id/archived'
     | '/meetings/$id/conducting'
     | '/meetings/$id/planning'
@@ -188,6 +199,7 @@ export interface FileRouteTypes {
     | '/auth/request-access'
     | '/auth/reset-password'
     | '/auth/update-password'
+    | '/submit/agenda-item'
     | '/meetings/$id/archived'
     | '/meetings/$id/conducting'
     | '/meetings/$id/planning'
@@ -205,6 +217,7 @@ export interface RootRouteChildren {
   AuthRequestAccessRoute: typeof AuthRequestAccessRoute
   AuthResetPasswordRoute: typeof AuthResetPasswordRoute
   AuthUpdatePasswordRoute: typeof AuthUpdatePasswordRoute
+  SubmitAgendaItemRoute: typeof SubmitAgendaItemRoute
   MeetingsIdArchivedRoute: typeof MeetingsIdArchivedRoute
   MeetingsIdConductingRoute: typeof MeetingsIdConductingRoute
   MeetingsIdPlanningRoute: typeof MeetingsIdPlanningRoute
@@ -277,6 +290,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthUpdatePasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/submit/agenda-item': {
+      id: '/submit/agenda-item'
+      path: '/submit/agenda-item'
+      fullPath: '/submit/agenda-item'
+      preLoaderRoute: typeof SubmitAgendaItemRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/meetings/$id/': {
       id: '/meetings/$id/'
       path: '/meetings/$id'
@@ -325,6 +345,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRequestAccessRoute: AuthRequestAccessRoute,
   AuthResetPasswordRoute: AuthResetPasswordRoute,
   AuthUpdatePasswordRoute: AuthUpdatePasswordRoute,
+  SubmitAgendaItemRoute: SubmitAgendaItemRoute,
   MeetingsIdArchivedRoute: MeetingsIdArchivedRoute,
   MeetingsIdConductingRoute: MeetingsIdConductingRoute,
   MeetingsIdPlanningRoute: MeetingsIdPlanningRoute,

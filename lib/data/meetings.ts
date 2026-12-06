@@ -1,7 +1,6 @@
+import { findOrCreateMeeting } from "./meeting-creation";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
-import { applyRotationsToNewMeeting } from "@/lib/data/rotations";
-import { seedPlannedElementsForMeeting } from "@/lib/data/meeting-elements";
 import { sweepMeetingCancellations } from "@/lib/data/meeting-cancellations";
 import { autoGenerateUpcomingMeetings } from "@/lib/data/meeting-schedule";
 import { getMountainTimeNow } from "@/lib/data/timezone";
@@ -427,74 +426,9 @@ export async function getOrCreateMeetingId(
     return cache.get(cacheKey)!;
   }
 
-  const supabase = await createClient();
-
-  const { data: existing } = await supabase
-    .from("meetings")
-    .select("id, meeting_types!inner(slug)")
-    .eq("date", dateIso)
-    .eq("meeting_types.slug", meetingTypeSlug)
-    .maybeSingle();
-
-  if (existing) {
-    cache?.set(cacheKey, existing.id as string);
-    return existing.id as string;
-  }
-
-  const { data: meetingType } = await supabase.from("meeting_types").select("id").eq("slug", meetingTypeSlug).single();
-  if (!meetingType) return null;
-
-  const { data: created, error } = await supabase
-    .from("meetings")
-    .insert({ meeting_type_id: meetingType.id, date: dateIso, stage: "template" })
-    .select("id")
-    .single();
-
-  if (error || !created) {
-    // A real, confirmed race: this was a plain check-then-insert with
-    // no database-level guarantee behind it -- two concurrent calls
-    // for the same (date, meeting_type_id) (two admins, or an admin
-    // colliding with the auto-generation sweep) could both pass the
-    // `existing` check above seeing nothing, then both insert,
-    // producing a genuine duplicate meeting row. Migration 107
-    // (2026-11-14) adds a unique constraint on exactly that pair --
-    // once it's run, the race's loser lands here instead, as a real
-    // unique-violation (Postgres code 23505), and the fix is to
-    // re-select and return the winner's row rather than erroring out.
-    // Until that migration is actually run, no constraint means no
-    // violation, so this branch never fires and behavior is
-    // byte-for-byte unchanged -- safe to ship ahead of the migration,
-    // found during a pinch-point audit before the app's first real
-    // multi-user rollout.
-    if (error?.code === "23505") {
-      const { data: winner } = await supabase
-        .from("meetings")
-        .select("id, meeting_types!inner(slug)")
-        .eq("date", dateIso)
-        .eq("meeting_types.slug", meetingTypeSlug)
-        .maybeSingle();
-      if (winner) {
-        cache?.set(cacheKey, winner.id as string);
-        return winner.id as string;
-      }
-    }
-    return null;
-  }
-
-  // Independent of each other for this one new meeting -- run as one
-  // parallel wave instead of two sequential round trips (2026-10-31,
-  // chasing the user's own "this app is extremely slow" report).
-  await Promise.all([
-    applyRotationsToNewMeeting(created.id as string, meetingType.id as string, meetingTypeSlug),
-    seedPlannedElementsForMeeting(
-      created.id as string,
-      meetingType.id as string,
-      meetingTypeSlug === "sacrament-meeting" ? "standard" : null
-    ),
-  ]);
-
-  cache?.set(cacheKey, created.id as string);
-  return created.id as string;
+  const id = await findOrCreateMeeting(await createClient(), dateIso, meetingTypeSlug);
+  if (id) cache?.set(cacheKey, id);
+  return id;
 }
 
 /**

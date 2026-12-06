@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
 import { once } from "node:events";
 import test from "node:test";
 
 const programId = "9ac06f74-5280-42a8-8fdb-aac325bbbc20";
 const bishopricId = "9ac06f74-5280-42a8-8fdb-aac325bbbc24";
+const newCouncilId = "9ac06f74-5280-42a8-8fdb-aac325bbbc25";
 const councilId = "9ac06f74-5280-42a8-8fdb-aac325bbbc23";
 const editableId = "9ac06f74-5280-42a8-8fdb-aac325bbbc22";
 const cancelledId = "9ac06f74-5280-42a8-8fdb-aac325bbbc21";
@@ -22,11 +24,12 @@ const announcement = {
 
 test("Start serves public announcements and account routes", async () => {
   const requests = [];
+  const submittedItems = [];
   let canConduct = false;
   let canPlan = true;
   let councilFeature = "ward_council_viewing";
   let councilStage = "planning";
-  const upstream = createServer((req, res) => {
+  const upstream = createServer(async (req, res) => {
     const url = new URL(req.url, "http://localhost");
     requests.push({ method: req.method, url });
     res.setHeader("Content-Type", "application/json");
@@ -47,6 +50,15 @@ test("Start serves public announcements and account routes", async () => {
       return;
     }
     if (url.pathname === "/rest/v1/meetings") {
+      if (req.method === "POST") {
+        res.writeHead(201).end(JSON.stringify({ id: newCouncilId }));
+        return;
+      }
+      if (url.searchParams.get("meeting_types.slug") === "eq.ward-council" &&
+          url.searchParams.get("date") === "eq.2026-12-06") {
+        res.end(JSON.stringify([{ id: councilId }]));
+        return;
+      }
       const id = url.searchParams.get("id");
       if (id === `eq.${councilId}` || id === `eq.${bishopricId}`) {
         const bishopric = id === `eq.${bishopricId}`;
@@ -93,7 +105,26 @@ test("Start serves public announcements and account routes", async () => {
       ]));
       return;
     }
+    if (url.pathname === "/rest/v1/meeting_types" && url.searchParams.get("slug") === "eq.ward-council") {
+      res.end(JSON.stringify({ id: "fixture-council-type" }));
+      return;
+    }
+    if (url.pathname === "/rest/v1/meeting_types" && url.searchParams.get("slug") === "in.(ward-council)") {
+      res.end(JSON.stringify([{ slug: "ward-council", name: "Fixture Ward Council" }]));
+      return;
+    }
     if (url.pathname === "/rest/v1/agenda_items") {
+      if (req.method === "POST") {
+        const chunks = [];
+        for await (const chunk of req) chunks.push(chunk);
+        submittedItems.push(JSON.parse(Buffer.concat(chunks).toString()));
+        res.writeHead(201).end();
+        return;
+      }
+      if (url.searchParams.get("select") === "sort_order") {
+        res.end(JSON.stringify([{ sort_order: 20 }]));
+        return;
+      }
       res.end(JSON.stringify([{ id: "fixture-agenda-item", title: "Fixture council agenda", body: "Plan the next service project.", status: "published", notes: "Fixture discussion notes" }]));
       return;
     }
@@ -303,6 +334,44 @@ test("Start serves public announcements and account routes", async () => {
     assert.match(councilHtml, /Fixture council agenda/);
     assert.doesNotMatch(councilHtml, /Fixture council notes|Fixture discussion notes/);
     assert.ok(!requests.some(({ url }) => url.pathname === "/rest/v1/council_notes"));
+
+    const submissionUrl = "http://localhost/submit/agenda-item";
+    const signedOutSubmission = await app.fetch(new Request(submissionUrl));
+    assert.equal(new URL(signedOutSubmission.headers.get("Location"), submissionUrl).pathname, "/login");
+    const submission = await app.fetch(new Request(submissionUrl, { headers: { Cookie: cookie } }));
+    const submissionHtml = await submission.text();
+    assert.match(submissionHtml, /<option value="ward-council">Fixture Ward Council/);
+    assert.doesNotMatch(submissionHtml, /<option value="sacrament-meeting">/);
+
+    const serverManifest = await readFile(new URL("../dist/server/server.mjs", import.meta.url), "utf8");
+    const [, submitId] = serverManifest.match(/"([a-f0-9]+)": \{\s*functionName: "submitAgenda_createServerFn_handler"/);
+    const postAgenda = (types, date) => {
+      const body = new FormData();
+      body.append("description", "Plan the service project");
+      for (const type of types) {
+        body.append("meeting_type", type);
+        body.append("meeting_date", date);
+      }
+      return app.fetch(new Request(`http://localhost/_serverFn/${submitId}`, {
+        method: "POST", headers: { Cookie: cookie, "x-tsr-serverFn": "true", Origin: "http://localhost" }, body,
+      }));
+    };
+    assert.match(await (await postAgenda(["ward-council", "sacrament-meeting"], "2026-12-06")).text(), /meetings you attend/);
+    assert.match(await (await postAgenda(["ward-council"], "2026-02-30")).text(), /valid date/);
+    assert.equal(submittedItems.length, 0);
+    assert.equal((await postAgenda(["ward-council", "ward-council"], "2026-12-06")).status, 200);
+    assert.equal(submittedItems.length, 1);
+    assert.equal(submittedItems[0].meeting_id, councilId);
+    assert.equal(submittedItems[0].sort_order, 30);
+    const creationStart = requests.length;
+    assert.equal((await postAgenda(["ward-council"], "2026-12-13")).status, 200);
+    assert.equal(submittedItems[1]?.meeting_id, newCouncilId);
+    const creationRequests = requests.slice(creationStart);
+    assert.ok(creationRequests.some(({ url, method }) => method === "POST" && url.pathname === "/rest/v1/meetings"));
+    for (const table of ["meeting_templates", "rotations"]) {
+      assert.ok(creationRequests.some(({ url }) => url.pathname === `/rest/v1/${table}` &&
+        url.searchParams.get("meeting_type_id") === "eq.fixture-council-type"));
+    }
 
     councilStage = "archived";
     const councilArchive = await app.fetch(new Request(`${councilUrl}/archived`, { headers: { Cookie: cookie } }));
