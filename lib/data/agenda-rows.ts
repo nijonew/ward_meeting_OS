@@ -146,25 +146,10 @@ export type AgendaRow =
       hasStakeBusiness: boolean;
       announcerValue: string;
     }
-  /** Visiting Authorities: a dynamic number of person-or-guest rows,
-   *  one line each, a "+" to add another (2026-10-03, the user's own
-   *  request: "much like the other dropdowns on the page, but with a +
-   *  button underneath the dropdown to add a second row... reused
-   *  inline rather than a separate management page). `fieldPrefix` is
-   *  the field-name root each row's index nests under
-   *  (`<fieldPrefix>::<n>::person_id` / `::guest_name`) --
-   *  `saveAgendaGrid` collects every row under it, drops genuinely
-   *  blank ones, and replaces the meeting's whole
-   *  sacrament_visiting_authorities list with what's left, since this
-   *  renders as a single field group rather than individually
-   *  addressable rows. `rows` is empty for a meeting with none saved
-   *  yet -- the field itself always shows at least one row regardless,
-   *  same as it would for any other empty dropdown. */
   | {
       kind: "visiting_authorities";
       id: string;
       label: string;
-      fieldPrefix: string;
       rows: { personId: string; guestName: string }[];
       eligiblePeople: PersonOption[];
     }
@@ -410,27 +395,12 @@ export function buildAgendaRows({
       continue;
     }
 
-    // Visiting Authorities (2026-10-03, the user's own request: a
-    // calling-restricted multi-select -- Stake Presidency + High
-    // Council -- plus a write-in option, multiple per meeting).
-    // Rendered inline, "much like the other dropdowns on the page"
-    // (the user's own words, 2026-10-03 follow-up, reversing this
-    // element's first pass as its own separate management page) --
-    // the dynamic row count is handled entirely client-side
-    // (VisitingAuthoritiesField in AgendaGridForm.tsx just adds/removes
-    // rows in React state), so unlike Ward Business/Speakers & Music
-    // this never needs its own real `<form>`s and can live directly in
-    // this grid's single big one. Still cataloged as resolution_kind
-    // 'free_text' (checked before the generic switch, same as Ward
-    // Business/Stake Business/Recognize Music above) -- it was never
-    // actually wired into the live agenda before this, so there's no
-    // existing free-text data this displaces.
+    // Visitors are edited individually through the visiting authorities server function.
     if (isSacrament && key === "visiting_authorities") {
       rows.push({
         kind: "visiting_authorities",
         id: el.id,
         label: el.label,
-        fieldPrefix: "visiting_authority",
         rows: visitingAuthorities.map((v) => ({ personId: v.personId, guestName: v.guestName })),
         eligiblePeople: eligibleFor(key),
       });

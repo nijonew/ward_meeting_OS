@@ -2244,6 +2244,11 @@ test("Start serves public announcements and account routes", async (t) => {
     const planWithGuest = await (await openMeetingTool(`meetings/${editableId}/planning`)).text();
     assert.match(planWithGuest, /value="primary_program" selected=""/);
     assert.match(planWithGuest, /Fixture visiting guest/);
+    const legacyVisitorForm = new FormData();
+    legacyVisitorForm.set("meeting_id", editableId);
+    legacyVisitorForm.set("visiting_authority::0::guest_name", "Old form replacement");
+    assert.match(await (await rpc("saveMeetingAgenda", legacyVisitorForm)).text(), /agenda changed/);
+    assert.equal(visitingRows[0].guest_name, "Fixture visiting guest");
     assert.match(await (await changeVisitor(editableId, {
       action: "remove", visitorId: visitingRows[0].id, expected: { personId: null, guestName: "Fixture visiting guest" },
     })).text(), /success/);

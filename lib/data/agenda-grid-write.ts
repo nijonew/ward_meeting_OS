@@ -47,16 +47,13 @@ interface SpeakerPatch {
  *   role::<elementKey>::person_id|guest_name  -> sacrament_assignments
  *     (chorister/organist specifically -- Recognize Music renders both
  *     inline with their own guest option, 2026-10-07, same two-part
- *     shape as speaker::.../visiting_authority::... below. Every other
+ *     shape as speaker::... below. Every other
  *     person_role element still uses the bare one-part form above.)
  *   note::<elementKey>::person|text          -> meeting_element_notes
  *   planning::stake_business|recognitions    -> sacrament_planning (text)
  *   planning::has_stake_business|ready_for_public -> sacrament_planning (boolean)
  *   music::<type>::<slot|->::number|title|performer -> sacrament_music
  *   speaker::<adults|youth>::<slot>::person|guest|topic -> sacrament_speakers_*
- *   visiting_authority::<n>::person_id|guest_name -> sacrament_visiting_authorities
- *     (a dynamic-row field group, not individually addressable rows --
- *     see its own write-up below, right before that block)
  *
  * Every write is scoped to exactly the fields that were submitted --
  * nothing does a blanket "delete every row for this meeting first",
@@ -89,7 +86,6 @@ export async function writeAgendaGrid(
   const planning = new Map<string, string>();
   const music = new Map<string, MusicPatch>();
   const speakers = new Map<string, SpeakerPatch>();
-  const visitingAuthorities = new Map<string, { personId: string; guestName: string }>();
 
   for (const [name, rawValue] of formData.entries()) {
     const parts = name.split(FIELD_SEPARATOR);
@@ -150,16 +146,6 @@ export async function writeAgendaGrid(
         if (field === "guest") entry.guest = value;
         if (field === "topic") entry.topic = value;
         speakers.set(mapKey, entry);
-        break;
-      }
-
-      case "visiting_authority": {
-        if (parts.length !== 3) break;
-        const [, indexStr, field] = parts;
-        const entry = visitingAuthorities.get(indexStr) ?? { personId: "", guestName: "" };
-        if (field === "person_id") entry.personId = value;
-        if (field === "guest_name") entry.guestName = value;
-        visitingAuthorities.set(indexStr, entry);
         break;
       }
 
@@ -396,63 +382,6 @@ export async function writeAgendaGrid(
     );
     const speakerFailure = speakerResults.find((r) => r.error);
     if (speakerFailure?.error) return { error: speakerFailure.error.message };
-  }
-
-  // --- visiting authorities ----------------------------------------------
-  // Rendered as one field group with a dynamic row count (2026-10-03,
-  // "much like the other dropdowns on the page... a + button... to add
-  // another row"), not individually addressable rows the way speakers
-  // or music items are -- so a save here replaces the meeting's whole
-  // sacrament_visiting_authorities list with whatever was submitted
-  // (dropping genuinely blank rows) rather than diffing row by row.
-  // Only touched when the element is actually on this meeting's agenda:
-  // `visitingAuthorities.size > 0` means at least one row's fields were
-  // submitted, even if every one of them turns out blank -- which is
-  // exactly "remove everything," handled below by inserting nothing.
-  if (visitingAuthorities.size > 0) {
-    const entries = Array.from(visitingAuthorities.entries())
-      .sort(([a], [b]) => Number(a) - Number(b))
-      .map(([, entry]) => entry)
-      .filter((entry) => entry.personId || entry.guestName);
-
-    // Skip the whole replace-everything round trip when the submitted
-    // list is byte-for-byte what's already stored, in the same order
-    // (2026-11-22) -- this section submits every time the form is
-    // saved, even when nobody touched Visiting Authorities at all.
-    const { data: existingVaRows, error: fetchError } = await supabase
-      .from("sacrament_visiting_authorities")
-      .select("person_id, guest_name")
-      .eq("meeting_id", meetingId)
-      .order("sort_order", { ascending: true });
-    if (fetchError) return { error: fetchError.message };
-
-    type ExistingVaRow = { person_id: string | null; guest_name: string | null };
-    const existingList = (existingVaRows ?? []) as ExistingVaRow[];
-    const unchanged =
-      existingList.length === entries.length &&
-      existingList.every(
-        (row, i) => (row.person_id ?? null) === (entries[i].personId || null) && (row.guest_name ?? null) === (entries[i].guestName || null)
-      );
-
-    if (!unchanged) {
-      const { error: deleteError } = await supabase
-        .from("sacrament_visiting_authorities")
-        .delete()
-        .eq("meeting_id", meetingId);
-      if (deleteError) return { error: deleteError.message };
-
-      if (entries.length > 0) {
-        const { error: insertError } = await supabase.from("sacrament_visiting_authorities").insert(
-          entries.map((entry, i) => ({
-            meeting_id: meetingId,
-            person_id: entry.personId || null,
-            guest_name: entry.guestName || null,
-            sort_order: i * 10,
-          }))
-        );
-        if (insertError) return { error: insertError.message };
-      }
-    }
   }
 
   return { success: true };
