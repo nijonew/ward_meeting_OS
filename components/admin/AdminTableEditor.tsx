@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getCoreRowModel, getSortedRowModel, useReactTable, type ColumnDef, type SortingState } from "@tanstack/react-table";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import { decodeCreateMeetingValue, type AdminColumnConfig, type AdminOption } from "@/lib/admin/types";
@@ -307,27 +307,6 @@ export function AdminTableEditor({
   // instant any field is edited again (setValue/setNewRowValue), same
   // "Saved." lifecycle every other grid in this app already uses.
   const [justSaved, setJustSaved] = useState(false);
-  // Explicit pending flag rather than useTransition (2026-12-02
-  // bugfix, found in a browser against real data).
-  //
-  // These three mutations call Server Actions, and this component used
-  // to drive its "Saving..." state from useTransition's isPending. A
-  // Server Action invoked inside a transition keeps that transition
-  // pending until Next applies the server's router update -- and once
-  // revalidatePath was removed from updateRow/insertRow/deleteRow (so a
-  // save would stop re-rendering the whole page), those actions
-  // revalidate nothing at all, leaving no update to settle it. The save
-  // succeeded in 825ms and the button sat on "Saving..." forever.
-  //
-  // Owning the flag directly makes the button's state depend only on
-  // whether our own async work has finished, not on Next's router
-  // machinery. (The other rebuilt grids avoid this by using TanStack's
-  // useMutation, which owns its own isPending the same way.)
-  const [pending, setPending] = useState(false);
-  const run = (fn: () => Promise<void>) => {
-    setPending(true);
-    void fn().finally(() => setPending(false));
-  };
   const { sort, setSort, filters, setFilters } = usePersistedSortFilter<string>(`table-admin-${table}-sort-filter`, userId);
   // Per-column drag-to-resize widths, persisted the same way -- see
   // this component's own 2026-12-02 doc comment above. `columns` is
@@ -571,15 +550,16 @@ export function AdminTableEditor({
    * the rest (the exact bug class just fixed in Calling Planning's own
    * grid save, applied here too).
    */
-  const saveAll = () => {
-    const dirtyIds = Object.keys(drafts);
-    if (dirtyIds.length === 0) return;
-    setError(null);
-    setJustSaved(false);
-    run(async () => {
-      const outcomes = await Promise.all(
-        dirtyIds.map(async (id) => ({ id, result: await onUpdate(table, id, drafts[id]) }))
-      );
+  const save = useMutation({
+    mutationFn: async (submitted: typeof drafts) => {
+      const dirtyIds = Object.keys(submitted);
+      const outcomes = await Promise.all(dirtyIds.map(async (id) => {
+        try {
+          return { id, result: await onUpdate(table, id, submitted[id]) };
+        } catch {
+          return { id, result: { error: "Could not save a row." } };
+        }
+      }));
       const succeededIds = outcomes.filter((o) => !o.result.error).map((o) => o.id);
       const failures = outcomes.filter((o) => o.result.error).map((o) => o.result.error as string);
 
@@ -590,7 +570,7 @@ export function AdminTableEditor({
           old
             ? {
                 ...old,
-                rows: old.rows.map((r) => (succeededIds.includes(r.id) ? { ...r, ...drafts[r.id] } : r)),
+                rows: old.rows.map((r) => (succeededIds.includes(r.id) ? { ...r, ...submitted[r.id] } : r)),
               }
             : old
         );
@@ -608,12 +588,14 @@ export function AdminTableEditor({
         // into a real meeting id server-side -- so the stored value is
         // NOT what we merged.
         const serverMayHaveResolvedValues = succeededIds.some((id) =>
-          Object.values(drafts[id] ?? {}).some((v) => decodeCreateMeetingValue(v) !== null)
+          Object.values(submitted[id] ?? {}).some((v) => decodeCreateMeetingValue(v) !== null)
         );
 
         setDrafts((prev) => {
           const next = { ...prev };
-          for (const id of succeededIds) delete next[id];
+          for (const id of succeededIds) {
+            if (next[id] === submitted[id]) delete next[id];
+          }
           return next;
         });
         if (serverMayHaveResolvedValues) void queryClient.invalidateQueries({ queryKey });
@@ -629,58 +611,67 @@ export function AdminTableEditor({
       } else {
         setJustSaved(true);
       }
-    });
-  };
+    },
+    onError: () => setError("Could not save the changes."),
+  });
 
-  const removeRow = (row: AdminRow) => {
-    const confirmMessage =
-      deleteLabel === "Archive" ? "Archive this row? It moves off this list but isn't deleted." : "Delete this row? This cannot be undone.";
-    if (!window.confirm(confirmMessage)) return;
-    setError(null);
-    run(async () => {
-      const result = await onDelete(table, row.id);
+  const remove = useMutation({
+    mutationFn: (id: string) => onDelete(table, id),
+    onSuccess: (result, id) => {
       if (result.error) {
         setError(result.error);
         return;
       }
-      // Drop it from the cache straight away, then confirm in the
-      // background -- a delete changes row membership, which a draft
-      // merge can't express.
       queryClient.setQueryData<AdminGridData>(queryKey, (old) =>
-        old ? { ...old, rows: old.rows.filter((r) => r.id !== row.id) } : old
+        old ? { ...old, rows: old.rows.filter((r) => r.id !== id) } : old
       );
       void queryClient.invalidateQueries({ queryKey });
-    });
-  };
+    },
+    onError: () => setError("Could not remove the row."),
+  });
 
-  const addRow = () => {
-    setError(null);
-    // The one real constraint "Duplicate" adds: a row that was
-    // pre-filled from another row, and hasn't been changed since,
-    // isn't inserted at all -- left exactly as it is, so nothing typed
-    // is lost and a retry after an actual edit works the same way.
-    // A genuinely blank "Add a row" (duplicatedFrom null) is completely
-    // unaffected -- this check never runs for it.
-    if (duplicatedFrom && recordsEqual(newRow, duplicatedFrom)) {
-      setDuplicateNotice("Nothing's changed yet -- edit a field before adding this duplicate.");
-      return;
-    }
-    setDuplicateNotice(null);
-    run(async () => {
-      const result = await onInsert(table, newRow);
+  const insert = useMutation({
+    mutationFn: (values: typeof newRow) => onInsert(table, values),
+    onSuccess: (result) => {
       if (result.error) {
         setError(result.error);
         return;
       }
       setNewRow({});
       setDuplicatedFrom(null);
-      // An insert's real row (its generated id, any database default,
-      // its reverse-lookup text) only exists server-side, so unlike a
-      // save or a delete there's nothing meaningful to merge -- refetch
-      // this one query instead. Still far cheaper than re-rendering the
-      // whole page.
       void queryClient.invalidateQueries({ queryKey });
-    });
+    },
+    onError: () => setError("Could not add the row."),
+  });
+
+  const pending = save.isPending || remove.isPending || insert.isPending;
+
+  const saveAll = () => {
+    if (pending || Object.keys(drafts).length === 0) return;
+    setError(null);
+    setJustSaved(false);
+    save.mutate(drafts);
+  };
+
+  const removeRow = (row: AdminRow) => {
+    if (pending) return;
+    const confirmMessage = deleteLabel === "Archive"
+      ? "Archive this row? It moves off this list but isn't deleted."
+      : "Delete this row? This cannot be undone.";
+    if (!window.confirm(confirmMessage)) return;
+    setError(null);
+    remove.mutate(row.id);
+  };
+
+  const addRow = () => {
+    if (pending) return;
+    setError(null);
+    if (duplicatedFrom && recordsEqual(newRow, duplicatedFrom)) {
+      setDuplicateNotice("Nothing's changed yet. Edit a field before adding this duplicate.");
+      return;
+    }
+    setDuplicateNotice(null);
+    insert.mutate(newRow);
   };
 
   /**
