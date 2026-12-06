@@ -20,13 +20,14 @@ export const getHomePage = createServerFn({ method: "GET" }).handler(async () =>
   const canPreviewProgram = hasFeature(profile, "sacrament_program_view");
   const [visibleMeetingTypes, upcoming] = await Promise.all([
     user ? readVisibleMeetingTypesForUser(supabase, user.id, profile?.features, profile?.personId ?? null) : [],
-    !today?.data && canPreviewProgram ? supabase.from("meetings").select("id, meeting_types!inner(slug)")
+    !today?.data && !today?.error && canPreviewProgram ? supabase.from("meetings").select("id, meeting_types!inner(slug)")
       .eq("meeting_types.slug", "sacrament-meeting")
       .gte("date", dateIso).eq("cancelled", false).neq("stage", "archived")
       .order("date").limit(1).maybeSingle() : null,
   ]);
   return {
     programId: (today?.data?.id ?? upcoming?.data?.id ?? null) as string | null,
+    programLoadFailed: Boolean(today?.error || upcoming?.error),
     visibleMeetingTypes,
     canPreviewProgram,
     submitAgenda: attendsCollaborativeMeeting(visibleMeetingTypes),

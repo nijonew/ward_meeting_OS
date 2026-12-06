@@ -299,6 +299,7 @@ test("Start serves public announcements and account routes", async (t) => {
   let failCalendarMeetings = false;
   let failPersonalCalendar = false;
   let failMeetingMembership = false;
+  let failHomeProgram = false;
   let placementRuns = 0;
   let failPlacement = false;
   let archiveRows = [];
@@ -652,6 +653,11 @@ test("Start serves public announcements and account routes", async (t) => {
       return;
     }
     if (url.pathname === "/rest/v1/meetings") {
+      if (failHomeProgram && url.searchParams.get("select") === "id,meeting_types!inner(slug)" &&
+          url.searchParams.get("meeting_types.slug") === "eq.sacrament-meeting") {
+        res.writeHead(500).end(JSON.stringify({ code: "XX000", message: "Fixture home program failure" }));
+        return;
+      }
       if (failPersonalCalendar && url.searchParams.get("select") === "id,date,cancelled,cancellation_note,meeting_types!inner(slug)") {
         res.writeHead(500).end(JSON.stringify({ code: "XX000", message: "Fixture personal meetings failure" }));
         return;
@@ -1494,6 +1500,17 @@ test("Start serves public announcements and account routes", async (t) => {
     assert.doesNotMatch(publicHome, /href="\/ym-yw-lessons"|href="\/announcements"/);
     assert.doesNotMatch(publicHome, /href="\/submit\/agenda-item"/);
     const openMemberHome = () => app.fetch(new Request(homeUrl, { headers: { Cookie: cookie } }));
+    const previousHomeGrants = peopleAdminGrants;
+    peopleAdminGrants = ["sacrament_program_view"];
+    failHomeProgram = true;
+    const homeWithProgramOutage = await openMemberHome();
+    assert.equal(homeWithProgramOutage.status, 200);
+    const programOutageHtml = await homeWithProgramOutage.text();
+    assert.match(programOutageHtml, /Could not check whether the program is available/);
+    assert.match(programOutageHtml, />Try again<\/button>/);
+    assert.match(programOutageHtml, /href="\/announcements\/public"/);
+    failHomeProgram = false;
+    peopleAdminGrants = previousHomeGrants;
     const beforeMemberHome = requests.length;
     const memberHome = await (await openMemberHome()).text();
     assert.equal(requests.slice(beforeMemberHome).filter(({ url }) => url.pathname === "/rest/v1/profiles").length, 1);

@@ -21,7 +21,7 @@ export const Route = createFileRoute("/")({
 
 function Home() {
   const { data: { signedIn } } = useSuspenseQuery(sessionQuery);
-  const { data: { programId, ...navigation } } = useSuspenseQuery(homePageQuery);
+  const { data: { programId, programLoadFailed, ...navigation }, refetch, isFetching } = useSuspenseQuery(homePageQuery);
   return (
     <>
       {signedIn && (
@@ -47,7 +47,12 @@ function Home() {
       ) : (
         <div className="rounded border border-rule bg-surface p-4">
           <p className="font-display font-semibold">Sacrament Meeting Program</p>
-          <p className="text-sm text-ink-muted">Available on the day of the meeting.</p>
+          {programLoadFailed ? (
+            <div role="alert" className="text-sm text-ink-muted">
+              <p>Could not check whether the program is available.</p>
+              <button type="button" className="underline" disabled={isFetching} onClick={() => void refetch()}>Try again</button>
+            </div>
+          ) : <p className="text-sm text-ink-muted">Available on the day of the meeting.</p>}
         </div>
       )}
       <Link to="/announcements/public" className={tileClass}>
