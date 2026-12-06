@@ -2,8 +2,6 @@
 
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { fetchTeachingRows } from "@/app/youth-teaching-planning/query-actions";
-import { saveTeachingGrid } from "@/app/youth-teaching-planning/actions";
 import { ColumnResizeHandle } from "@/components/ColumnResizeHandle";
 import { DualScrollbar } from "@/components/DualScrollbar";
 import { useResizableColumns } from "@/lib/hooks/use-resizable-columns";
@@ -134,6 +132,9 @@ export function TeachingGridForm({
   rows: initialRows,
   throughDate,
   userId,
+  fetchRows,
+  saveRows,
+  preloaded = false,
 }: {
   teachingClass: string;
   rows: TeachingGridRow[];
@@ -144,27 +145,33 @@ export function TeachingGridForm({
    *  widths are scoped per person rather than shared by whoever last
    *  touched it on the same browser -- see useResizableColumns. */
   userId?: string | null;
+  fetchRows: (teachingClass: string, through: string) => Promise<TeachingGridRow[]>;
+  saveRows: (form: FormData, baseline: TeachingGridRow[]) => Promise<{ error?: string; success?: boolean }>;
+  preloaded?: boolean;
 }) {
   const queryClient = useQueryClient();
   const queryKey = useMemo(
     () => ["teaching-grid", teachingClass, throughDate] as const,
     [teachingClass, throughDate]
   );
-  const { data: rows = [], isFetching } = useQuery({
+  const { data: serverRows = [], isFetching } = useQuery({
     queryKey,
-    queryFn: () => fetchTeachingRows(teachingClass, throughDate),
+    queryFn: () => fetchRows(teachingClass, throughDate),
     initialData: initialRows,
+    refetchOnMount: !preloaded,
   });
 
-  const [dirty, setDirty] = useState(false);
+  const [draftBase, setDraftBase] = useState<TeachingGridRow[] | null>(null);
+  const dirty = draftBase !== null;
+  const rows = draftBase ?? serverRows;
   // Fields stay uncontrolled -- see this component's own note above on
   // why Query alone was the right scope here.
   const save = useMutation({
-    mutationFn: (formData: FormData) => saveTeachingGrid(initialState, formData),
-    onSuccess: (result) => {
+    mutationFn: (formData: FormData) => saveRows(formData, rows),
+    onSuccess: async (result) => {
       if (!result?.success) return;
-      setDirty(false);
-      void queryClient.invalidateQueries({ queryKey });
+      await queryClient.invalidateQueries({ queryKey });
+      setDraftBase(null);
     },
   });
   const state = save.data ?? initialState;
@@ -188,11 +195,12 @@ export function TeachingGridForm({
         // source of truth -- read it at submit time and hand it to the
         // mutation, instead of letting Next run the action directly (which
         // would revalidate this whole page).
-        save.mutate(new FormData(e.currentTarget));
+        if (dirty && !pending) save.mutate(new FormData(e.currentTarget));
       }}
-      onChange={() => setDirty(true)}
+      onChange={() => setDraftBase((current) => current ?? serverRows)}
     >
       <input type="hidden" name="class_name" value={teachingClass} />
+      <fieldset disabled={pending}>
       <div className="mt-4">
         <DualScrollbar>
           <table className="border-collapse text-sm" style={{ tableLayout: "fixed", width: totalTableWidth }}>
@@ -221,7 +229,7 @@ export function TeachingGridForm({
             </thead>
             <tbody>
               {rows.map((row) => (
-                <tr key={row.classDate} className="border-t border-rule-strong/40 even:bg-accent-soft hover:bg-accent/15">
+                <tr key={JSON.stringify(row)} className="border-t border-rule-strong/40 even:bg-accent-soft hover:bg-accent/15">
                   <td className="px-2 py-2 align-top text-xs text-ink">
                     {formatDate(row.classDate)}
                     {row.cancelled && (
@@ -281,10 +289,11 @@ export function TeachingGridForm({
         >
           {pending ? "Saving..." : "Save All Changes"}
         </button>
-        {state.error && <p className="text-sm text-danger">{state.error}</p>}
+        {(state.error || save.isError) && <p role="alert" className="text-sm text-danger">{state.error ?? "Could not save the teaching schedule."}</p>}
         {!pending && !dirty && state.success && !state.error && <p className="text-sm text-success">Saved.</p>}
         {isFetching && !pending && <p className="text-xs text-ink-muted">Refreshing&hellip;</p>}
       </div>
+      </fieldset>
     </form>
   );
 }

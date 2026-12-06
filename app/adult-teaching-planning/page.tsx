@@ -1,3 +1,5 @@
+import { fetchTeachingRows } from "@/app/youth-teaching-planning/query-actions";
+import { saveTeachingGrid } from "@/app/youth-teaching-planning/actions";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppHeader } from "@/components/AppHeader";
@@ -117,7 +119,10 @@ export default async function AdultTeachingPlanningPage({
           {eqGrid.rows.length === 0 ? (
             <p className="mt-4 text-sm text-ink-muted">No Sundays in this range.</p>
           ) : (
-            <TeachingGridForm teachingClass={eqGrid.teachingClass} rows={eqGrid.rows} throughDate={throughDate} userId={user.id} />
+            <TeachingGridForm teachingClass={eqGrid.teachingClass} rows={eqGrid.rows} throughDate={throughDate} userId={user.id} fetchRows={fetchTeachingRows} saveRows={async (form) => {
+              "use server";
+              return saveTeachingGrid(null, form);
+            }} />
           )}
         </div>
         )}
@@ -128,7 +133,10 @@ export default async function AdultTeachingPlanningPage({
           {rsGrid.rows.length === 0 ? (
             <p className="mt-4 text-sm text-ink-muted">No Sundays in this range.</p>
           ) : (
-            <TeachingGridForm teachingClass={rsGrid.teachingClass} rows={rsGrid.rows} throughDate={throughDate} userId={user.id} />
+            <TeachingGridForm teachingClass={rsGrid.teachingClass} rows={rsGrid.rows} throughDate={throughDate} userId={user.id} fetchRows={fetchTeachingRows} saveRows={async (form) => {
+              "use server";
+              return saveTeachingGrid(null, form);
+            }} />
           )}
         </div>
         )}

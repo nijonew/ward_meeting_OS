@@ -65,6 +65,9 @@ test("Start serves public announcements and account routes", async () => {
   let canConduct = false;
   let canPlan = true;
   let canManageSchedule = false;
+  let canTeachDeacons = false;
+  const teachingSaves = [];
+  let teachingRow = null;
   let canManageCancellations = false;
   let cancellationWindow = null;
   const cancellationWrites = [];
@@ -222,6 +225,20 @@ test("Start serves public announcements and account routes", async () => {
       for await (const chunk of req) chunks.push(chunk);
       cancellationWrites.push({ url, body: JSON.parse(Buffer.concat(chunks).toString()) });
       res.writeHead(204).end();
+      return;
+    }
+    if (url.pathname === "/rest/v1/rpc/save_teaching_schedule") {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const data = JSON.parse(Buffer.concat(chunks).toString());
+      teachingSaves.push(data);
+      const change = data.p_changes[0];
+      if (change) teachingRow = { ...change.next, class_name: data.p_class, class_date: change.date };
+      res.end("null");
+      return;
+    }
+    if (url.pathname === "/rest/v1/teaching_assignments" && req.method === "GET") {
+      res.end(JSON.stringify(teachingRow && url.searchParams.get("class_name")?.includes(teachingRow.class_name) ? [teachingRow] : []));
       return;
     }
     if (url.pathname === "/rest/v1/meetings") {
@@ -473,7 +490,7 @@ test("Start serves public announcements and account routes", async () => {
         res.end(JSON.stringify([{ id: historyPersonId, name: "Fixture history speaker", age_group: "adult", speaking_note: "Fixture note" }]));
         return;
       }
-      const featureKeys = [canPlan ? "sacrament_planning" : null, canConduct ? "sacrament_conducting" : null, canManageSchedule ? "meeting_schedule" : null, canManageCancellations ? "meeting_cancellations" : null, canAddAnnouncement ? "announcement_adding" : null, canManageAnnouncements ? "announcement_management" : null, canAdminAnnouncements ? "table_admin_announcements" : null, canEnterMusic ? "sacrament_music" : null, canSeeHistory ? "speaker_prayer_history" : null, canManageRabnm ? "sacrament_rabnm" : null, councilFeature].filter(Boolean);
+      const featureKeys = [canPlan ? "sacrament_planning" : null, canConduct ? "sacrament_conducting" : null, canManageSchedule ? "meeting_schedule" : null, canManageCancellations ? "meeting_cancellations" : null, canAddAnnouncement ? "announcement_adding" : null, canManageAnnouncements ? "announcement_management" : null, canAdminAnnouncements ? "table_admin_announcements" : null, canEnterMusic ? "sacrament_music" : null, canSeeHistory ? "speaker_prayer_history" : null, canManageRabnm ? "sacrament_rabnm" : null, canTeachDeacons ? "teaching_schedule_deacons" : null, councilFeature].filter(Boolean);
       res.end(JSON.stringify([{ id: "fixture-person", name: "Fixture Member",
         callings: [{ active: true, calling_features: featureKeys.map((feature_key) => ({ feature_key })) }],
       }]));
@@ -688,6 +705,33 @@ test("Start serves public announcements and account routes", async () => {
         method: "POST", headers, body: body instanceof FormData ? body : JSON.stringify(toJSON({ data: body })),
       }));
     };
+    const teachingPage = (path) => app.fetch(new Request(`http://localhost/${path}`, { headers: { Cookie: cookie } }));
+    const dateForTeaching = new Date(`${new Intl.DateTimeFormat("en-CA", { timeZone: "America/Denver", dateStyle: "short" }).format(new Date())}T00:00:00Z`);
+    dateForTeaching.setUTCDate(dateForTeaching.getUTCDate() + (7 - dateForTeaching.getUTCDay()) % 7);
+    const sunday = dateForTeaching.toISOString().slice(0, 10);
+    const lessonPath = `ym-yw-lessons?through=${sunday}`;
+    const planPath = `youth-teaching-planning?class=Deacons&through=${sunday}`;
+    const changeTeaching = (teachingClass) => rpc("saveTeachingChanges", {
+      teachingClass, changes: [{ date: sunday, expected: null, next: {
+        teacher_name: "Fixture teacher", topic: "Fixture topic", cancelled: false, cancellation_note: null, notes: "Fixture lesson note",
+      } }],
+    });
+    assert.match(await (await teachingPage(lessonPath)).text(), /YM\/YW lessons/);
+    assert.match(await (await teachingPage(planPath)).text(), /doesn’t have access/);
+    assert.match(await (await changeTeaching("Deacons")).text(), /can’t edit/);
+    assert.equal(teachingSaves.length, 0);
+    canTeachDeacons = true;
+    assert.match(await (await teachingPage(planPath)).text(), /Save All Changes/);
+    assert.match(await (await changeTeaching("Teachers")).text(), /can’t edit/);
+    assert.match(await (await changeTeaching("Deacons")).text(), /success/);
+    assert.equal(teachingSaves.length, 1);
+    assert.match(await (await teachingPage(lessonPath)).text(), /Fixture lesson note/);
+    assert.match(await (await teachingPage("adult-teaching-planning")).text(), /don’t have any classes/);
+    assert.match(await (await teachingPage("adult-teaching-lessons")).text(), /Elders Quorum and Relief Society lessons/);
+    const teachingRedirect = await teachingPage("teaching-calendar");
+    assert.equal(new URL(teachingRedirect.headers.get("Location"), "http://localhost").pathname, "/youth-teaching-planning");
+    canTeachDeacons = false;
+
     const openRabnm = () => app.fetch(new Request("http://localhost/rabnm-planning", { headers: { Cookie: cookie } }));
     const updateRabnm = (action, fields = {}) => {
       const form = new FormData();

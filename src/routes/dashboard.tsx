@@ -88,6 +88,8 @@ function MeetingDashboard() {
       ) : (
         <>
           <div className="flex flex-wrap gap-4">
+            <Link to="/ym-yw-lessons" search={{ through: undefined, class: undefined }} className="underline">YM/YW lessons</Link>
+            <Link to="/adult-teaching-lessons" search={{ through: undefined, class: undefined }} className="underline">Adult lessons</Link>
             {data.canManageRabnm && <Link to="/rabnm-planning" className="underline">Recognitions and advancements</Link>}
             {data.canViewAssignmentHistory && <Link to="/speaker-prayer-history" className="underline">Speaker and prayer history</Link>}
             {data.canPlanMusic && <Link to="/music" className="underline">Music planning</Link>}

@@ -1,3 +1,5 @@
+import { fetchTeachingRows } from "@/app/youth-teaching-planning/query-actions";
+import { saveTeachingGrid } from "@/app/youth-teaching-planning/actions";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppHeader } from "@/components/AppHeader";
@@ -170,7 +172,10 @@ export default async function YouthTeachingPlanningPage({
         {grid.rows.length === 0 ? (
           <p className="mt-4 text-sm text-ink-muted">No Sundays in this range.</p>
         ) : (
-          <TeachingGridForm teachingClass={grid.teachingClass} rows={grid.rows} throughDate={throughDate} userId={user.id} />
+          <TeachingGridForm teachingClass={grid.teachingClass} rows={grid.rows} throughDate={throughDate} userId={user.id} fetchRows={fetchTeachingRows} saveRows={async (form) => {
+              "use server";
+              return saveTeachingGrid(null, form);
+            }} />
         )}
       </div>
     </main>

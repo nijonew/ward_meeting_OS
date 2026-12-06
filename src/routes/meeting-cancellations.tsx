@@ -28,7 +28,7 @@ function MeetingCancellations() {
       if (result?.success) setRemoveId(null);
       const invalidations = [client.invalidateQueries(windowsQuery)];
       if (form.get("action") === "add") {
-        for (const queryKey of [meetingDashboardKey, ["calendar"], ["meetings"], ["home", "public-program"]]) {
+        for (const queryKey of [meetingDashboardKey, ["calendar"], ["meetings"], ["home", "public-program"], ["teaching-schedules"], ["teaching-grid"]]) {
           invalidations.push(client.invalidateQueries({ queryKey }));
         }
       }
