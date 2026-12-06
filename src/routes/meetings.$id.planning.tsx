@@ -42,10 +42,10 @@ export const Route = createFileRoute("/meetings/$id/planning")({
 const speakerTables = ["sacrament_speakers_adults", "sacrament_speakers_youth"];
 const agendaTables = ["sacrament_assignments", "meeting_element_notes", "sacrament_planning", "sacrament_music", ...speakerTables];
 
-type Save = (form: FormData) => Promise<{ error?: string; success?: boolean }>;
+type Save = (form: FormData) => Promise<{ error?: string; success?: boolean; conflict?: boolean }>;
 
-function PlanningForm({ id, save, children, submitLabel = "Save", tables, onChange, onSaved }: {
-  id: string; save: Save; children: ReactNode; submitLabel?: string; tables?: readonly string[]; onChange?: () => void; onSaved?: () => void;
+function PlanningForm({ id, save, children, submitLabel = "Save", tables, onChange, onSaved, onReload }: {
+  id: string; save: Save; children: ReactNode; submitLabel?: string; tables?: readonly string[]; onChange?: () => void; onSaved?: () => void; onReload?: () => Promise<void>;
 }) {
   const queryClient = useQueryClient();
   const mutation = useMutation({
@@ -56,26 +56,39 @@ function PlanningForm({ id, save, children, submitLabel = "Save", tables, onChan
       onSaved?.();
     },
   });
+  const reload = useMutation({
+    mutationFn: async () => { await onReload?.(); },
+    onSuccess: () => mutation.reset(),
+  });
+  const busy = mutation.isPending || reload.isPending;
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    mutation.mutate(new FormData(event.currentTarget));
+    if (!busy) mutation.mutate(new FormData(event.currentTarget));
   }
 
   return (
     <form onSubmit={submit} onChange={onChange} className="flex flex-col items-start gap-3 rounded border border-rule bg-surface p-4">
       <input name="meeting_id" type="hidden" value={id} />
-      <fieldset disabled={mutation.isPending} className="contents">{children}</fieldset>
-      <button type="submit" disabled={mutation.isPending} className="rounded bg-accent px-3 py-1 text-paper">
+      <fieldset disabled={busy} className="contents">{children}</fieldset>
+      <button type="submit" disabled={busy} className="rounded bg-accent px-3 py-1 text-paper">
         {mutation.isPending ? "Saving…" : submitLabel}
       </button>
       {(mutation.data?.error || mutation.isError) && <p role="alert">{mutation.data?.error ?? "Could not save. Try again."}</p>}
+      {mutation.data?.conflict && onReload && (
+        <button type="button" disabled={busy} className="underline" onClick={() => reload.mutate()}>
+          {reload.isPending ? "Reloading…" : "Discard draft and reload"}
+        </button>
+      )}
+      {reload.isError && mutation.data?.conflict && <p role="alert">Could not reload the agenda. Your draft is still here.</p>}
       {mutation.data?.success && <p role="status">Saved</p>}
     </form>
   );
 }
 
 function AgendaPlanningForm({ id, rows, people }: { id: string; rows: AgendaRow[]; people: PersonOption[] }) {
+  const queryClient = useQueryClient();
   const [draft, setDraft] = useState<AgendaRow[] | null>(null);
+  const [reloadCount, setReloadCount] = useState(0);
   const displayed = draft ?? rows;
   const groups = displayed.flatMap(agendaFieldGroups);
   return (
@@ -84,9 +97,14 @@ function AgendaPlanningForm({ id, rows, people }: { id: string; rows: AgendaRow[
       tables={agendaTables}
       onChange={() => setDraft((previous) => previous ?? rows)}
       onSaved={() => setDraft(null)}
+      onReload={async () => {
+        await queryClient.refetchQueries({ queryKey: planningQuery(id).queryKey, exact: true }, { throwOnError: true });
+        setDraft(null);
+        setReloadCount((count) => count + 1);
+      }}
       save={(form) => saveMeetingAgenda({ data: buildAgendaPatch(form, groups) })}
     >
-      <StartAgendaFields key={JSON.stringify(groups)} rows={displayed} people={people} />
+      <StartAgendaFields key={JSON.stringify([reloadCount, groups])} rows={displayed} people={people} />
     </PlanningForm>
   );
 }

@@ -1801,8 +1801,9 @@ test("Start serves public announcements and account routes", async (t) => {
     });
     olderDraft.set("role::opening_prayer", programId);
     const beforeStaleAgendaSave = requests.length;
-    assert.match(await (await rpc("saveMeetingAgenda", buildAgendaPatch(olderDraft, oldSnapshot))).text(),
-      /Someone else changed this part of the agenda/);
+    const staleAgendaResult = await (await rpc("saveMeetingAgenda", buildAgendaPatch(olderDraft, oldSnapshot))).text();
+    assert.match(staleAgendaResult, /Someone else changed this part of the agenda/);
+    assert.match(staleAgendaResult, /"conflict"/);
     assert.ok(requests.slice(beforeStaleAgendaSave).every(({ method }) => method === "GET"));
     assert.equal(sacramentPrayerAssignment, historyPersonId);
 
