@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { FIELD_SEPARATOR } from "./agenda-rows";
 
-type SaveGridActionResult = { error?: string; success?: boolean };
+type SaveGridActionResult = { error?: string; success?: boolean; conflict?: boolean };
 
 type SpeakerTable = "sacrament_speakers_adults" | "sacrament_speakers_youth";
 
@@ -170,6 +170,7 @@ export async function writeAgendaGrid(
     });
     if (changes.length) {
       const { error: saveError } = await supabase.rpc("save_sacrament_agenda_roles", { p_meeting_id: meetingId, p_changes: changes });
+      if (saveError?.code === "40001") return { error: saveError.message, conflict: true };
       if (saveError) return { error: saveError.message };
     }
   }

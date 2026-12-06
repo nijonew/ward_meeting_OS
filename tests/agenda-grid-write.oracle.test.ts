@@ -104,15 +104,19 @@ oracleProperty({
   id: "agenda-role-write-rollback",
   owns: ["lib/data/agenda-grid-write.ts#writeAgendaGrid"],
   law: {
-    statement: "If replacing a role assignment fails, the existing assignment remains in place.",
+    statement: "If replacing a role assignment fails, the existing assignment remains in place. A concurrent edit is reported as a conflict.",
     authority: "Saving an agenda assignment updates that assignment as one operation.",
     limits: "Checks the agenda writer request with a Supabase fixture. The database transaction has a separate PostgreSQL regression test.",
   },
-  histories: ["opening_prayer", "closing_prayer"].flatMap((role) => [true, false].map((reject) => ({ role, reject }))),
-  model: ({ reject }) => ({ person: reject ? "existing-person" : "replacement-person", rejected: reject }),
-  driver: async ({ role, reject }, observe) => {
+  histories: ["opening_prayer", "closing_prayer"].flatMap((role) => ["failure", "conflict", "success"].map((outcome) => ({ role, outcome }))),
+  model: ({ outcome }) => ({
+    person: outcome === "success" ? "replacement-person" : "existing-person",
+    rejected: outcome !== "success",
+    conflict: outcome === "conflict",
+  }),
+  driver: async ({ role, outcome }, observe) => {
     let person: string | null = "existing-person";
-    const failedWrite = () => Response.json({ code: "23503", message: "Person not found." }, { status: 409 });
+    const failedWrite = () => Response.json({ code: outcome === "conflict" ? "40001" : "23503", message: "Assignment could not be saved." }, { status: 409 });
     const supabase = createClient("http://127.0.0.1:6543", "fixture-key", {
       auth: { persistSession: false },
       global: {
@@ -120,7 +124,7 @@ oracleProperty({
           if (options?.method === "GET") return Response.json([{ role, assigned_to_id: person, guest_name: null }]);
           if (options?.method === "DELETE") {
             person = null;
-          } else if (reject) {
+          } else if (outcome !== "success") {
             return failedWrite();
           } else {
             const body = JSON.parse(String(options?.body));
@@ -134,7 +138,7 @@ oracleProperty({
     const form = new FormData();
     form.set(`role::${role}`, "replacement-person");
     const result = await writeAgendaGrid(supabase, "fixture-meeting", "fixture-user", form, async () => new Map());
-    observe("role", { person, rejected: Boolean(result.error) });
+    observe("role", { person, rejected: Boolean(result.error), conflict: result.conflict === true });
   },
   check: (_input, trace, expected) => differs("role", "saved assignment", trace[0]?.value, expected) ?? pass,
 });
