@@ -1,10 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
+import { ADMIN_TABLES } from "@/lib/admin/registry";
 import { readMeetingDirectory } from "@/lib/data/meeting-directory";
 import { readNextAgendaSortOrder } from "@/lib/data/agenda-order";
 import { allMeetingFeatures, meetingFeature } from "@/lib/data/meeting-features";
 import { readVisibleMeetingTypesForUser } from "@/lib/data/meeting-type-permissions";
-import { hasAnyFeature, hasFeature, readSessionUser } from "@/lib/supabase/session-user";
+import { hasAnyFeature, hasFeature, readSessionUser, type Feature } from "@/lib/supabase/session-user";
 import { MEETING_TYPE_LABELS, type MeetingTypeSlug } from "@/lib/types";
 import { createSessionClient } from "@/src/supabase.server";
 import { isMeetingId, readPrivateMeeting } from "./private-meeting.server";
@@ -38,6 +39,7 @@ export const getMeetingDashboard = createServerFn({ method: "GET" })
     return {
       status: "ready",
       canCreate,
+      canAccessAdminTables: Object.values(ADMIN_TABLES).some(({ requiredFeature }) => hasFeature(profile, requiredFeature as Feature)),
       canAddAnnouncement: hasFeature(profile, "announcement_adding"),
       canManageAnnouncements: hasFeature(profile, "announcement_management"),
       canManageSchedule: hasFeature(profile, "meeting_schedule"),

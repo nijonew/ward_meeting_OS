@@ -10,9 +10,9 @@ import {
   slotLabel,
 } from "@/lib/data/sacrament-constants";
 import { YOUTH_ACTIVITY_GROUPS, YOUTH_DEVELOPMENT_CATEGORIES } from "@/lib/data/youth-activity-constants";
-import { CALLING_TITLE_PREFIXES } from "@/lib/data/callings";
-import { TEACHING_CLASS_OPTIONS, ALL_TEACHING_CLASS_OPTIONS } from "@/lib/data/teaching-assignments";
-import { sweepPastAnnouncements } from "@/lib/data/announcements";
+import { CALLING_TITLE_PREFIXES } from "@/lib/data/calling-title-prefixes";
+import { TEACHING_CLASS_OPTIONS, ALL_TEACHING_CLASS_OPTIONS } from "@/lib/data/teaching-permissions";
+
 import {
   ANNOUNCEMENT_ORGANIZATIONS,
   ANNOUNCEMENT_TYPES,
@@ -217,7 +217,7 @@ export const ADMIN_TABLES: Record<string, AdminTableConfig> = {
     description:
       "Submitted announcements -- published to the public /announcements/public page by default; set Status to Archived to exclude one, or let it auto-archive once its own date range ends. Organization/Type offer the same options as the submit form plus an Other override; Audience/Where Announced are the submit form's own checkbox questions, as a checkbox-in-dropdown here too.",
     requiredFeature: "table_admin_announcements",
-    sweepBeforeRead: sweepPastAnnouncements,
+
     orderBy: { column: "created_at", ascending: false },
     columns: [
       // wrap: true (2026-10-13, the user's own request: "a large
@@ -720,5 +720,5 @@ export const ADMIN_TABLES: Record<string, AdminTableConfig> = {
 };
 
 export function getAdminTableConfig(table: string): AdminTableConfig | null {
-  return ADMIN_TABLES[table] ?? null;
+  return Object.hasOwn(ADMIN_TABLES, table) ? ADMIN_TABLES[table] : null;
 }

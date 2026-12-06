@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getCoreRowModel, getSortedRowModel, useReactTable, type ColumnDef, type SortingState } from "@tanstack/react-table";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import { decodeCreateMeetingValue, type AdminColumnConfig, type AdminOption } from "@/lib/admin/types";
-import type { AdminGridData } from "@/lib/admin/table-data";
+import type { AdminGridData } from "@/lib/admin/table-service";
 import { MeetingDatePicker } from "./MeetingDatePicker";
 import { MultiSelectDropdown } from "./MultiSelectDropdown";
 import { ColumnFilterDropdown } from "@/components/ColumnFilterDropdown";
@@ -234,6 +234,7 @@ export function AdminTableEditor({
   onInsert,
   onDelete,
   deleteLabel,
+  cacheScope,
   userId,
 }: {
   table: string;
@@ -261,13 +262,14 @@ export function AdminTableEditor({
    *  AdminTableConfig.archiveRpc), so the button is honest about what
    *  clicking it actually does. */
   deleteLabel?: string;
+  cacheScope?: string;
   /** The signed-in account's own id, so this table's remembered
    *  sort/filter is scoped per person rather than shared by whoever
    *  last touched it on the same browser -- see usePersistedSortFilter. */
   userId?: string | null;
 }) {
   const queryClient = useQueryClient();
-  const queryKey = useMemo(() => ["admin-grid", table] as const, [table]);
+  const queryKey = useMemo(() => ["admin-grid", table, cacheScope] as const, [table, cacheScope]);
 
   // The server render's own rows seed the cache, so first paint costs
   // exactly what it did before. After that, returning to this table is
@@ -288,6 +290,7 @@ export function AdminTableEditor({
     queryKey,
     queryFn: () => fetchRows(table),
     initialData,
+    refetchOnMount: cacheScope ? false : true,
   });
   const { rows, scopedFkOptions, reverseLookupValues } = gridData;
 

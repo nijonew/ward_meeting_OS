@@ -16,7 +16,10 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as MeetingCancellationsRouteImport } from './routes/meeting-cancellations'
 import { Route as MeetingScheduleRouteImport } from './routes/meeting-schedule'
 import { Route as RemindersRouteImport } from './routes/reminders'
+import { Route as AdminIndexRouteImport } from './routes/admin.index'
+import { Route as AdminTableRouteImport } from './routes/admin.$table'
 import { Route as AnnouncementsIndexRouteImport } from './routes/announcements.index'
+import { Route as AnnouncementsGridRouteImport } from './routes/announcements.grid'
 import { Route as AnnouncementsPublicRouteImport } from './routes/announcements.public'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AuthConfirmRouteImport } from './routes/auth.confirm'
@@ -72,9 +75,24 @@ const RemindersRoute = RemindersRouteImport.update({
   path: '/reminders',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: '/admin/',
+  path: '/admin/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminTableRoute = AdminTableRouteImport.update({
+  id: '/admin/$table',
+  path: '/admin/$table',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AnnouncementsIndexRoute = AnnouncementsIndexRouteImport.update({
   id: '/announcements/',
   path: '/announcements/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AnnouncementsGridRoute = AnnouncementsGridRouteImport.update({
+  id: '/announcements/grid',
+  path: '/announcements/grid',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AnnouncementsPublicRoute = AnnouncementsPublicRouteImport.update({
@@ -182,6 +200,8 @@ export interface FileRoutesByFullPath {
   '/meeting-cancellations': typeof MeetingCancellationsRoute
   '/meeting-schedule': typeof MeetingScheduleRoute
   '/reminders': typeof RemindersRoute
+  '/admin/$table': typeof AdminTableRoute
+  '/announcements/grid': typeof AnnouncementsGridRoute
   '/announcements/public': typeof AnnouncementsPublicRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/confirm': typeof AuthConfirmRoute
@@ -192,6 +212,7 @@ export interface FileRoutesByFullPath {
   '/submit/agenda-item': typeof SubmitAgendaItemRoute
   '/submit/announcement': typeof SubmitAnnouncementRoute
   '/submit/reminder': typeof SubmitReminderRoute
+  '/admin/': typeof AdminIndexRoute
   '/announcements/': typeof AnnouncementsIndexRoute
   '/submit/': typeof SubmitIndexRoute
   '/announcements/$id/edit': typeof AnnouncementsIdEditRoute
@@ -211,6 +232,8 @@ export interface FileRoutesByTo {
   '/meeting-cancellations': typeof MeetingCancellationsRoute
   '/meeting-schedule': typeof MeetingScheduleRoute
   '/reminders': typeof RemindersRoute
+  '/admin/$table': typeof AdminTableRoute
+  '/announcements/grid': typeof AnnouncementsGridRoute
   '/announcements/public': typeof AnnouncementsPublicRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/confirm': typeof AuthConfirmRoute
@@ -221,6 +244,7 @@ export interface FileRoutesByTo {
   '/submit/agenda-item': typeof SubmitAgendaItemRoute
   '/submit/announcement': typeof SubmitAnnouncementRoute
   '/submit/reminder': typeof SubmitReminderRoute
+  '/admin': typeof AdminIndexRoute
   '/announcements': typeof AnnouncementsIndexRoute
   '/submit': typeof SubmitIndexRoute
   '/announcements/$id/edit': typeof AnnouncementsIdEditRoute
@@ -241,6 +265,8 @@ export interface FileRoutesById {
   '/meeting-cancellations': typeof MeetingCancellationsRoute
   '/meeting-schedule': typeof MeetingScheduleRoute
   '/reminders': typeof RemindersRoute
+  '/admin/$table': typeof AdminTableRoute
+  '/announcements/grid': typeof AnnouncementsGridRoute
   '/announcements/public': typeof AnnouncementsPublicRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/confirm': typeof AuthConfirmRoute
@@ -251,6 +277,7 @@ export interface FileRoutesById {
   '/submit/agenda-item': typeof SubmitAgendaItemRoute
   '/submit/announcement': typeof SubmitAnnouncementRoute
   '/submit/reminder': typeof SubmitReminderRoute
+  '/admin/': typeof AdminIndexRoute
   '/announcements/': typeof AnnouncementsIndexRoute
   '/submit/': typeof SubmitIndexRoute
   '/announcements_/$id/edit': typeof AnnouncementsIdEditRoute
@@ -272,6 +299,8 @@ export interface FileRouteTypes {
     | '/meeting-cancellations'
     | '/meeting-schedule'
     | '/reminders'
+    | '/admin/$table'
+    | '/announcements/grid'
     | '/announcements/public'
     | '/auth/callback'
     | '/auth/confirm'
@@ -282,6 +311,7 @@ export interface FileRouteTypes {
     | '/submit/agenda-item'
     | '/submit/announcement'
     | '/submit/reminder'
+    | '/admin/'
     | '/announcements/'
     | '/submit/'
     | '/announcements/$id/edit'
@@ -301,6 +331,8 @@ export interface FileRouteTypes {
     | '/meeting-cancellations'
     | '/meeting-schedule'
     | '/reminders'
+    | '/admin/$table'
+    | '/announcements/grid'
     | '/announcements/public'
     | '/auth/callback'
     | '/auth/confirm'
@@ -311,6 +343,7 @@ export interface FileRouteTypes {
     | '/submit/agenda-item'
     | '/submit/announcement'
     | '/submit/reminder'
+    | '/admin'
     | '/announcements'
     | '/submit'
     | '/announcements/$id/edit'
@@ -330,6 +363,8 @@ export interface FileRouteTypes {
     | '/meeting-cancellations'
     | '/meeting-schedule'
     | '/reminders'
+    | '/admin/$table'
+    | '/announcements/grid'
     | '/announcements/public'
     | '/auth/callback'
     | '/auth/confirm'
@@ -340,6 +375,7 @@ export interface FileRouteTypes {
     | '/submit/agenda-item'
     | '/submit/announcement'
     | '/submit/reminder'
+    | '/admin/'
     | '/announcements/'
     | '/submit/'
     | '/announcements_/$id/edit'
@@ -360,6 +396,8 @@ export interface RootRouteChildren {
   MeetingCancellationsRoute: typeof MeetingCancellationsRoute
   MeetingScheduleRoute: typeof MeetingScheduleRoute
   RemindersRoute: typeof RemindersRoute
+  AdminTableRoute: typeof AdminTableRoute
+  AnnouncementsGridRoute: typeof AnnouncementsGridRoute
   AnnouncementsPublicRoute: typeof AnnouncementsPublicRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   AuthConfirmRoute: typeof AuthConfirmRoute
@@ -370,6 +408,7 @@ export interface RootRouteChildren {
   SubmitAgendaItemRoute: typeof SubmitAgendaItemRoute
   SubmitAnnouncementRoute: typeof SubmitAnnouncementRoute
   SubmitReminderRoute: typeof SubmitReminderRoute
+  AdminIndexRoute: typeof AdminIndexRoute
   AnnouncementsIndexRoute: typeof AnnouncementsIndexRoute
   SubmitIndexRoute: typeof SubmitIndexRoute
   AnnouncementsIdEditRoute: typeof AnnouncementsIdEditRoute
@@ -433,11 +472,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RemindersRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/': {
+      id: '/admin/'
+      path: '/admin'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/$table': {
+      id: '/admin/$table'
+      path: '/admin/$table'
+      fullPath: '/admin/$table'
+      preLoaderRoute: typeof AdminTableRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/announcements/': {
       id: '/announcements/'
       path: '/announcements'
       fullPath: '/announcements/'
       preLoaderRoute: typeof AnnouncementsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/announcements/grid': {
+      id: '/announcements/grid'
+      path: '/announcements/grid'
+      fullPath: '/announcements/grid'
+      preLoaderRoute: typeof AnnouncementsGridRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/announcements/public': {
@@ -584,6 +644,8 @@ const rootRouteChildren: RootRouteChildren = {
   MeetingCancellationsRoute: MeetingCancellationsRoute,
   MeetingScheduleRoute: MeetingScheduleRoute,
   RemindersRoute: RemindersRoute,
+  AdminTableRoute: AdminTableRoute,
+  AnnouncementsGridRoute: AnnouncementsGridRoute,
   AnnouncementsPublicRoute: AnnouncementsPublicRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   AuthConfirmRoute: AuthConfirmRoute,
@@ -594,6 +656,7 @@ const rootRouteChildren: RootRouteChildren = {
   SubmitAgendaItemRoute: SubmitAgendaItemRoute,
   SubmitAnnouncementRoute: SubmitAnnouncementRoute,
   SubmitReminderRoute: SubmitReminderRoute,
+  AdminIndexRoute: AdminIndexRoute,
   AnnouncementsIndexRoute: AnnouncementsIndexRoute,
   SubmitIndexRoute: SubmitIndexRoute,
   AnnouncementsIdEditRoute: AnnouncementsIdEditRoute,

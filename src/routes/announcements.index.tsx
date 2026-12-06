@@ -51,6 +51,7 @@ function AnnouncementsInbox() {
       <Link to="/announcements/public" className="w-fit underline">Public announcements</Link>
       {data.status !== "ready" ? <p>Your account doesn’t have access to manage announcements.</p> : (
         <>
+          <Link to="/announcements/grid" className="w-fit underline">Edit in table</Link>
           {([["Announcements", "announcement", data.announcements], ["Unassigned agenda items", "agenda", data.agenda]] as const).map(([title, kind, items]) => (
             <section key={kind} className="grid gap-2">
               {kind === "agenda" && <h2 className="font-display text-xl">{title}</h2>}

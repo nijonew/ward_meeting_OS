@@ -38,6 +38,8 @@ test("Start serves public announcements and account routes", async () => {
   let managedAnnouncement = null;
   let canAddAnnouncement = false;
   let canManageAnnouncements = false;
+  let canAdminAnnouncements = false;
+  let lastAnnouncementPatch;
   let rejectAnnouncementWrite = false;
   const announcementStorage = [];
   const archiveAttempts = [];
@@ -119,7 +121,8 @@ test("Start serves public announcements and account routes", async () => {
           res.writeHead(400).end(JSON.stringify({ code: "23514", message: "Fixture rejected write" }));
           return;
         }
-        managedAnnouncement = { ...managedAnnouncement, ...JSON.parse(Buffer.concat(chunks).toString()), id: managedAnnouncementId };
+        lastAnnouncementPatch = JSON.parse(Buffer.concat(chunks).toString());
+        managedAnnouncement = { ...managedAnnouncement, ...lastAnnouncementPatch, id: managedAnnouncementId };
         res.end(JSON.stringify([{ id: managedAnnouncementId }]));
         return;
       }
@@ -383,7 +386,7 @@ test("Start serves public announcements and account routes", async () => {
       return;
     }
     if (url.pathname === "/rest/v1/people") {
-      const featureKeys = [canPlan ? "sacrament_planning" : null, canConduct ? "sacrament_conducting" : null, canManageSchedule ? "meeting_schedule" : null, canManageCancellations ? "meeting_cancellations" : null, canAddAnnouncement ? "announcement_adding" : null, canManageAnnouncements ? "announcement_management" : null, councilFeature].filter(Boolean);
+      const featureKeys = [canPlan ? "sacrament_planning" : null, canConduct ? "sacrament_conducting" : null, canManageSchedule ? "meeting_schedule" : null, canManageCancellations ? "meeting_cancellations" : null, canAddAnnouncement ? "announcement_adding" : null, canManageAnnouncements ? "announcement_management" : null, canAdminAnnouncements ? "table_admin_announcements" : null, councilFeature].filter(Boolean);
       res.end(JSON.stringify([{ id: "fixture-person", name: "Fixture Member",
         callings: [{ active: true, calling_features: featureKeys.map((feature_key) => ({ feature_key })) }],
       }]));
@@ -623,6 +626,25 @@ test("Start serves public announcements and account routes", async () => {
     canManageAnnouncements = true;
     assert.match(await (await openAnnouncements("/announcements")).text(), /Manage announcements/);
     assert.match(await (await openAnnouncements(`/announcements/${managedAnnouncementId}/edit`)).text(), /Save announcement/);
+    const adminUrl = "/admin/announcements";
+    const gridUrl = "/announcements/grid";
+    assert.match(await (await openAnnouncements(gridUrl)).text(), /Fixture managed announcement/);
+    assert.match(await (await openAnnouncements(adminUrl)).text(), /doesn’t have access/);
+    const changeGrid = (workspace, table = "announcements") => rpc("writeAdminGridRow", {
+      workspace, table, action: "update", id: managedAnnouncementId,
+      patch: { body: "Fixture grid body", id: "forged-id", created_at: "unlisted-column" },
+    });
+    assert.match(await (await changeGrid("announcements", "people")).text(), /don’t have access/);
+    assert.match(await (await changeGrid("admin")).text(), /don’t have access/);
+    assert.match(await (await changeGrid("announcements")).text(), /success/);
+    assert.deepEqual(lastAnnouncementPatch, { body: "Fixture grid body" });
+    assert.equal((await openAnnouncements("/admin/constructor")).status, 404);
+
+    canAdminAnnouncements = true;
+    assert.match(await (await openAnnouncements("/admin")).text(), /href="\/admin\/announcements"/);
+    assert.match(await (await openAnnouncements(adminUrl)).text(), /Fixture grid body/);
+    assert.match(await (await changeGrid("admin")).text(), /success/);
+    canAdminAnnouncements = false;
     rejectAnnouncementWrite = true;
     assert.match(await (await announcementForm({ announcement_id: managedAnnouncementId }, "rejected.png")).text(), /Could not save/);
     assert.equal(managedAnnouncement.image_url, initialImage);

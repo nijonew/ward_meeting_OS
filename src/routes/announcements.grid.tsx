@@ -1,0 +1,13 @@
+import { createFileRoute, redirect } from "@tanstack/react-router";
+import { AdminGrid, loadAdminGrid } from "@/src/features/admin/admin-grid";
+
+const table = "announcements";
+const workspace = "announcements";
+
+export const Route = createFileRoute("/announcements/grid")({
+  loader: async ({ context }) => {
+    const data = await loadAdminGrid(context.queryClient, { table, workspace });
+    if (data.status === "signed-out") throw redirect({ to: "/login", search: { error: undefined } });
+  },
+  component: () => <AdminGrid table={table} workspace={workspace} />,
+});

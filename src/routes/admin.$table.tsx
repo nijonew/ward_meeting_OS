@@ -1,0 +1,15 @@
+import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
+import { AdminGrid, loadAdminGrid } from "@/src/features/admin/admin-grid";
+
+export const Route = createFileRoute("/admin/$table")({
+  loader: async ({ context, params }) => {
+    const data = await loadAdminGrid(context.queryClient, { table: params.table, workspace: "admin" });
+    if (data.status === "signed-out") throw redirect({ to: "/login", search: { error: undefined } });
+    if (data.status === "missing") throw notFound();
+  },
+  component: TablePage,
+});
+
+function TablePage() {
+  return <AdminGrid table={Route.useParams().table} workspace="admin" />;
+}
