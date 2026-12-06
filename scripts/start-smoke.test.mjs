@@ -1444,6 +1444,18 @@ test("Start serves public announcements and account routes", async (t) => {
     assert.ok(confirmed.headers.getSetCookie().some((cookie) => /HttpOnly/i.test(cookie)));
 
     const cookie = confirmed.headers.getSetCookie().map((value) => value.split(";", 1)[0]).join("; ");
+    const homeUrl = "http://localhost/";
+    const publicHome = await (await app.fetch(new Request(homeUrl))).text();
+    assert.match(publicHome, /href="\/announcements\/public"/);
+    assert.doesNotMatch(publicHome, /href="\/ym-yw-lessons"|href="\/announcements"/);
+    const openMemberHome = () => app.fetch(new Request(homeUrl, { headers: { Cookie: cookie } }));
+    const memberHome = await (await openMemberHome()).text();
+    assert.match(memberHome, /href="\/ym-yw-lessons"/);
+    assert.match(memberHome, /href="\/youth-activities\?readonly=1"/);
+    assert.doesNotMatch(memberHome, /href="\/announcements"/);
+    canManageAnnouncements = true;
+    assert.match(await (await openMemberHome()).text(), /href="\/announcements"/);
+    canManageAnnouncements = false;
     const privateCalendar = await app.fetch(new Request("http://localhost/calendar?y=2026&m=12", {
       headers: { Cookie: cookie },
     }));

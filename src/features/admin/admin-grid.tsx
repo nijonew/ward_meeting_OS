@@ -31,6 +31,7 @@ export function AdminGrid({ table, workspace }: AdminGridRequest) {
         if (table === "people" || table === "callings") void client.invalidateQueries({ queryKey: peopleAdminKey });
         if (table === "calling_features") void client.invalidateQueries();
         if (table === "callings") void client.invalidateQueries({ queryKey: callingGrantKey });
+        if (table === "people" || table === "callings") void client.invalidateQueries({ queryKey: ["home", "navigation"] });
         if (table === "reminders" || table === "callings") void client.invalidateQueries({ queryKey: reminderKey });
         if (table === "meetings") void invalidateMeetingSchedule(client);
         if (table === "youth_activities") void invalidateYouthActivitySchedule(client);
