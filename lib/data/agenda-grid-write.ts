@@ -341,12 +341,12 @@ export async function writeAgendaGrid(
     const actions: SpeakerAction[] = [];
 
     for (const patch of speakers.values()) {
-      const speakerId = patch.person || null;
-      const guestName = patch.guest || null;
-      const topic = patch.topic || null;
-      const isEmpty = !speakerId && !guestName && !topic;
-
       const existing = existingBySlotKey.get(`${patch.table}${FIELD_SEPARATOR}${patch.slot}`);
+      const editsIdentity = patch.person !== undefined || patch.guest !== undefined;
+      const speakerId = editsIdentity ? patch.person || null : existing?.speaker_id ?? null;
+      const guestName = editsIdentity ? patch.guest || null : existing?.guest_speaker_name ?? null;
+      const topic = patch.topic === undefined ? existing?.topic ?? null : patch.topic || null;
+      const isEmpty = !speakerId && !guestName && !topic;
 
       if (isEmpty) {
         if (existing) actions.push({ kind: "delete", id: existing.id, table: patch.table });
@@ -363,7 +363,10 @@ export async function writeAgendaGrid(
           kind: "update",
           id: existing.id,
           table: patch.table,
-          payload: { speaker_id: speakerId, guest_speaker_name: guestName, topic },
+          payload: {
+            ...(editsIdentity && { speaker_id: speakerId, guest_speaker_name: guestName }),
+            ...(patch.topic !== undefined && { topic }),
+          },
         });
       } else {
         actions.push({

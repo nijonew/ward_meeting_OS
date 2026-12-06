@@ -176,3 +176,54 @@ oracleProperty({
   },
   check: (_input, trace, expected) => differs("hymn", "saved hymn", trace[0]?.value, expected) ?? pass,
 });
+
+oracleProperty({
+  id: "agenda-speaker-topic-patch",
+  owns: ["lib/data/agenda-grid-write.ts#writeAgendaGrid"],
+  law: {
+    statement: "An agenda edit to a speaker's topic keeps the assigned speaker, and changing the speaker keeps the topic.",
+    authority: "The agenda treats the speaker identity and the topic as separately editable information.",
+    limits: "Uses existing adult and youth speaker rows in a PostgREST fixture.",
+  },
+  histories: ["adults", "youth"].flatMap((variant) =>
+    ["person", "guest"].flatMap((identity) => ["change-topic", "clear-topic", "change-speaker"].map((edit) => ({ variant, identity, edit }))),
+  ),
+  model: ({ identity, edit }) => ({
+    speaker_id: edit === "change-speaker" ? "replacement-person" : identity === "person" ? "saved-person" : null,
+    guest_speaker_name: edit !== "change-speaker" && identity === "guest" ? "Saved guest" : null,
+    topic: edit === "change-topic" ? "New topic" : edit === "clear-topic" ? null : "Saved topic",
+  }),
+  driver: async ({ variant, identity, edit }, observe) => {
+    const slot = variant === "youth" ? "youth_speaker_1" : "speaker_1";
+    let saved = {
+      speaker_id: identity === "person" ? "saved-person" : null,
+      guest_speaker_name: identity === "guest" ? "Saved guest" : null,
+      topic: "Saved topic" as string | null,
+    };
+    const supabase = createClient("http://127.0.0.1:6543", "fixture-key", {
+      auth: { persistSession: false },
+      global: {
+        fetch: async (request, options) => {
+          if (new URL(String(request)).pathname !== `/rest/v1/sacrament_speakers_${variant}`) {
+            return Response.json({ message: "Unexpected speaker table." }, { status: 400 });
+          }
+          if (options?.method === "GET") return Response.json([{ id: "fixture-speaker", slot, ...saved }]);
+          if (options?.method === "PATCH") saved = { ...saved, ...JSON.parse(String(options.body)) };
+          if (options?.method === "DELETE") saved = { speaker_id: null, guest_speaker_name: null, topic: null };
+          return new Response(null, { status: 204 });
+        },
+      },
+    });
+    const form = new FormData();
+    const field = `speaker::${variant}::${slot}`;
+    if (edit === "change-speaker") {
+      form.set(`${field}::person`, "replacement-person");
+      form.set(`${field}::guest`, "");
+    } else {
+      form.set(`${field}::topic`, edit === "change-topic" ? "New topic" : "");
+    }
+    const result = await writeAgendaGrid(supabase, "fixture-meeting", "fixture-user", form, async () => new Map());
+    observe("speaker", result.error ?? saved);
+  },
+  check: (_input, trace, expected) => differs("speaker", "saved speaker", trace[0]?.value, expected) ?? pass,
+});
