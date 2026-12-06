@@ -1448,6 +1448,7 @@ test("Start serves public announcements and account routes", async (t) => {
     const publicHome = await (await app.fetch(new Request(homeUrl))).text();
     assert.match(publicHome, /href="\/announcements\/public"/);
     assert.doesNotMatch(publicHome, /href="\/ym-yw-lessons"|href="\/announcements"/);
+    assert.doesNotMatch(publicHome, /href="\/submit\/agenda-item"/);
     const openMemberHome = () => app.fetch(new Request(homeUrl, { headers: { Cookie: cookie } }));
     const beforeMemberHome = requests.length;
     const memberHome = await (await openMemberHome()).text();
@@ -1455,7 +1456,15 @@ test("Start serves public announcements and account routes", async (t) => {
     assert.equal(requests.slice(beforeMemberHome).filter(({ url }) => url.pathname === "/rest/v1/people" && url.searchParams.has("profile_id")).length, 1);
     assert.match(memberHome, /href="\/ym-yw-lessons"/);
     assert.match(memberHome, /href="\/youth-activities\?readonly=1"/);
+    assert.match(memberHome, /href="\/dashboard\?type=ward-council"/);
+    assert.match(memberHome, /href="\/submit\/agenda-item"/);
     assert.doesNotMatch(memberHome, /href="\/announcements"/);
+    const previousCouncilFeature = councilFeature;
+    councilFeature = null;
+    const sacramentOnlyHome = await (await openMemberHome()).text();
+    assert.match(sacramentOnlyHome, /href="\/dashboard\?type=sacrament-meeting"/);
+    assert.doesNotMatch(sacramentOnlyHome, /href="\/submit\/agenda-item"/);
+    councilFeature = previousCouncilFeature;
     canManageAnnouncements = true;
     assert.match(await (await openMemberHome()).text(), /href="\/announcements"/);
     canManageAnnouncements = false;

@@ -3,6 +3,7 @@ import { setResponseHeader } from "@tanstack/react-start/server";
 import { hasFeature, readSessionUser } from "@/lib/supabase/session-user";
 import { createSessionClient } from "@/src/supabase.server";
 import { getMountainTimeNow } from "@/lib/data/timezone";
+import { attendsCollaborativeMeeting, readVisibleMeetingTypesForUser } from "@/lib/data/meeting-type-permissions";
 import { meetingTools } from "./meeting-tools";
 
 export const getHomePage = createServerFn({ method: "GET" }).handler(async () => {
@@ -15,14 +16,20 @@ export const getHomePage = createServerFn({ method: "GET" }).handler(async () =>
       .eq("meeting_types.slug", "sacrament-meeting")
       .eq("date", dateIso).neq("stage", "archived").limit(1).maybeSingle() : null,
   ]);
-  const { profile } = account;
-  const upcoming = !today?.data && hasFeature(profile, "sacrament_program_view")
-    ? await supabase.from("meetings").select("id, meeting_types!inner(slug)")
+  const { user, profile } = account;
+  const canPreviewProgram = hasFeature(profile, "sacrament_program_view");
+  const [visibleMeetingTypes, upcoming] = await Promise.all([
+    user ? readVisibleMeetingTypesForUser(supabase, user.id, profile?.features, profile?.personId ?? null) : [],
+    !today?.data && canPreviewProgram ? supabase.from("meetings").select("id, meeting_types!inner(slug)")
       .eq("meeting_types.slug", "sacrament-meeting")
       .gte("date", dateIso).eq("cancelled", false).neq("stage", "archived")
-      .order("date").limit(1).maybeSingle() : null;
+      .order("date").limit(1).maybeSingle() : null,
+  ]);
   return {
     programId: (today?.data?.id ?? upcoming?.data?.id ?? null) as string | null,
+    visibleMeetingTypes,
+    canPreviewProgram,
+    submitAgenda: attendsCollaborativeMeeting(visibleMeetingTypes),
     verified: Boolean(profile?.isLinked),
     meetingPlanning: meetingTools.some(({ feature }) => hasFeature(profile, feature)),
     callingPlanning: hasFeature(profile, "calling_planning"),

@@ -1,5 +1,6 @@
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
+import { MEETING_TYPE_LABELS } from "@/lib/types";
 import { sessionQuery } from "../features/auth/session.queries";
 import { getHomePage } from "../features/meetings/home-page.functions";
 import { homePageKey } from "../features/meetings/meeting-cache";
@@ -27,6 +28,17 @@ function Home() {
         <Link to="/dashboard" search={{ type: undefined, readonly: undefined, past: undefined }}
           className={tileClass}>My meetings</Link>
       )}
+      {navigation.visibleMeetingTypes.map((type) => (
+        <Link key={type} to="/dashboard" search={{ type, readonly: undefined, past: undefined }} className={tileClass}>
+          {MEETING_TYPE_LABELS[type]}
+        </Link>
+      ))}
+      {navigation.canPreviewProgram && (
+        <Link to="/dashboard" search={{ type: "sacrament-meeting", readonly: 1, past: undefined }} className={tileClass}>
+          Sacrament meeting programs
+        </Link>
+      )}
+      {navigation.submitAgenda && <Link to="/submit/agenda-item" className={tileClass}>Submit an agenda item</Link>}
       {signedIn && <Link to="/reminders" className={tileClass}>My reminders</Link>}
       {programId ? (
         <Link to="/meetings/$id/public" params={{ id: programId }} className={tileClass}>
