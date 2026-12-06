@@ -1,13 +1,15 @@
 import { DragHandle } from "@/components/drag-reorder/DragHandle";
 import { DragReorderGroup } from "@/components/drag-reorder/DragReorderGroup";
 import { isWardBusinessSectionOrder } from "@/lib/data/ward-settings";
+import type { ReactNode } from "react";
+import { reorderProgram } from "@/src/features/meetings/optimistic-program-order";
 import { useSortableRow } from "@/lib/hooks/use-sortable-row";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { RABNM_PLANNING_TYPES } from "@/lib/data/sacrament-constants";
 import type { RabnmPlanningRow } from "@/lib/data/sacrament-rabnm-planning-read";
 import { refreshCallingPlanning } from "@/src/features/callings/planning.queries";
-import { changeRabnmQueue, editMeetingCalling, editWardBusinessSectionOrder } from "./rabnm.functions";
+import { changeRabnmQueue, editMeetingCalling, editWardBusinessItemOrder, editWardBusinessSectionOrder } from "./rabnm.functions";
 import { meetingRabnmQuery, refreshRabnm } from "./rabnm.queries";
 
 function itemLabel(item: RabnmPlanningRow) {
@@ -58,6 +60,28 @@ export function MeetingRabnm({ id }: { id: string }) {
     },
   });
 
+  const reorderItems = useMutation({
+    mutationFn: async (input: Parameters<typeof editWardBusinessItemOrder>[0]["data"]) => {
+      const result = await editWardBusinessItemOrder({ data: input });
+      if (result.error) throw new Error(result.error);
+    },
+    onMutate: async ({ section, order }) => {
+      await client.cancelQueries({ queryKey: query.queryKey, exact: true });
+      const previous = client.getQueryData(query.queryKey);
+      if (previous?.status !== "ready") return;
+      const optimistic = client.setQueryData(query.queryKey, {
+        ...previous, items: { ...previous.items, [section]: reorderProgram(previous.items[section], order) },
+      });
+      return { previous, optimistic };
+    },
+    onSettled: async (_data, error, _input, snapshot) => {
+      if (snapshot && error && client.getQueryData(query.queryKey) === snapshot.optimistic) {
+        client.setQueryData(query.queryKey, snapshot.previous);
+      }
+      await refreshRabnm(client, id);
+    },
+  });
+
   if (data.status !== "ready") return null;
 
   return (
@@ -77,32 +101,41 @@ export function MeetingRabnm({ id }: { id: string }) {
       )}
       {reorder.isError && <p role="alert">{reorder.error.message}</p>}
       {data.sectionOrder.map((key) => {
-        const callings = data.callingItems.filter((item) => item.type === key);
-        const assigned = key === "release" || key === "new_calling" ? [] : data.assigned[key];
-        if (!callings.length && !assigned.length) return null;
+        const items = data.items[key];
+        if (!items.length) return null;
+        const sortable = items.length > 1 && data.canEditCallings;
+        const unavailable = reorderItems.isPending || reorder.isPending || changeCalling.isPending || move.isPending;
+        const ids = items.map(({ id }) => id);
         return (
           <section key={key} className="grid gap-2">
             <h3 className="font-display text-lg">{sectionLabel(key)}</h3>
-            <ul className="grid gap-2">
-              {callings.map((item) => (
-                <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded border border-rule bg-surface p-3">
-                  <span>{[item.people.map(({ name }) => name).join(", "), item.calling_name, item.detail].filter(Boolean).join(" · ")}</span>
-                  {data.canEditCallings && item.calling_planning_id && (
-                    <button type="button" className="underline" disabled={changeCalling.isPending} onClick={() => {
-                      if (!item.calling_planning_id || (item.type !== "new_calling" && item.type !== "release")) return;
-                      changeCalling.mutate({ meetingId: id, planId: item.calling_planning_id, side: item.type, action: "return", itemId: item.id });
-                    }}>Return to calling planning</button>
-                  )}
-                </li>
-              ))}
-              {assigned.map((item) => (
-                <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded border border-rule bg-surface p-3">
-                  {itemLabel(item)}
-                  <button type="button" className="underline" disabled={move.isPending}
-                    onClick={() => move.mutate({ action: "return", planId: item.id })}>Return to queue</button>
-                </li>
-              ))}
-            </ul>
+            <DragReorderGroup ids={ids} optimistic={false} onReorder={(order) => {
+              if (sortable && !unavailable) reorderItems.mutate({ meetingId: id, section: key, expected: ids, order });
+            }}>
+              {() => <ul className="grid gap-2">
+                {items.map((item) => {
+                  const { id: itemId, calling_planning_id: callingPlan, rabnm_planning_id: recognitionPlan } = item;
+                  const label = [item.baby_name, item.people.map(({ name }) => name).join(", "), item.calling_name, item.detail]
+                    .filter(Boolean).join(" · ") || sectionLabel(key);
+                  return (
+                    <SortableWardBusinessItem key={itemId} id={itemId} label={label} sortable={sortable} busy={unavailable}>
+                      <span>{label}</span>
+                      {data.canEditCallings && callingPlan && (key === "new_calling" || key === "release") && (
+                        <button type="button" className="underline" disabled={unavailable} onClick={() =>
+                          changeCalling.mutate({ meetingId: id, planId: callingPlan, side: key, action: "return", itemId })
+                        }>Return to calling planning</button>
+                      )}
+                      {data.canEditCallings && recognitionPlan && (
+                        <button type="button" className="underline" disabled={unavailable}
+                          onClick={() => move.mutate({ action: "return", planId: recognitionPlan })}>Return to queue</button>
+                      )}
+                    </SortableWardBusinessItem>
+                  );
+                })}
+              </ul>}
+            </DragReorderGroup>
+            {reorderItems.variables?.section === key && reorderItems.isError &&
+              <p role="alert">{reorderItems.error.message}</p>}
           </section>
         );
       })}
@@ -166,6 +199,18 @@ function SortableSection({ id, busy }: { id: string; busy: boolean }) {
     <li {...rowProps} className="flex items-center gap-2 rounded border border-rule bg-surface p-2">
       <DragHandle {...handleProps} disabled={busy} aria-label={`Reorder ${sectionLabel(id)}`} />
       {sectionLabel(id)}
+    </li>
+  );
+}
+
+function SortableWardBusinessItem({ id, label, sortable, busy, children }: {
+  id: string; label: string; sortable: boolean; busy: boolean; children: ReactNode;
+}) {
+  const { rowProps, handleProps } = useSortableRow(id);
+  return (
+    <li {...rowProps} className="flex items-start gap-2 rounded border border-rule bg-surface p-3">
+      {sortable && <DragHandle {...handleProps} disabled={busy} aria-label={`Reorder ${label}`} />}
+      <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-3">{children}</div>
     </li>
   );
 }

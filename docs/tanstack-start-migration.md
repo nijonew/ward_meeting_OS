@@ -98,3 +98,5 @@ The feedback widget uses the existing `feedback` table and screenshot bucket fro
 Apply `139_collaborative_agenda_fields.sql` to enable assignment and note editing from collaborative meeting templates. Run `psql -X -d <disposable-empty-database> -f tests/sql/collaborative-agenda-fields.sql` to verify field scope, permissions, retries, and stale edits.
 
 Apply `140_ward_business_section_order.sql` to enable reordering Ward Business sections in meeting planning. The saved order applies across meetings. Older settings that used a single recognition and advancement group expand into its current sections. Run `psql -X -d <disposable-empty-database> -f tests/sql/ward-business-section-order.sql` to check permissions, retries, and stale edits.
+
+Apply `141_ward_business_item_order.sql` to reorder items within a meeting's Ward Business sections. Planning and conducting both read the order saved on the meeting items. Run `psql -X -d <disposable-empty-database> -f tests/sql/ward-business-item-order.sql` to check authorization, stale writes, and section boundaries.

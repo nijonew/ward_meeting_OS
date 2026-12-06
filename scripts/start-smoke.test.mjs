@@ -110,6 +110,9 @@ test("Start serves public announcements and account routes", async (t) => {
   const wardCallingPlanId = "4010f5d4-e3d4-4ab2-9c15-e10b57255990";
   const wardCallingItemId = "3e8e3fb9-5d49-423a-9761-e8db99e82254";
   let wardCallingPlaced = false;
+  const firstWardRecognition = "33bc9773-539b-4bb8-ae50-a00d189b5a96";
+  const secondWardRecognition = "54caba9c-1ad7-42fd-b8b2-2877f2a250ce";
+  let recognitions = [];
   let savedWardBusinessOrder = ["new_calling", "rabnm", "release"];
   const callingChanges = [];
   const callingPatches = [];
@@ -549,6 +552,10 @@ test("Start serves public announcements and account routes", async (t) => {
     }
     if (url.pathname === "/rest/v1/meeting_planned_elements" && url.searchParams.get("meeting_id") === `eq.${editableId}`) {
       res.end(JSON.stringify([
+        ...(recognitions.length ? [{
+          id: "fixture-ward-business", element_id: "fixture-ward-business-element", sort_order: -10,
+          meeting_elements: { key: "ward_business", label: "Ward Business", resolution_kind: "none" },
+        }] : []),
         { id: "fixture-visiting-authorities", element_id: "fixture-visiting", sort_order: -5, slot_count: null,
           meeting_elements: { key: "visiting_authorities", label: "Visiting authorities", resolution_kind: "free_text" } },
         { id: announcementBlockId, element_id: "fixture-announcement-element", sort_order: -3, slot_count: null,
@@ -590,12 +597,28 @@ test("Start serves public announcements and account routes", async (t) => {
       res.end("null");
       return;
     }
+    if (url.pathname === "/rest/v1/rpc/save_ward_business_item_order") {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const edit = JSON.parse(Buffer.concat(chunks).toString());
+      assert.equal(edit.p_meeting_id, editableId);
+      assert.equal(edit.p_type, "recognition");
+      assert.deepEqual(edit.p_expected, recognitions.map(({ id }) => id));
+      recognitions = edit.p_order.map((id) => recognitions.find((item) => item.id === id));
+      res.end("null");
+      return;
+    }
     if (url.pathname === "/rest/v1/sacrament_rabnm" && url.searchParams.get("meeting_id") === `eq.${editableId}`) {
-      res.end(JSON.stringify(wardCallingPlaced ? [{
+      const rows = [...recognitions];
+      if (wardCallingPlaced) rows.push({
         id: wardCallingItemId, type: "new_calling", calling_planning_id: wardCallingPlanId,
         callings: { name: "Fixture Ward Business calling" },
         sacrament_rabnm_people: [{ people: { id: historyPersonId, name: "Fixture history speaker" } }],
-      }] : []));
+      });
+      if (rabnmPlan?.announced_meeting_id === editableId) rows.push({
+        ...rabnmPlan, rabnm_planning_id: rabnmPlan.id,
+      });
+      res.end(JSON.stringify(rows));
       return;
     }
     if (url.pathname === "/rest/v1/calling_planning") {
@@ -1535,6 +1558,26 @@ test("Start serves public announcements and account routes", async (t) => {
     assert.match(await (await reorderWardBusiness(editableId, Array(7).fill("release"))).text(), /Choose an order/);
     assert.match(await (await reorderWardBusiness(editableId)).text(), /success/);
     assert.match(await (await openRabnmMeeting()).text(), /Reorder Releases[\s\S]*Reorder Callings/);
+    recognitions = [
+      { id: firstWardRecognition, type: "recognition", detail: "Fixture first recognition" },
+      { id: secondWardRecognition, type: "recognition", detail: "Fixture second recognition" },
+    ];
+    const reorderRecognition = (meetingId) => rpc("editWardBusinessItemOrder", {
+      meetingId, section: "recognition",
+      expected: [firstWardRecognition, secondWardRecognition], order: [secondWardRecognition, firstWardRecognition],
+    });
+    assert.match(await (await openRabnmMeeting()).text(), /Reorder Fixture first recognition[\s\S]*Reorder Fixture second recognition/);
+    assert.match(await (await reorderRecognition(programId)).text(), /can’t reorder Ward Business/);
+    assert.match(await (await reorderRecognition(editableId)).text(), /success/);
+    assert.match(await (await openRabnmMeeting()).text(), /Reorder Fixture second recognition[\s\S]*Reorder Fixture first recognition/);
+    const previousConduct = canConduct;
+    canConduct = true;
+    const conductingRecognitionOrder = await app.fetch(new Request(`http://localhost/meetings/${editableId}/conducting`, {
+      headers: { Cookie: cookie },
+    }));
+    assert.match(await conductingRecognitionOrder.text(), /Fixture second recognition[\s\S]*Fixture first recognition/);
+    canConduct = previousConduct;
+    recognitions = [];
     canManageRabnm = false;
 
     const openRoster = (suffix = "", signedIn = true) => app.fetch(new Request(`http://localhost/callings${suffix}`, {

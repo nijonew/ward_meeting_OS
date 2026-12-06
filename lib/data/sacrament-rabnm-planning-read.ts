@@ -36,14 +36,14 @@ function peopleFromJoin(rel: unknown): { id: string; name: string }[] {
  * managed now (the Table Admin fallback was removed 2026-11-08, see
  * that page's own doc comment).
  */
-export async function readRabnmPlanning(supabase: SupabaseClient, meetingId?: string): Promise<Record<RabnmPlanningType, RabnmPlanningRow[]>> {
-  const query = supabase
+export async function readRabnmPlanning(supabase: SupabaseClient): Promise<Record<RabnmPlanningType, RabnmPlanningRow[]>> {
+  const { data, error } = await supabase
     .from("sacrament_rabnm_planning")
     .select(
       "id, type, detail, event_date, planned_meeting_date, baby_name, sacrament_rabnm_planning_people(people(id, name))"
     )
+    .is("announced_meeting_id", null)
     .order("created_at", { ascending: true });
-  const { data, error } = await (meetingId ? query.eq("announced_meeting_id", meetingId) : query.is("announced_meeting_id", null));
 
   const byType: Record<RabnmPlanningType, RabnmPlanningRow[]> = {
     recognition: [],

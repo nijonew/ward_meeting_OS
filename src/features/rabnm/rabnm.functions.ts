@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
-import { isWardBusinessSectionOrder, normalizeWardBusinessSectionOrder, type WardBusinessSectionKey } from "@/lib/data/ward-settings";
+import { isWardBusinessSectionOrder, normalizeWardBusinessSectionOrder, type WardBusinessSectionKey, WARD_BUSINESS_SECTION_KEYS } from "@/lib/data/ward-settings";
 import { readCallingPlanningRows } from "@/lib/data/calling-planning-read";
 import { readSacramentRabnm } from "@/lib/data/sacrament-planning-read";
 import { readActivePeople } from "@/lib/data/people-read";
@@ -38,16 +38,24 @@ export const getRabnmForMeeting = createServerFn({ method: "GET" })
       return { status: "denied" } as const;
     }
     const { supabase, meeting } = access;
-    const [pool, assigned, wardBusiness, plans, people, settings] = await Promise.all([
-      readRabnmPlanning(supabase), readRabnmPlanning(supabase, id),
+    const [pool, wardBusiness, plans, people, settings] = await Promise.all([
+      readRabnmPlanning(supabase),
       readSacramentRabnm(supabase, id), readCallingPlanningRows(supabase, undefined, id), readActivePeople(supabase),
       supabase.from("ward_settings").select("ward_business_section_order").order("id").limit(1).maybeSingle(),
     ]);
     if (settings.error) throw new Error("Could not load Ward Business settings.");
     const savedSectionOrder: string[] | null = settings.data?.ward_business_section_order ?? null;
-    const callingItems = wardBusiness.filter((item) => item.type === "new_calling" || item.type === "release");
+    const items = {
+      release: wardBusiness.filter(({ type }) => type === "release"),
+      new_calling: wardBusiness.filter(({ type }) => type === "new_calling"),
+      recognition: wardBusiness.filter(({ type }) => type === "recognition"),
+      advancement: wardBusiness.filter(({ type }) => type === "advancement"),
+      baptism: wardBusiness.filter(({ type }) => type === "baptism"),
+      new_member: wardBusiness.filter(({ type }) => type === "new_member"),
+      baby_blessing: wardBusiness.filter(({ type }) => type === "baby_blessing"),
+    };
     const labelByPerson = new Map(people.map(({ id, name }) => [id, name]));
-    const placed = new Set(callingItems.map((item) => `${item.calling_planning_id}:${item.type}`));
+    const placed = new Set([...items.release, ...items.new_calling].map((item) => `${item.calling_planning_id}:${item.type}`));
     const callingPool = plans.flatMap((plan) => {
       const candidate = plan.candidate_person_ids.length === 1 ? plan.candidate_person_ids[0] : null;
       return ([
@@ -59,7 +67,7 @@ export const getRabnmForMeeting = createServerFn({ method: "GET" })
           ? [{ planId: plan.id, side, personId, person, calling: plan.calling_name }] : [];
       });
     });
-    return { status: "ready", pool, assigned, callingItems, callingPool, savedSectionOrder, sectionOrder: normalizeWardBusinessSectionOrder(savedSectionOrder), canEditCallings: !meeting.cancelled } as const;
+    return { status: "ready", pool, items, callingPool, savedSectionOrder, sectionOrder: normalizeWardBusinessSectionOrder(savedSectionOrder), canEditCallings: !meeting.cancelled } as const;
   });
 
 export const changeRabnmQueue = createServerFn({ method: "POST" })
@@ -155,5 +163,28 @@ export const editWardBusinessSectionOrder = createServerFn({ method: "POST" })
     }
     const { error } = await access.supabase.rpc("save_ward_business_section_order", { p_expected: data.expected, p_order: data.order });
     return error ? { error: ["22023", "P0002", "42501", "40001"].includes(error.code) ? error.message : "Could not save the section order." }
+      : { success: true };
+  });
+
+type ItemOrderEdit = { meetingId: string; section: WardBusinessSectionKey; expected: string[]; order: string[] };
+
+export const editWardBusinessItemOrder = createServerFn({ method: "POST" })
+  .validator((input: ItemOrderEdit) => {
+    if (!isMeetingId(input?.meetingId) || !WARD_BUSINESS_SECTION_KEYS.includes(input.section) ||
+      !Array.isArray(input.expected) || !input.expected.every(isMeetingId) ||
+      !Array.isArray(input.order) || !input.order.every(isMeetingId)) throw new Error("Choose a valid item order.");
+    return input;
+  })
+  .handler(async ({ data }) => {
+    const access = await readPrivateMeeting(data.meetingId);
+    if (access.status !== "ready" || access.meeting.slug !== "sacrament-meeting" ||
+      access.meeting.stage === "archived" || access.meeting.cancelled ||
+      !hasFeature(access.profile, "sacrament_rabnm") || !hasFeature(access.profile, "sacrament_planning")) {
+      return { error: "You can’t reorder Ward Business." };
+    }
+    const { error } = await access.supabase.rpc("save_ward_business_item_order", {
+      p_meeting_id: data.meetingId, p_type: data.section, p_expected: data.expected, p_order: data.order,
+    });
+    return error ? { error: ["22023", "P0002", "42501", "40001"].includes(error.code) ? error.message : "Could not save the item order." }
       : { success: true };
   });
