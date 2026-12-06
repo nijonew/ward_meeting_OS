@@ -137,3 +137,94 @@ oracleProperty({
   },
   check: (_input, trace, expected) => differs("hymns", "public hymn details and link", trace[0]?.value, expected) ?? pass,
 });
+
+const roleFixtures = [
+  { heading: "Presiding", role: "presiding", optional: false },
+  { heading: "Conducting", role: "conducting", optional: false },
+  { heading: "Opening Prayer", role: "opening_prayer", optional: false },
+  { heading: "Chorister", role: "chorister", optional: true },
+  { heading: "Organist", role: "organist", optional: true },
+  { heading: "Closing Prayer", role: "closing_prayer", optional: false },
+];
+
+const roleDetails = {
+  empty: null,
+  unavailable: null,
+  member: "Taylor Example",
+  titled: "Bishop Example",
+  guest: "Avery Guest",
+} as const;
+
+oracleProperty({
+  id: "public-program-assigned-roles",
+  owns: ["lib/data/public-program-data.ts#assembleView"],
+  law: {
+    statement: "The public program displays the assigned person's name, using title and last name when a title applies. The optional music roles appear only if they have a name to show.",
+    authority: "The October 21, 2026 title display request in person-display-data.ts, and the public Sacrament program layout.",
+    limits: "Checks name presentation after the server resolves public person names and title prefixes.",
+  },
+  histories: roleFixtures.flatMap((role) =>
+    (["empty", "unavailable", "member", "titled", "guest"] as const).map((kind) => ({ role, kind }))),
+  model: ({ role, kind }) => role.optional && roleDetails[kind] === null
+    ? [] : [{ heading: role.heading, detail: roleDetails[kind] }],
+  driver: ({ role, kind }, observe) => {
+    const hasName = kind === "member" || kind === "titled";
+    const raw: RawSacramentData = {
+      specialFormat: "standard", adults: [], youth: [], music: [], rabnm: [], rabnmPeopleByRabnmId: new Map(),
+      assignments: kind === "empty" ? [] : [{
+        role: role.role,
+        assigned_to_id: kind === "guest" ? null : "member",
+        guest_name: kind === "guest" ? "Avery Guest" : null,
+      }],
+      nameById: new Map(hasName ? [["member", "Taylor Example"]] : []),
+    };
+    const prefixes = new Map(kind === "titled" ? [[`${role.role}::member`, "Bishop"]] : []);
+    const view = assembleView({ title: "Sacrament Meeting", date: "2026-12-06" }, raw, [], [], prefixes);
+    observe("assignment", view.items.filter(({ heading }) => heading === role.heading));
+  },
+  check: (_input, trace, expected) => differs("assignment", "public role display", trace[0]?.value, expected) ?? pass,
+});
+
+oracleProperty({
+  id: "public-program-baby-blessings",
+  owns: ["lib/data/public-program-data.ts#assembleView"],
+  law: {
+    statement: "Ward Business appears on the public program when there are baby blessings. Each blessing shows its linked children's names and any saved detail.",
+    authority: "The October 30, 2026 Ward Business request recorded in public-program-data.ts.",
+    limits: "The server filters Ward Business rows to baby blessings before assembly. This law checks rendering after that filter.",
+  },
+  histories: [
+    { blessings: [], expected: [] },
+    { blessings: [{ names: [], detail: null }], expected: [null] },
+    { blessings: [{ names: [], detail: "Family visiting" }], expected: ["Family visiting"] },
+    { blessings: [{ names: ["Avery Example", null, "Jordan Example"], detail: null }], expected: ["Avery Example, Jordan Example"] },
+    {
+      blessings: [{ names: ["Avery Example"], detail: "Family visiting" }, { names: ["Jordan Example"], detail: null }],
+      expected: ["Avery Example \u2014 Family visiting", "Jordan Example"],
+    },
+  ],
+  model: ({ expected }) => expected.length === 0 ? [] : [
+    { heading: "Ward Business", detail: null },
+    ...expected.map((detail) => ({ heading: "Naming and Blessing of Children", detail })),
+  ],
+  driver: ({ blessings }, observe) => {
+    const raw: RawSacramentData = {
+      specialFormat: "standard", assignments: [], adults: [], youth: [], music: [],
+      rabnm: [], rabnmPeopleByRabnmId: new Map(), nameById: new Map(),
+    };
+    blessings.forEach(({ names, detail }, index) => {
+      const id = `blessing-${index}`;
+      raw.rabnm.push({ id, detail });
+      if (names.length === 0) return;
+      raw.rabnmPeopleByRabnmId.set(id, names.map((name, position) => {
+        const personId = `${id}-child-${position}`;
+        if (name !== null) raw.nameById.set(personId, name);
+        return personId;
+      }));
+    });
+    const view = assembleView({ title: "Sacrament Meeting", date: "2026-12-06" }, raw, [], [], new Map());
+    observe("ward business", view.items.filter(({ heading }) =>
+      heading === "Ward Business" || heading === "Naming and Blessing of Children"));
+  },
+  check: (_input, trace, expected) => differs("ward business", "public blessings", trace[0]?.value, expected) ?? pass,
+});
