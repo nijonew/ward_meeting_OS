@@ -275,27 +275,26 @@ export async function writeAgendaGrid(
   // --- sacrament_planning columns ---------------------------------------
   if (planning.size > 0) {
     const columnsSubmitted = Array.from(planning.keys());
-    const { data: existingPlanningRow } = await supabase
+    const { data: existingPlanningRow, error: planningLookupError } = await supabase
       .from("sacrament_planning")
       .select(columnsSubmitted.join(", "))
       .eq("meeting_id", meetingId)
       .maybeSingle();
+    if (planningLookupError) return { error: planningLookupError.message };
     const existingRecord = (existingPlanningRow ?? {}) as Record<string, unknown>;
 
     const payload: Record<string, unknown> = {};
-    let anyChanged = false;
     for (const [column, value] of planning) {
       const newValue = PLANNING_BOOLEAN_COLUMNS.has(column) ? value === "on" : value || null;
       const currentValue = existingRecord[column] ?? (PLANNING_BOOLEAN_COLUMNS.has(column) ? false : null);
-      if (currentValue !== newValue) anyChanged = true;
-      payload[column] = newValue;
+      if (currentValue !== newValue) payload[column] = newValue;
     }
 
     // Only the submitted columns are in the payload, so special_format
     // and hidden_notes keep whatever they already had. Skipped entirely
     // when nothing actually changed, rather than touching updated_at
     // for no real edit.
-    if (anyChanged) {
+    if (Object.keys(payload).length > 0) {
       payload.meeting_id = meetingId;
       payload.updated_at = new Date().toISOString();
       const { error } = await supabase.from("sacrament_planning").upsert(payload, { onConflict: "meeting_id" });
