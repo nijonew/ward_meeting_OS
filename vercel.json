@@ -1,11 +1,5 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "tanstack-start",
-  "buildCommand": "npm run build:vercel",
-  "crons": [
-    {
-      "path": "/api/cron/sweep-announcements",
-      "schedule": "0 8 * * *"
-    }
-  ]
+  "buildCommand": "npm run build:vercel"
 }
