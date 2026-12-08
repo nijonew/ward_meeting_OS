@@ -34,10 +34,7 @@ export async function invalidateMeetingCancellationTargets(client: QueryClient, 
   if (form.has("meeting_type_slugs")) queries.push(invalidateMeetingSchedule(client));
   if (form.get("cancel_youth_activities") === "on") queries.push(invalidateYouthActivitySchedule(client));
   if (form.get("cancel_second_hour_classes") === "on") {
-    queries.push(
-      client.invalidateQueries({ queryKey: ["teaching-schedules"] }),
-      client.invalidateQueries({ queryKey: ["teaching-grid"] }),
-    );
+    queries.push(client.invalidateQueries({ queryKey: ["teaching-schedules"] }));
   }
   await Promise.all(queries);
 }
@@ -53,4 +50,19 @@ export async function invalidateAgendaViews(client: QueryClient, meetingIds: rea
 
 export function invalidateAgendaGrids(client: QueryClient) {
   return invalidateAdminGrid(client, "agenda_items");
+}
+
+export async function invalidateSacramentPlanning(
+  client: QueryClient,
+  meetingId: string,
+  tables: readonly string[] = [],
+) {
+  const changesAssignments = tables.some((table) =>
+    table === "sacrament_assignments" || table === "sacrament_speakers_adults" || table === "sacrament_speakers_youth"
+  );
+  await Promise.all([
+    client.invalidateQueries({ queryKey: meetingKey(meetingId) }),
+    ...tables.map((table) => invalidateAdminGrid(client, table)),
+    ...(changesAssignments ? [client.invalidateQueries({ queryKey: ["speaker-prayer-history"] })] : []),
+  ]);
 }

@@ -2,7 +2,7 @@ import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { BulkMusicEntry } from "@/components/music/BulkMusicEntry";
 import { AdminGrid } from "@/src/features/admin/admin-grid";
-import { adminGridQuery, loadAdminGrid } from "@/src/features/admin/admin-grid.queries";
+import { adminGridQuery } from "@/src/features/admin/admin-grid.queries";
 import { meetingDashboardKey } from "@/src/features/meetings/meeting.queries";
 import { getMusicPeople, submitMusicPaste } from "@/src/features/music/music.functions";
 
@@ -11,7 +11,7 @@ const peopleQuery = queryOptions({ queryKey: ["music-people"], queryFn: () => ge
 
 export const Route = createFileRoute("/music")({
   loader: async ({ location, context }) => {
-    const data = await loadAdminGrid(context.queryClient, grid);
+    const data = await context.queryClient.fetchQuery(adminGridQuery(grid));
     if (data.status === "signed-out") throw redirect({ to: "/login", search: { next: location.href } });
     if (data.status === "ready") await context.queryClient.fetchQuery(peopleQuery);
   },
@@ -35,7 +35,7 @@ function MusicPaste() {
     <BulkMusicEntry people={people} submit={async (text) => {
       const result = await submitMusicPaste({ data: text });
       const keys = [meetingDashboardKey, ["calendar"], ["meetings"]];
-      if (result.count) keys.push(["admin-grid", grid.table], ["admin-grid-page", grid.table]);
+      if (result.count) keys.push(["admin-grid", grid.table]);
       await Promise.all(keys.map((queryKey) => client.invalidateQueries({ queryKey })));
       return result;
     }} />

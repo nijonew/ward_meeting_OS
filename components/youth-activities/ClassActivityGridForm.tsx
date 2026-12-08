@@ -1,5 +1,5 @@
-import { useMemo, useState, useTransition } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
 import { ColumnResizeHandle } from "@/components/ColumnResizeHandle";
 import { YOUTH_DEVELOPMENT_CATEGORIES } from "@/lib/data/youth-activity-constants";
 import { DualScrollbar } from "@/components/DualScrollbar";
@@ -36,47 +36,22 @@ const MIN_COLUMN_WIDTH = 72;
  *  trailing action column. */
 const DELETE_COLUMN_WIDTH = 110;
 
-/**
- * Delete this class's own individual activity row, 2026-10-16 (the
- * user's own report: "I am not seeing where I have the ability to
- * delete a youth activity whether it is combined or not"). Only ever
- * rendered for a row this class actually owns (`!row.isCombined` --
- * see `deleteClassActivity`'s own comment for why a Combined-sourced
- * line can't be deleted from here). A plain `type="button"` +
- * `useTransition` call, same reasoning as every other per-row action
- * button in this app's grids -- this sits inside the grid's own
- * wrapping `<form>`, and a real submit button would trigger Save All
- * Changes instead.
- */
 function DeleteClassActivityButton({
   activityId,
   label,
-  onDeleted,
   remove,
 }: {
   activityId: string;
   label: string;
-  /** Called after a confirmed delete so the grid can refetch. Needed
-   *  because deleteClassActivity no longer revalidates this page --
-   *  the grid owns its own rows via TanStack Query now, and a delete
-   *  changes row membership, which nothing local can infer. */
-  onDeleted: () => void;
   remove: (id: string) => Promise<{ success?: true; error?: string }>;
 }) {
-  const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
+  const deletion = useMutation({
+    mutationFn: () => remove(activityId),
+  });
+  const error = deletion.data?.error ?? (deletion.isError ? "Could not delete the activity." : null);
 
   const onClick = () => {
-    if (!window.confirm(`Permanently delete "${label}"? This cannot be undone.`)) return;
-    setError(null);
-    startTransition(async () => {
-      const result = await remove(activityId);
-      if (result.error) {
-        setError(result.error);
-        return;
-      }
-      onDeleted();
-    });
+    if (window.confirm(`Permanently delete "${label}"? This cannot be undone.`)) deletion.mutate();
   };
 
   return (
@@ -84,10 +59,10 @@ function DeleteClassActivityButton({
       <button
         type="button"
         onClick={onClick}
-        disabled={pending}
+        disabled={deletion.isPending}
         className="text-xs text-danger/70 hover:text-danger disabled:opacity-50"
       >
-        {pending ? "Deleting..." : "Delete"}
+        {deletion.isPending ? "Deleting..." : "Delete"}
       </button>
       {error && <span className="text-[10px] text-danger">{error}</span>}
     </div>
@@ -136,52 +111,24 @@ function formatDate(iso: string) {
  * this page) since this component renders one class at a time, each
  * reached by its own full page navigation.
  */
-/**
- * Reads go through a TanStack Query cache (2026-12-02). Deliberately
- * Query only -- no TanStack Table, no virtualization. This grid has no
- * sorting and no filtering to hand to a row model, and renders a few
- * dozen rows, so both would be pure overhead (Table also opts the
- * component out of React Compiler memoization). What was actually
- * costly here was the save: it revalidated this very page, forcing a
- * full server re-render of what you were already looking at. The grid
- * now refetches just its own rows instead.
- */
 export function ClassActivityGridForm({
-  rows: initialRows,
+  rows: serverRows,
   activityClass,
-  throughDate,
+  isFetching,
   userId,
-  fetchRows,
   saveRows,
   remove,
-  preloaded = false,
 }: {
   rows: ClassActivityRow[];
   activityClass: string;
-  /** The page's own "through" date -- part of the cache key, and what
-   *  the refetch action resolves rows for. */
-  throughDate: string;
+  isFetching: boolean;
   /** The signed-in account's own id, so this grid's remembered column
    *  widths are scoped per person rather than shared by whoever last
    *  touched it on the same browser -- see useResizableColumns. */
   userId?: string | null;
-  fetchRows: (className: string, through: string) => Promise<ClassActivityRow[]>;
   saveRows: (form: FormData, baseline: ClassActivityRow[]) => Promise<{ error?: string; success?: boolean }>;
   remove: (id: string) => Promise<{ success?: true; error?: string }>;
-  preloaded?: boolean;
 }) {
-  const queryClient = useQueryClient();
-  const queryKey = useMemo(
-    () => ["class-activity-grid", activityClass, throughDate] as const,
-    [activityClass, throughDate]
-  );
-  const { data: serverRows = [], isFetching } = useQuery({
-    queryKey,
-    queryFn: () => fetchRows(activityClass, throughDate),
-    initialData: initialRows,
-    refetchOnMount: !preloaded,
-  });
-
   const [draftBase, setDraftBase] = useState<ClassActivityRow[] | null>(null);
   const dirty = draftBase !== null;
   const rows = draftBase ?? serverRows;
@@ -189,15 +136,7 @@ export function ClassActivityGridForm({
   // why Query alone was the right scope here.
   const save = useMutation({
     mutationFn: (formData: FormData) => saveRows(formData, rows),
-    onSuccess: async (result) => {
-      if (!result?.success) return;
-      await queryClient.invalidateQueries({ queryKey });
-      setDraftBase(null);
-      // A save here can also stamp a Combined row's content out to other
-      // classes, and these rows are the same youth_activities the four
-      // ActivitiesTable views cache -- so drop those too, by key prefix.
-      void queryClient.invalidateQueries({ queryKey: ["youth-activities"] });
-    },
+    onSuccess: (result) => { if (result?.success) setDraftBase(null); },
   });
   const state = save.data ?? initialState;
   const pending = save.isPending;
@@ -309,10 +248,6 @@ export function ClassActivityGridForm({
                         activityId={row.activityId}
                         remove={remove}
                         label={row.title || "this activity"}
-                        onDeleted={() => {
-                          void queryClient.invalidateQueries({ queryKey });
-                          void queryClient.invalidateQueries({ queryKey: ["youth-activities"] });
-                        }}
                       />
                     )}
                   </td>

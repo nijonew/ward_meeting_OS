@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { getCoreRowModel, getSortedRowModel, useReactTable, type ColumnDef, type SortingState } from "@tanstack/react-table";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import { decodeCreateMeetingValue, type AdminColumnConfig, type AdminOption } from "@/lib/admin/types";
-import type { AdminGridData } from "@/lib/admin/table-service";
 import { MeetingDatePicker } from "./MeetingDatePicker";
 import { MultiSelectDropdown } from "./MultiSelectDropdown";
 import { ColumnFilterDropdown } from "@/components/ColumnFilterDropdown";
@@ -223,16 +222,17 @@ const ACTION_COLUMN_WIDTH = 150;
 export function AdminTableEditor({
   table,
   columns,
-  rows: initialRows,
+  rows,
   fkOptions,
-  scopedFkOptions: initialScopedFkOptions,
-  reverseLookupValues: initialReverseLookupValues,
-  fetchRows,
+  scopedFkOptions = {},
+  reverseLookupValues = {},
+  updateRows,
+  refresh,
+  isFetching,
   onUpdate,
   onInsert,
   onDelete,
   deleteLabel,
-  cacheScope,
   userId,
 }: {
   table: string;
@@ -244,14 +244,9 @@ export function AdminTableEditor({
   /** Per-column, per-row display text for a reverse_lookup column --
    *  see AdminColumnConfig.reverseLookup. */
   reverseLookupValues?: Record<string, Record<string, string>>;
-  /** This grid's own read action, used as a TanStack Query `queryFn`
-   *  so navigating back here is a cache hit and a save no longer needs
-   *  a full server re-render of the page (2026-12-02). Passed in rather
-   *  than imported because the three pages that render this component
-   *  gate on three different features -- see
-   *  app/admin/[table]/query-actions.ts and its two siblings. Mirrors
-   *  how onUpdate/onInsert/onDelete are already supplied. */
-  fetchRows: (table: string) => Promise<AdminGridData>;
+  updateRows: (update: (rows: AdminRow[]) => AdminRow[]) => void;
+  refresh: () => Promise<void>;
+  isFetching: boolean;
   onUpdate: (table: string, id: string, patch: Record<string, unknown>) => Promise<ActionResult>;
   onInsert: (table: string, patch: Record<string, unknown>) => Promise<ActionResult>;
   onDelete: (table: string, id: string) => Promise<ActionResult>;
@@ -260,38 +255,11 @@ export function AdminTableEditor({
    *  AdminTableConfig.archiveRpc), so the button is honest about what
    *  clicking it actually does. */
   deleteLabel?: string;
-  cacheScope?: string;
   /** The signed-in account's own id, so this table's remembered
    *  sort/filter is scoped per person rather than shared by whoever
    *  last touched it on the same browser -- see usePersistedSortFilter. */
   userId?: string | null;
 }) {
-  const queryClient = useQueryClient();
-  const queryKey = useMemo(() => ["admin-grid", table, cacheScope] as const, [table, cacheScope]);
-
-  // The server render's own rows seed the cache, so first paint costs
-  // exactly what it did before. After that, returning to this table is
-  // a cache hit with a background revalidate, and a mutation updates
-  // the cache directly instead of going through revalidatePath -> full
-  // server re-render (rows + every column's live options + every
-  // foreign-key option list + reverse lookups) on every single save.
-  const initialData = useMemo(
-    () =>
-      ({
-        rows: initialRows,
-        scopedFkOptions: initialScopedFkOptions ?? {},
-        reverseLookupValues: initialReverseLookupValues ?? {},
-      }) satisfies AdminGridData,
-    [initialRows, initialScopedFkOptions, initialReverseLookupValues]
-  );
-  const { data: gridData, isFetching } = useQuery({
-    queryKey,
-    queryFn: () => fetchRows(table),
-    initialData,
-    refetchOnMount: cacheScope ? false : true,
-  });
-  const { rows, scopedFkOptions, reverseLookupValues } = gridData;
-
   const [drafts, setDrafts] = useState<Record<string, Record<string, unknown>>>({});
   const [newRow, setNewRow] = useState<Record<string, unknown>>({});
   // Set only while `newRow` was populated by "Duplicate," never by a
@@ -307,27 +275,6 @@ export function AdminTableEditor({
   // instant any field is edited again (setValue/setNewRowValue), same
   // "Saved." lifecycle every other grid in this app already uses.
   const [justSaved, setJustSaved] = useState(false);
-  // Explicit pending flag rather than useTransition (2026-12-02
-  // bugfix, found in a browser against real data).
-  //
-  // These three mutations call Server Actions, and this component used
-  // to drive its "Saving..." state from useTransition's isPending. A
-  // Server Action invoked inside a transition keeps that transition
-  // pending until Next applies the server's router update -- and once
-  // revalidatePath was removed from updateRow/insertRow/deleteRow (so a
-  // save would stop re-rendering the whole page), those actions
-  // revalidate nothing at all, leaving no update to settle it. The save
-  // succeeded in 825ms and the button sat on "Saving..." forever.
-  //
-  // Owning the flag directly makes the button's state depend only on
-  // whether our own async work has finished, not on Next's router
-  // machinery. (The other rebuilt grids avoid this by using TanStack's
-  // useMutation, which owns its own isPending the same way.)
-  const [pending, setPending] = useState(false);
-  const run = (fn: () => Promise<void>) => {
-    setPending(true);
-    void fn().finally(() => setPending(false));
-  };
   const { sort, setSort, filters, setFilters } = usePersistedSortFilter<string>(`table-admin-${table}-sort-filter`, userId);
   // Per-column drag-to-resize widths, persisted the same way -- see
   // this component's own 2026-12-02 doc comment above. `columns` is
@@ -571,52 +518,37 @@ export function AdminTableEditor({
    * the rest (the exact bug class just fixed in Calling Planning's own
    * grid save, applied here too).
    */
-  const saveAll = () => {
-    const dirtyIds = Object.keys(drafts);
-    if (dirtyIds.length === 0) return;
-    setError(null);
-    setJustSaved(false);
-    run(async () => {
-      const outcomes = await Promise.all(
-        dirtyIds.map(async (id) => ({ id, result: await onUpdate(table, id, drafts[id]) }))
-      );
+  const save = useMutation({
+    mutationFn: async (submitted: typeof drafts) => {
+      const dirtyIds = Object.keys(submitted);
+      const outcomes = await Promise.all(dirtyIds.map(async (id) => {
+        try {
+          return { id, result: await onUpdate(table, id, submitted[id]) };
+        } catch {
+          return { id, result: { error: "Could not save a row." } };
+        }
+      }));
       const succeededIds = outcomes.filter((o) => !o.result.error).map((o) => o.id);
       const failures = outcomes.filter((o) => o.result.error).map((o) => o.result.error as string);
 
       if (succeededIds.length > 0) {
         // Merge what just saved straight into the cache. Nothing waits
         // on a server re-render: the rows on screen are already right.
-        queryClient.setQueryData<AdminGridData>(queryKey, (old) =>
-          old
-            ? {
-                ...old,
-                rows: old.rows.map((r) => (succeededIds.includes(r.id) ? { ...r, ...drafts[r.id] } : r)),
-              }
-            : old
-        );
-
-        // Refetch ONLY when the server may have stored something the
-        // merge above couldn't predict (2026-12-02, after measuring).
-        // An unconditional refetch here roughly doubled the cost of
-        // every save: the real server log showed updateRow at 504ms
-        // followed by fetchAdminGridData at 9.5s, for data the client
-        // already had.
-        //
-        // The one case that genuinely needs it: a `createIfMissing`
-        // calendar column submits a "create this meeting" token, and
-        // updateAdminRow's own resolvePendingMeetingCreations turns that
-        // into a real meeting id server-side -- so the stored value is
-        // NOT what we merged.
+        updateRows((rows) => rows.map((row) =>
+          succeededIds.includes(row.id) ? { ...row, ...submitted[row.id] } : row
+        ));
         const serverMayHaveResolvedValues = succeededIds.some((id) =>
-          Object.values(drafts[id] ?? {}).some((v) => decodeCreateMeetingValue(v) !== null)
+          Object.values(submitted[id] ?? {}).some((v) => decodeCreateMeetingValue(v) !== null)
         );
 
         setDrafts((prev) => {
           const next = { ...prev };
-          for (const id of succeededIds) delete next[id];
+          for (const id of succeededIds) {
+            if (next[id] === submitted[id]) delete next[id];
+          }
           return next;
         });
-        if (serverMayHaveResolvedValues) void queryClient.invalidateQueries({ queryKey });
+        if (serverMayHaveResolvedValues) void refresh();
       }
 
       if (failures.length > 0) {
@@ -629,58 +561,65 @@ export function AdminTableEditor({
       } else {
         setJustSaved(true);
       }
-    });
-  };
+    },
+    onError: () => setError("Could not save the changes."),
+  });
 
-  const removeRow = (row: AdminRow) => {
-    const confirmMessage =
-      deleteLabel === "Archive" ? "Archive this row? It moves off this list but isn't deleted." : "Delete this row? This cannot be undone.";
-    if (!window.confirm(confirmMessage)) return;
-    setError(null);
-    run(async () => {
-      const result = await onDelete(table, row.id);
+  const remove = useMutation({
+    mutationFn: (id: string) => onDelete(table, id),
+    onSuccess: (result, id) => {
       if (result.error) {
         setError(result.error);
         return;
       }
-      // Drop it from the cache straight away, then confirm in the
-      // background -- a delete changes row membership, which a draft
-      // merge can't express.
-      queryClient.setQueryData<AdminGridData>(queryKey, (old) =>
-        old ? { ...old, rows: old.rows.filter((r) => r.id !== row.id) } : old
-      );
-      void queryClient.invalidateQueries({ queryKey });
-    });
-  };
+      updateRows((rows) => rows.filter((row) => row.id !== id));
+      void refresh();
+    },
+    onError: () => setError("Could not remove the row."),
+  });
 
-  const addRow = () => {
-    setError(null);
-    // The one real constraint "Duplicate" adds: a row that was
-    // pre-filled from another row, and hasn't been changed since,
-    // isn't inserted at all -- left exactly as it is, so nothing typed
-    // is lost and a retry after an actual edit works the same way.
-    // A genuinely blank "Add a row" (duplicatedFrom null) is completely
-    // unaffected -- this check never runs for it.
-    if (duplicatedFrom && recordsEqual(newRow, duplicatedFrom)) {
-      setDuplicateNotice("Nothing's changed yet -- edit a field before adding this duplicate.");
-      return;
-    }
-    setDuplicateNotice(null);
-    run(async () => {
-      const result = await onInsert(table, newRow);
+  const insert = useMutation({
+    mutationFn: (values: typeof newRow) => onInsert(table, values),
+    onSuccess: (result) => {
       if (result.error) {
         setError(result.error);
         return;
       }
       setNewRow({});
       setDuplicatedFrom(null);
-      // An insert's real row (its generated id, any database default,
-      // its reverse-lookup text) only exists server-side, so unlike a
-      // save or a delete there's nothing meaningful to merge -- refetch
-      // this one query instead. Still far cheaper than re-rendering the
-      // whole page.
-      void queryClient.invalidateQueries({ queryKey });
-    });
+      void refresh();
+    },
+    onError: () => setError("Could not add the row."),
+  });
+
+  const pending = save.isPending || remove.isPending || insert.isPending;
+
+  const saveAll = () => {
+    if (pending || Object.keys(drafts).length === 0) return;
+    setError(null);
+    setJustSaved(false);
+    save.mutate(drafts);
+  };
+
+  const removeRow = (row: AdminRow) => {
+    if (pending) return;
+    const confirmMessage = deleteLabel === "Archive"
+      ? "Archive this row? It moves off this list but isn't deleted."
+      : "Delete this row? This cannot be undone.";
+    if (!window.confirm(confirmMessage)) return;
+    setError(null);
+    remove.mutate(row.id);
+  };
+
+  const addRow = () => {
+    if (pending) return;
+    setError(null);
+    if (duplicatedFrom && recordsEqual(newRow, duplicatedFrom)) {
+      setDuplicateNotice("Nothing's changed yet. Edit a field before adding this duplicate.");
+      return;
+    }
+    setDuplicateNotice(null);
+    insert.mutate(newRow);
   };
 
   /**

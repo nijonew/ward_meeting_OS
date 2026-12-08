@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useReducer, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { ColumnFilterDropdown } from "@/components/ColumnFilterDropdown";
 import { ColumnResizeHandle } from "@/components/ColumnResizeHandle";
 import { PushToClassesButton } from "@/components/youth-activities/PushToClassesButton";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import {
   getCoreRowModel,
   getSortedRowModel,
@@ -11,32 +11,12 @@ import {
   type SortingState,
 } from "@tanstack/react-table";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
-import type { ActivityView } from "@/lib/data/activity-view-data";
 import { usePersistedSortFilter } from "@/lib/hooks/use-persisted-sort-filter";
 import { useResizableColumns } from "@/lib/hooks/use-resizable-columns";
 import { DualScrollbar } from "@/components/DualScrollbar";
 import { classesForCombinedGroup, COMBINED_GROUP_PATHS } from "@/lib/data/class-activities-shared";
 import type { YouthActivityRow } from "@/lib/data/youth-activities";
 
-/**
- * Delete, re-added 2026-10-16 (the user's own report: "I am not
- * seeing where I have the ability to delete a youth activity whether
- * it is combined or not") -- a plain `type="button"` + `useTransition`
- * call, same reasoning as `PushToClassesButton` right above it: this
- * sits inside `editable`/`deletable` mode's own table, and a real
- * submit button would trigger the grid's own Save All Changes (when
- * `editable` is also on) instead of deleting anything. `window.confirm`
- * first, matching `DeleteMeetingButton`'s own convention for an
- * irreversible action -- unlike Cancel (a separate, unrelated flag),
- * there's no "undo" once this runs.
- *
- * **`warnShared`, 2026-10-16** -- Upcoming Activities (see
- * `realActivityId`'s own comment below) shows a Combined activity
- * once per attending class, so deleting it from there removes it for
- * every one of those classes at once, not just the one row on screen.
- * The confirm text says so explicitly when `warnShared` is set, rather
- * than letting it look like an ordinary single-row delete.
- */
 function DeleteActivityButton({
   activityId,
   label,
@@ -48,19 +28,16 @@ function DeleteActivityButton({
   warnShared?: boolean;
   remove: ActivityTableActions["remove"];
 }) {
-  const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
+  const deletion = useMutation({ mutationFn: () => remove(activityId) });
+  const error = deletion.isError ? "Could not delete the activity."
+    : deletion.data && "error" in deletion.data ? deletion.data.error : null;
 
   const onClick = () => {
     const warning = warnShared
       ? `Permanently delete "${label}"? This is a Combined activity -- deleting it removes it for every class that attends it. This cannot be undone.`
       : `Permanently delete "${label}"? This cannot be undone.`;
     if (!window.confirm(warning)) return;
-    setError(null);
-    startTransition(async () => {
-      const result = await remove(activityId);
-      if ("error" in result) setError(result.error);
-    });
+    deletion.mutate();
   };
 
   return (
@@ -68,10 +45,10 @@ function DeleteActivityButton({
       <button
         type="button"
         onClick={onClick}
-        disabled={pending}
+        disabled={deletion.isPending}
         className="text-xs text-danger/70 hover:text-danger disabled:opacity-50"
       >
-        {pending ? "Deleting..." : "Delete"}
+        {deletion.isPending ? "Deleting..." : "Delete"}
       </button>
       {error && <span className="text-[10px] text-danger">{error}</span>}
     </div>
@@ -466,7 +443,6 @@ function describeSaveOutcome(outcome: SaveOutcome | undefined, dirty: boolean): 
 const ESTIMATED_ROW_HEIGHT = 72;
 
 export interface ActivityTableActions {
-  fetch: (view: ActivityView) => Promise<YouthActivityRow[]>;
   add: (form: FormData) => Promise<{ success: true } | { error: string }>;
   save: (form: FormData) => Promise<{ success?: boolean; error?: string }>;
   remove: (id: string) => Promise<{ success: true } | { error: string }>;
@@ -474,11 +450,10 @@ export interface ActivityTableActions {
 }
 
 export function ActivitiesTable({
-  activities: initialActivities,
+  activities,
+  isFetching,
   actions,
-  cacheScope,
   showEditLinks = true,
-  view,
   showGroupColumn = true,
   showPlanningGroupColumn = false,
   showOverwriteColumn = false,
@@ -489,12 +464,8 @@ export function ActivitiesTable({
 }: {
   activities: YouthActivityRow[];
   actions: ActivityTableActions;
-  cacheScope?: string;
   showEditLinks?: boolean;
-  /** Which of the four read-only views this instance is showing -- the
-   *  TanStack Query cache key, and what the refetch action resolves
-   *  rows for. See lib/data/activity-views.ts. */
-  view: ActivityView;
+  isFetching: boolean;
   showGroupColumn?: boolean;
   showPlanningGroupColumn?: boolean;
   showOverwriteColumn?: boolean;
@@ -507,22 +478,6 @@ export function ActivitiesTable({
   userId?: string | null;
 }) {
   const { sort, setSort, filters, setFilters } = usePersistedSortFilter<ColumnKey>(storageKey, userId);
-  const queryClient = useQueryClient();
-  const queryKey = useMemo(() => ["youth-activities", view, cacheScope] as const, [view, cacheScope]);
-
-  // The server render's own rows seed the cache, so first paint costs
-  // what it did before. Flipping between Upcoming and the three
-  // Combined views is then a cache hit rather than a fresh server
-  // render of the page (which also re-runs the generate/cancel/
-  // placeholder sweeps -- see fetchActivitiesForView on why the client
-  // refetch deliberately skips those).
-  const { data: activities = [], isFetching } = useQuery({
-    queryKey,
-    queryFn: () => actions.fetch(view),
-    initialData: initialActivities,
-    refetchOnMount: !cacheScope,
-  });
-
   // Pending, unsaved edits, keyed by row id. Controlled state rather
   // than uncontrolled defaultValue inputs, which is what makes
   // virtualization safe: a row scrolling out of view (or filtered away
@@ -818,33 +773,11 @@ export function ActivitiesTable({
       return { existing, insertedTempIds, insertErrors, skippedUnchangedCount };
     },
     onSuccess: (outcome, pending) => {
-      // A hard failure on the existing-row half keeps every existing
-      // row's draft on screen so nothing typed is lost -- same rule as
-      // before this feature, just scoped to that half now that a save
-      // can also independently create duplicate rows.
-      if (outcome.existing?.success) {
-        queryClient.setQueryData<YouthActivityRow[]>(queryKey, (old) =>
-          (old ?? []).map((row) => {
-            const d = pending[row.id];
-            if (!d) return row;
-            const merged = { ...committedDraft(row), ...d };
-            return {
-              ...row,
-              activity_time: merged.activity_time || null,
-              title: merged.title,
-              planning_group: merged.planning_group || null,
-              notes: merged.notes || null,
-              confirmed: merged.confirmed === "true",
-            };
-          })
-        );
-      }
-
       setDrafts((prev) => {
         const next = { ...prev };
         if (outcome.existing?.success) {
           for (const id of Object.keys(pending)) {
-            if (!pendingIds.has(id)) delete next[id];
+            if (!pendingIds.has(id) && next[id] === pending[id]) delete next[id];
           }
         }
         for (const id of outcome.insertedTempIds) delete next[id];
@@ -855,26 +788,7 @@ export function ActivitiesTable({
         setPendingNewRows((prev) => prev.filter((r) => !outcome.insertedTempIds.includes(r.id)));
       }
 
-      // Refetch when a Combined row was saved on the existing-row half
-      // (2026-12-02, after measuring an unconditional refetch roughly
-      // doubling save cost in Table Admin's grid -- saving a Combined
-      // row also pushes its content out to every attending class via
-      // overwriteClassesFromCombined, which changes OTHER rows and so
-      // cannot be expressed by the merge above), or whenever a
-      // duplicate was actually inserted (its own real id/shape only
-      // exists server-side -- `addYouthActivity`'s own auto-overwrite
-      // has the identical "changes other rows" problem for a Combined
-      // duplicate, on top of that).
-      const existingTouchedCombinedRow =
-        outcome.existing?.success &&
-        Object.keys(pending).some((id) => {
-          if (pendingIds.has(id)) return false;
-          const row = activities.find((a) => a.id === id);
-          return row ? classesForCombinedGroup(row.group_name) !== null : false;
-        });
-      if (existingTouchedCombinedRow || outcome.insertedTempIds.length > 0) {
-        void queryClient.invalidateQueries({ queryKey });
-      }
+
     },
   });
 

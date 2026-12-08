@@ -5,7 +5,7 @@ import { invalidateAnnouncementViews } from "@/src/features/announcements/announ
 import { invalidateWardEventViews } from "@/src/features/events/event-cache";
 import { invalidateAgendaViews, invalidateMeetingAccessViews, invalidateMeetingSchedule } from "@/src/features/meetings/meeting-cache";
 import { reminderKey } from "@/src/features/reminders/reminder-cache";
-import { readAdminGridRows, writeAdminGridRow, type AdminGridRequest } from "./admin-grid.functions";
+import { writeAdminGridRow, type AdminGridRequest } from "./admin-grid.functions";
 import { invalidateAdminTableViews } from "./admin-grid-cache";
 import { invalidateYouthActivitySchedule } from "../youth-activities/youth-activity-cache";
 
@@ -18,14 +18,13 @@ type Write = Parameters<typeof writeAdminGridRow>[0]["data"];
 export function AdminGrid({ table, workspace }: AdminGridRequest) {
   const input = { table, workspace };
   const query = adminGridQuery(input);
-  const { data } = useSuspenseQuery(query);
+  const { data, isFetching } = useSuspenseQuery(query);
   const client = useQueryClient();
 
   async function write(operation: Write) {
     try {
       const result = await writeAdminGridRow({ data: operation });
       if (result.success) {
-        void client.invalidateQueries({ queryKey: ["admin-grid-page", table], refetchType: "none" });
         void client.invalidateQueries({ queryKey: ["admin-grid", table], predicate: ({ queryKey }) => queryKey[2] !== workspace });
         if (table === "announcements") void invalidateAnnouncementViews(client);
         if (table === "agenda_items") void invalidateAgendaViews(client, "all");
@@ -57,10 +56,14 @@ export function AdminGrid({ table, workspace }: AdminGridRequest) {
       {data.status === "ready" ? (
         <>
           <h1 className="font-display text-3xl">{workspace === "music" ? "Sacrament meeting music planning" : data.label}</h1>
-          <AdminTableEditor key={`${workspace}:${table}`} table={table} cacheScope={workspace} userId={data.userId}
+          <AdminTableEditor key={`${workspace}:${table}`} table={table} userId={data.userId}
             columns={data.columns} fkOptions={data.fkOptions} rows={data.grid.rows}
             scopedFkOptions={data.grid.scopedFkOptions} reverseLookupValues={data.grid.reverseLookupValues}
-            fetchRows={() => readAdminGridRows({ data: input })}
+            isFetching={isFetching}
+            updateRows={(update) => client.setQueryData(query.queryKey, (current) =>
+              current?.status === "ready" ? { ...current, grid: { ...current.grid, rows: update(current.grid.rows) } } : current
+            )}
+            refresh={() => client.invalidateQueries({ queryKey: query.queryKey, exact: true })}
             onUpdate={(_table, id, patch) => write({ ...input, action: "update", id, patch })}
             onInsert={(_table, patch) => write({ ...input, action: "insert", patch })}
             onDelete={(_table, id) => write({ ...input, action: "delete", id })}

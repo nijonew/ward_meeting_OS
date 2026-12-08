@@ -19,14 +19,13 @@ export const Route = createFileRoute("/youth-activities/manage/classes")({
     const data = await context.queryClient.fetchQuery(classQuery(deps));
     if (data.status === "signed-out") throw redirect({ to: "/login", search: { next: location.href } });
     if (data.status === "missing") throw notFound();
-    if (data.status === "ready") context.queryClient.setQueryData(["class-activity-grid", deps.class, data.through], data.rows);
   },
   component: ClassActivities,
 });
 
 function ClassActivities() {
   const search = Route.useSearch();
-  const { data } = useSuspenseQuery(classQuery(search));
+  const { data, isFetching } = useSuspenseQuery(classQuery(search));
   const navigate = useNavigate({ from: Route.fullPath });
   const client = useQueryClient();
   const className = search.class;
@@ -70,11 +69,7 @@ function ClassActivities() {
           </form>
           {!data.rows.length ? <p>No Wednesdays in this range.</p> : (
             <ClassActivityGridForm key={`${className}:${data.through}`} rows={data.rows} activityClass={className}
-              throughDate={data.through} userId={data.userId} preloaded
-              fetchRows={async (name, through) => {
-                const data = await getClassActivityPlan({ data: { class: name, through } });
-                return data.status === "ready" ? data.rows : [];
-              }}
+              userId={data.userId} isFetching={isFetching}
               saveRows={(form, baseline) => {
                 form.set("action", "save");
                 form.set("baseline", JSON.stringify(baseline));

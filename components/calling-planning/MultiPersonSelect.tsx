@@ -1,50 +1,22 @@
-import { useState, useTransition } from "react";
+import { useState } from "react";
+import { useMutation, type UseMutationOptions } from "@tanstack/react-query";
 import type { PersonOption } from "@/lib/data/people";
 
-/**
- * The "+" next to a candidate's chip, 2026-12-03 (the user's own
- * request: "When someone is added as a candidate to be called into a
- * new calling I want a '+' symbol... which, when clicked, adds the
- * calling that the person already has as a new calling to be
- * filled"). One of these renders per calling the candidate currently
- * holds (usually just one) -- clicking it starts a brand-new Calling
- * Planning row for THAT calling, via `onAdd`, so backfilling it is
- * never forgotten just because planning focused on where this person
- * is headed next.
- *
- * Local, ephemeral state only -- not tied to whether a planning row
- * for that calling already exists (same as the page's own "+ Start
- * New Calling Change" button, which has no such guard either). A
- * fresh click always starts a new row; the checkmark below only
- * prevents an accidental double-click on the same button, it doesn't
- * persist across a reload.
- */
+type BackfillMutationOptions = UseMutationOptions<{ error?: string } | void, Error, string>;
+
 function AddBackfillCallingButton({
   callingId,
   callingName,
-  onAdd,
+  mutationOptions,
 }: {
   callingId: string;
   callingName: string;
-  onAdd: (callingId: string) => Promise<{ error?: string } | void>;
+  mutationOptions: BackfillMutationOptions;
 }) {
-  const [pending, startTransition] = useTransition();
-  const [done, setDone] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const add = useMutation(mutationOptions);
+  const error = add.isError ? "Could not create the calling change." : add.data?.error;
 
-  const onClick = () => {
-    setError(null);
-    startTransition(async () => {
-      const result = await onAdd(callingId);
-      if (result && "error" in result && result.error) {
-        setError(result.error);
-      } else {
-        setDone(true);
-      }
-    });
-  };
-
-  if (done) {
+  if (add.isSuccess && !error) {
     return (
       <span className="text-success" title={`Added "${callingName}" as a new calling to be filled`}>
         &#10003;
@@ -56,15 +28,15 @@ function AddBackfillCallingButton({
     <span className="relative">
       <button
         type="button"
-        onClick={onClick}
-        disabled={pending}
+        onClick={() => add.mutate(callingId)}
+        disabled={add.isPending}
         title={`Add "${callingName}" as a new calling to be filled`}
         className="font-semibold text-accent hover:text-accent-deep disabled:opacity-50"
       >
         +
       </button>
       {error && (
-        <span className="absolute left-0 top-full z-10 mt-1 w-40 rounded border border-danger/40 bg-paper px-2 py-1 text-[10px] text-danger shadow">
+        <span role="alert" className="absolute left-0 top-full z-10 mt-1 w-40 rounded border border-danger/40 bg-paper px-2 py-1 text-[10px] text-danger shadow">
           {error}
         </span>
       )}
@@ -97,7 +69,7 @@ function AddBackfillCallingButton({
  * input via React state doesn't fire a native change event the form
  * would otherwise catch.
  *
- * **`callingsByPersonId`/`onAddBackfillCalling`, 2026-12-03** -- both
+ * **`callingsByPersonId`/`backfillMutationOptions`, 2026-12-03** -- both
  * optional, and both left unset by this component's other caller
  * (RabnmPlanningCategorySection), which has nothing to do with calling
  * backfill. When both are given, a candidate's chip shows a small "+"
@@ -113,7 +85,7 @@ export function MultiPersonSelect({
   onDirty,
   callingsByPersonId,
   excludeCallingId,
-  onAddBackfillCalling,
+  backfillMutationOptions,
   onChange,
 }: {
   name: string;
@@ -124,9 +96,7 @@ export function MultiPersonSelect({
   callingsByPersonId?: Map<string, { id: string; name: string }[]>;
   /** Never offer a "+" for this one calling (this row's own). */
   excludeCallingId?: string;
-  /** Starts a new Calling Planning row for the given calling id.
-   *  Returns `{ error }` on failure, or nothing on success. */
-  onAddBackfillCalling?: (callingId: string) => Promise<{ error?: string } | void>;
+  backfillMutationOptions?: BackfillMutationOptions;
   /** Called with the full new id list on every add/remove -- for a
    *  caller that keeps this field's value in its own React state
    *  rather than reading the hidden inputs at submit time. Needed by
@@ -185,9 +155,9 @@ export function MultiPersonSelect({
                 className="flex items-center gap-1 rounded border border-rule bg-surface px-2 py-0.5 text-[11px] text-ink"
               >
                 {p.name}
-                {onAddBackfillCalling &&
+                {backfillMutationOptions &&
                   heldCallings.map((c) => (
-                    <AddBackfillCallingButton key={c.id} callingId={c.id} callingName={c.name} onAdd={onAddBackfillCalling} />
+                    <AddBackfillCallingButton key={c.id} callingId={c.id} callingName={c.name} mutationOptions={backfillMutationOptions} />
                   ))}
                 <button
                   type="button"

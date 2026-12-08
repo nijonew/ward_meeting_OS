@@ -6,9 +6,12 @@ export function agendaFieldGroups(row: AgendaRow): Record<string, string>[] {
     case "text":
       return [{ [row.field]: row.value }];
     case "person_text":
-      return [{ [row.personField]: row.personValue, [row.textField]: row.textValue }];
+      return [{ [row.personField]: row.personValue }, { [row.textField]: row.textValue }];
     case "speaker":
-      return [{ [row.personField]: row.personValue, [row.guestField]: row.guestValue, [row.topicField]: row.topicValue }];
+      return [
+        { [row.personField]: row.personValue, [row.guestField]: row.guestValue },
+        { [row.topicField]: row.topicValue },
+      ];
     case "music":
       return [{
         [row.numberField]: row.numberValue, [row.titleField]: row.titleValue,
@@ -20,7 +23,7 @@ export function agendaFieldGroups(row: AgendaRow): Record<string, string>[] {
         { [row.organistPersonField]: row.organistValue, [row.organistGuestField]: row.organistGuestValue },
       ];
     case "stake_business":
-      return [{ [row.toggleField]: row.hasStakeBusiness ? "on" : "", [row.announcerField]: row.announcerValue }];
+      return [{ [row.toggleField]: row.hasStakeBusiness ? "on" : "" }, { [row.announcerField]: row.announcerValue }];
     default:
       return [];
   }
@@ -37,7 +40,11 @@ export function buildAgendaPatch(form: FormData, groups: Record<string, string>[
   const expected: Record<string, string> = {};
   for (const group of groups) {
     const fields = Object.entries(group);
-    if (!fields.some(([key, value]) => submitted.get(key) !== value)) continue;
+    const hasChange = fields.some(([key, value]) => {
+      const next = submitted.get(key);
+      return typeof next === "string" && next !== value;
+    });
+    if (!hasChange) continue;
     for (const [key, value] of fields) {
       const next = submitted.get(key);
       if (typeof next !== "string") continue;

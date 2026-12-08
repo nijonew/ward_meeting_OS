@@ -1,10 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 
 export async function invalidateAdminGrid(client: QueryClient, table: string) {
-  await Promise.all([
-    client.invalidateQueries({ queryKey: ["admin-grid-page", table] }),
-    client.invalidateQueries({ queryKey: ["admin-grid", table] }),
-  ]);
+  await client.invalidateQueries({ queryKey: ["admin-grid", table] });
 }
 
 const meetingViews = ["meetings"] as const;
@@ -25,7 +22,7 @@ const affectedViews: Partial<Record<string, readonly (readonly string[])[]>> = {
   sacrament_speakers_adults: [meetingViews, assignmentHistory],
   sacrament_speakers_youth: [meetingViews, assignmentHistory],
   speaker_prayer_history_import: [assignmentHistory],
-  teaching_assignments: [["teaching-schedules"], ["teaching-grid"]],
+  teaching_assignments: [["teaching-schedules"]],
 };
 
 export async function invalidateAdminTableViews(client: QueryClient, table: string) {

@@ -1,4 +1,4 @@
-import { queryOptions, useQueryClient, useSuspenseQuery, type QueryClient } from "@tanstack/react-query";
+import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { TeachingGridForm } from "@/components/youth-teaching-planning/TeachingGridForm";
 import { TeachingGridReadOnly } from "@/components/youth-teaching-planning/TeachingGridReadOnly";
@@ -25,14 +25,6 @@ export function teachingPageQuery(mode: TeachingPageMode, search: Search) {
   });
 }
 
-export async function loadTeachingPage(client: QueryClient, mode: TeachingPageMode, search: Search) {
-  const data = await client.fetchQuery(teachingPageQuery(mode, search));
-  if (data.status === "ready" && mode.endsWith("-edit")) {
-    for (const grid of data.grids) client.setQueryData(["teaching-grid", grid.teachingClass, data.through], grid.rows);
-  }
-  return data;
-}
-
 function changedRows(form: FormData, baseline: TeachingGridRow[]): TeachingChange[] {
   return baseline.flatMap((row) => {
     const field = (name: string) => String(form.get(`${row.classDate}::${name}`) ?? "").trim() || null;
@@ -54,16 +46,10 @@ function changedRows(form: FormData, baseline: TeachingGridRow[]): TeachingChang
 }
 
 export function TeachingPage({ mode, search }: { mode: TeachingPageMode; search: Search }) {
-  const { data } = useSuspenseQuery(teachingPageQuery(mode, search));
-  const client = useQueryClient();
+  const { data, isFetching } = useSuspenseQuery(teachingPageQuery(mode, search));
   const navigate = useNavigate();
   const editing = mode.endsWith("-edit");
   const youth = mode.startsWith("youth");
-
-  async function reloadRows(teachingClass: string, through: string) {
-    const fresh = await client.fetchQuery(teachingPageQuery(mode, { class: youth ? teachingClass : undefined, through }));
-    return fresh.status === "ready" ? fresh.grids.find((grid) => grid.teachingClass === teachingClass)?.rows ?? [] : [];
-  }
 
   return (
     <section className="grid gap-4">
@@ -99,8 +85,8 @@ export function TeachingPage({ mode, search }: { mode: TeachingPageMode; search:
                 <section key={`${grid.teachingClass}:${data.through}`} className="min-w-0 rounded border border-rule bg-surface p-3">
                   {mode !== "youth-edit" && <h2 className="font-display text-xl">{grid.teachingClass}</h2>}
                   {!grid.rows.length ? <p>No Sundays in this range.</p> : editing ? (
-                    <TeachingGridForm teachingClass={grid.teachingClass} rows={grid.rows} throughDate={data.through} userId={data.userId}
-                      preloaded fetchRows={reloadRows} saveRows={(form, baseline) => saveTeachingChanges({
+                    <TeachingGridForm teachingClass={grid.teachingClass} rows={grid.rows} isFetching={isFetching} userId={data.userId}
+                      saveRows={(form, baseline) => saveTeachingChanges({
                         data: { teachingClass: grid.teachingClass, changes: changedRows(form, baseline) },
                       })} />
                   ) : <TeachingGridReadOnly rows={grid.rows} showTeacher={youth} showNotes={youth} />}

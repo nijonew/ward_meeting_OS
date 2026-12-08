@@ -3,17 +3,84 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { once } from "node:events";
 import test from "node:test";
-import { QueryClient } from "@tanstack/react-query";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { toJSON } from "seroval";
 import nodemailer from "nodemailer";
-import { buildAgendaPatch } from "../lib/data/agenda-form-fields.ts";
+import { agendaFieldGroups, buildAgendaPatch } from "../lib/data/agenda-form-fields.ts";
 import { invalidateAdminTableViews } from "../src/features/admin/admin-grid-cache.ts";
 import { invalidateAnnouncementGrids, invalidateAnnouncementViews } from "../src/features/announcements/announcement-cache.ts";
 import { invalidateWardEventViews } from "../src/features/events/event-cache.ts";
-import { invalidateAgendaGrids, invalidateAgendaViews, invalidateMeetingAccessViews, invalidateMeetingCancellationTargets, invalidateMeetingSchedule } from "../src/features/meetings/meeting-cache.ts";
+import { invalidateAgendaGrids, invalidateAgendaViews, invalidateMeetingAccessViews, invalidateMeetingCancellationTargets, invalidateMeetingSchedule, invalidateSacramentPlanning } from "../src/features/meetings/meeting-cache.ts";
 import { invalidateReminderViews } from "../src/features/reminders/reminder-cache.ts";
 import { invalidateTeachingChanges } from "../src/features/teaching/teaching-cache.ts";
 import { invalidateYouthActivitySchedule } from "../src/features/youth-activities/youth-activity-cache.ts";
+
+test("agenda patches leave unchanged groups alone when a field is omitted", () => {
+  const form = new FormData();
+  form.set("meeting_id", "edited");
+  form.set("note::devotional::text", "Original note");
+  const groups = [{ "note::devotional::text": "Original note", "note::devotional::person": "fixture-person" }];
+
+  const unchanged = buildAgendaPatch(form, groups);
+  assert.equal(unchanged.has("note::devotional::text"), false);
+  assert.deepEqual(JSON.parse(unchanged.get("agenda_baseline")), {});
+
+  form.set("note::devotional::text", "");
+  const cleared = buildAgendaPatch(form, groups);
+  assert.equal(cleared.get("note::devotional::text"), "");
+  assert.equal(cleared.has("note::devotional::person"), false);
+  assert.deepEqual(JSON.parse(cleared.get("agenda_baseline")), { "note::devotional::text": "Original note" });
+});
+
+test("agenda edits submit only the independently editable field", () => {
+  const cases = [
+    {
+      row: { kind: "person_text", personField: "note::devotional::person", personValue: "assigned",
+        textField: "note::devotional::text", textValue: "Original" },
+      field: "note::devotional::text",
+    },
+    {
+      row: { kind: "speaker", personField: "speaker::adults::speaker_1::person", personValue: "assigned",
+        guestField: "speaker::adults::speaker_1::guest", guestValue: "",
+        topicField: "speaker::adults::speaker_1::topic", topicValue: "Original" },
+      field: "speaker::adults::speaker_1::topic",
+    },
+    {
+      row: { kind: "stake_business", toggleField: "planning::has_stake_business", hasStakeBusiness: true,
+        announcerField: "planning::stake_business", announcerValue: "Original" },
+      field: "planning::stake_business",
+    },
+  ];
+  for (const { row, field } of cases) {
+    const groups = agendaFieldGroups(row);
+    const form = new FormData();
+    for (const [key, value] of groups.flatMap(Object.entries)) form.set(key, value);
+    form.set(field, "Revised");
+
+    const patch = buildAgendaPatch(form, groups);
+
+    assert.deepEqual([...patch.keys()], ["meeting_id", field, "agenda_baseline"]);
+    assert.equal(patch.get(field), "Revised");
+    assert.deepEqual(JSON.parse(patch.get("agenda_baseline")), { [field]: "Original" });
+  }
+});
+
+test("Sacrament speaker edits refresh the meeting, history, and the edited admin table", async () => {
+  const client = new QueryClient();
+  const table = "sacrament_speakers_youth";
+  const affected = [
+    ["meetings", "edited", "planning"], ["meetings", "edited", "public-program"],
+    ["speaker-prayer-history"], ["admin-grid", table],
+  ];
+  const unrelated = [["meetings", "other", "planning"], ["admin-grid", "sacrament_speakers_adults"]];
+  for (const queryKey of [...affected, ...unrelated]) client.setQueryData(queryKey, "before the edit");
+
+  await invalidateSacramentPlanning(client, "edited", [table]);
+
+  for (const key of affected) assert.equal(client.getQueryState(key)?.isInvalidated, true, key.join("/"));
+  for (const key of unrelated) assert.equal(client.getQueryState(key)?.isInvalidated, false, key.join("/"));
+  client.clear();
+});
 
 test("ward event edits refresh the calendar, workspace, and event lists containing ward events", async () => {
   const client = new QueryClient();
@@ -50,10 +117,11 @@ test("teaching changes refresh all date ranges for the edited class and the admi
   const client = new QueryClient();
   const affected = [
     ["teaching-schedules", "youth-view", {}], ["teaching-schedules", "youth-edit", { class: "Deacons" }],
-    ["teaching-grid", "Deacons", "2026-12-31"], ["teaching-grid", "Deacons", "2027-03-31"],
-    ["admin-grid", "teaching_assignments", "admin"], ["admin-grid-page", "teaching_assignments", "admin"],
+    ["teaching-schedules", "youth-edit", { class: "Deacons", through: "2026-12-31" }],
+    ["teaching-schedules", "youth-edit", { class: "Deacons", through: "2027-03-31" }],
+    ["admin-grid", "teaching_assignments", "admin"],
   ];
-  const otherClass = ["teaching-grid", "Teachers", "2026-12-31"];
+  const otherClass = ["teaching-schedules", "youth-edit", { class: "Teachers", through: "2026-12-31" }];
   for (const key of [...affected, otherClass]) client.setQueryData(key, "before the change");
 
   await invalidateTeachingChanges(client, "Deacons");
@@ -68,7 +136,7 @@ test("admin table edits invalidate dependent application views", async () => {
   const program = ["meetings", "meeting", "public-program"];
   const history = ["speaker-prayer-history"];
   const site = ["site-details"];
-  const teaching = ["teaching-grid", "Deacons"];
+  const teaching = ["teaching-schedules", "youth-edit", { class: "Deacons" }];
   const cases = [
     ["sacrament_assignments", [program, history]],
     ["hymnal_songs", [program]],
@@ -88,8 +156,8 @@ test("admin table edits invalidate dependent application views", async () => {
 test("meeting generation and cancellation windows refresh the affected schedules", async () => {
   const groups = [
     ["meeting_type_slugs", "sacrament-meeting", [["meeting-dashboard"], ["meetings", "meeting", "public-program"], ["home"]]],
-    ["cancel_youth_activities", "on", [["youth-activity-view", "upcoming", true], ["class-activity-grid", "Deacons"], ["scheduled-events", "upcoming"]]],
-    ["cancel_second_hour_classes", "on", [["teaching-schedules", "youth"], ["teaching-grid", "youth"]]],
+    ["cancel_youth_activities", "on", [["youth-activity-view", "upcoming", true], ["class-activity-page", { class: "Deacons" }], ["scheduled-events", "upcoming"]]],
+    ["cancel_second_hour_classes", "on", [["teaching-schedules", "youth-view"], ["teaching-schedules", "youth-edit"]]],
   ];
   const calendar = ["calendar", 2026, 12];
   const client = new QueryClient();
@@ -114,8 +182,8 @@ test("meeting generation and cancellation windows refresh the affected schedules
 test("youth schedule writes invalidate class plans, combined activities, and calendar views", async () => {
   const client = new QueryClient();
   const affected = [
-    ["youth-activities", "combined-ym-yw", "planning"], ["youth-activity-view", "upcoming", true],
-    ["class-activity-page", { class: "Deacons" }], ["class-activity-grid", "Deacons", "2026-12-31"],
+    ["youth-activity-view", "combined-ym-yw", false], ["youth-activity-view", "upcoming", true],
+    ["class-activity-page", { class: "Deacons" }], ["class-activity-page", { class: "Deacons", through: "2026-12-31" }],
     ["scheduled-events", "upcoming"], ["calendar", 2026, 12],
   ];
   const unrelated = ["reminders"];
@@ -128,11 +196,28 @@ test("youth schedule writes invalidate class plans, combined activities, and cal
   client.clear();
 });
 
+test("class activity writes refresh the active route query", async () => {
+  const client = new QueryClient();
+  const queryKey = ["class-activity-page", { class: "Deacons", through: "2026-12-31" }];
+  const observer = new QueryObserver(client, {
+    queryKey, staleTime: Infinity, initialData: { rows: ["Original activity"] },
+    queryFn: async () => ({ rows: ["Saved activity"] }),
+  });
+  const unsubscribe = observer.subscribe(() => {});
+  try {
+    await invalidateYouthActivitySchedule(client);
+    assert.deepEqual(observer.getCurrentResult().data, { rows: ["Saved activity"] });
+  } finally {
+    unsubscribe();
+    client.clear();
+  }
+});
+
 test("reminder writes invalidate the list, editor, and admin grid", async () => {
   const client = new QueryClient();
   const affected = [
     ["reminders"], ["reminders", "form", "edited-reminder"],
-    ["admin-grid-page", "reminders", "admin"], ["admin-grid", "reminders", "admin"],
+    ["admin-grid", "reminders", "admin"],
   ];
   const unrelated = ["admin-grid", "agenda_items", "admin"];
   for (const key of [...affected, unrelated]) client.setQueryData(key, "before the write");
@@ -149,8 +234,8 @@ test("announcement writes invalidate public, planner, and grid caches", async ()
   const affected = [
     ["announcements", "public"], ["announcements", "inbox"], ["announcements", "editor", "changed"],
     ["calendar", 2026, 12], ["meetings", "meeting", "collaborative"],
-    ["admin-grid-page", "announcements", "announcements"], ["admin-grid", "announcements", "announcements"],
-    ["admin-grid-page", "announcements", "admin"], ["admin-grid", "announcements", "admin"],
+    ["admin-grid", "announcements", "announcements"],
+    ["admin-grid", "announcements", "admin"],
   ];
   const unrelated = ["admin-grid", "people", "admin"];
   for (const key of [...affected, unrelated]) client.setQueryData(key, "before the write");
@@ -168,7 +253,7 @@ test("agenda assignments refresh the inbox, dashboard, grid, and destination mee
   const client = new QueryClient();
   const affected = [
     ["announcements", "inbox"], ["meeting-dashboard", { past: false }],
-    ["admin-grid-page", "agenda_items", "admin"], ["admin-grid", "agenda_items", "admin"],
+    ["admin-grid", "agenda_items", "admin"],
     ["meetings", programId, "collaborative"],
   ];
   const otherMeeting = ["meetings", "other-meeting", "collaborative"];
@@ -317,6 +402,8 @@ test("Start serves public announcements and account routes", async (t) => {
   let placementRuns = 0;
   let failPlacement = false;
   let archiveRows = [];
+  const archivedImages = new Set();
+  let cleanupUnavailable = true;
   let failArchive = true;
   let reminder = null;
   let reminderWrites = 0;
@@ -351,7 +438,9 @@ test("Start serves public announcements and account routes", async (t) => {
   let savedReview = [];
   const agendaStructureEdits = [];
   let sacramentPrayerAssignment = null;
+  let meetingPublished = false;
   let sacramentDevotional = "Fixture original agenda note";
+  let competingDevotionalSave = null;
   let councilAgendaNote = "Fixture private devotional notes";
   let canEditCouncilAgenda = false;
   let councilFeature = "ward_council_viewing";
@@ -437,8 +526,11 @@ test("Start serves public announcements and account routes", async (t) => {
       if (req.method === "DELETE") {
         const chunks = [];
         for await (const chunk of req) chunks.push(chunk);
-        for (const path of JSON.parse(Buffer.concat(chunks).toString()).prefixes) {
-          announcementStorage.push({ operation: "remove", path });
+        const { prefixes } = JSON.parse(Buffer.concat(chunks).toString());
+        for (const path of prefixes) announcementStorage.push({ operation: "remove", path });
+        if (cleanupUnavailable && prefixes.includes("cleanup-unavailable.png")) {
+          res.writeHead(503).end(JSON.stringify({ message: "Fixture storage unavailable" }));
+          return;
         }
         res.end("[]");
         return;
@@ -492,6 +584,18 @@ test("Start serves public announcements and account routes", async (t) => {
       else res.end(placementRuns === 1 ? "2" : "0");
       return;
     }
+    if (url.pathname === "/rest/v1/announcement_image_cleanup") {
+      assert.equal(req.headers.apikey, "fixture-service-key");
+      if (req.method === "GET") {
+        res.end(JSON.stringify([...archivedImages].map((image_url) => ({ image_url }))));
+        return;
+      }
+      if (req.method === "DELETE") {
+        archivedImages.delete(url.searchParams.get("image_url")?.slice(3));
+        res.writeHead(204).end();
+        return;
+      }
+    }
     if (url.pathname === "/rest/v1/announcements") {
       if (failAnnouncementRead && req.method === "GET") {
         res.writeHead(500).end(JSON.stringify({ code: "XX000", message: "Fixture announcement read failure" }));
@@ -527,7 +631,9 @@ test("Start serves public announcements and account routes", async (t) => {
           }
           const chunks = [];
           for await (const chunk of req) chunks.push(chunk);
-          Object.assign(row, JSON.parse(Buffer.concat(chunks).toString()));
+          const patch = JSON.parse(Buffer.concat(chunks).toString());
+          if (row.image_url && patch.status === "archived" && patch.image_url === null) archivedImages.add(row.image_url);
+          Object.assign(row, patch);
           res.end(JSON.stringify([{ id }]));
           return;
         }
@@ -979,8 +1085,18 @@ test("Start serves public announcements and account routes", async (t) => {
       res.end(JSON.stringify(visitingRows));
       return;
     }
+    if (url.pathname === "/rest/v1/sacrament_planning" && req.method === "POST" && url.searchParams.has("on_conflict")) {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const values = JSON.parse(Buffer.concat(chunks).toString());
+      assert.equal(values.meeting_id, editableId);
+      assert.equal(typeof values.ready_for_public, "boolean");
+      meetingPublished = values.ready_for_public;
+      res.writeHead(204).end();
+      return;
+    }
     if (url.pathname === "/rest/v1/sacrament_planning" && url.searchParams.get("meeting_id") === `eq.${editableId}`) {
-      res.end(JSON.stringify([{ special_format: meetingFormat, ready_for_public: false }]));
+      res.end(JSON.stringify([{ special_format: meetingFormat, ready_for_public: meetingPublished }]));
       return;
     }
     if (url.pathname === "/rest/v1/rpc/apply_sacrament_meeting_format" || url.pathname === "/rest/v1/rpc/change_sacrament_visitor") {
@@ -1031,7 +1147,18 @@ test("Start serves public announcements and account routes", async (t) => {
       for await (const chunk of req) chunks.push(chunk);
       const { p_meeting_id, p_changes } = JSON.parse(Buffer.concat(chunks).toString());
       assert.equal(p_meeting_id, editableId);
-      assert.deepEqual(p_changes, [{ element_key: "devotional", text_value: "Fixture revised agenda note" }]);
+      assert.equal(p_changes.length, 1);
+      const [change] = p_changes;
+      assert.equal(change.element_key, "devotional");
+      assert.equal(change.expected_text_value, sacramentDevotional);
+      if (competingDevotionalSave !== null) {
+        sacramentDevotional = competingDevotionalSave;
+        competingDevotionalSave = null;
+        res.writeHead(409).end(JSON.stringify({
+          code: "40001", message: "An agenda note changed. Reload the agenda before saving.",
+        }));
+        return;
+      }
       sacramentDevotional = p_changes[0].text_value;
       res.end("null");
       return;
@@ -1584,6 +1711,7 @@ test("Start serves public announcements and account routes", async (t) => {
     assert.ok(!requests.some(({ url }) => url.pathname === "/rest/v1/sacrament_music"));
 
     const preview = await app.fetch(new Request(archivedProgramUrl, { headers: { Cookie: cookie } }));
+    assert.match(preview.headers.get("Cache-Control") ?? "", /(?:^|,\s*)no-store(?:,|$)/i);
     assert.equal(preview.status, 200);
     assert.match(await preview.text(), /Fixture Sacrament Meeting/);
     const musicRequest = requests.find(({ url }) => url.pathname === "/rest/v1/sacrament_music");
@@ -1753,17 +1881,30 @@ test("Start serves public announcements and account routes", async (t) => {
     assert.deepEqual([...feedbackImages], [feedbackFile]);
     failFeedbackInsert = false;
 
+    const publication = new FormData();
+    publication.set("meeting_id", editableId);
+    publication.set("ready_for_public", "on");
+    assert.match(await (await rpc("saveMeetingPublication", publication)).text(), /success/);
+    const publishedPlanning = await app.fetch(new Request(planningUrl, { headers: { Cookie: cookie } }));
+    assert.match(await publishedPlanning.text(), /<input[^>]*type="checkbox"[^>]*name="ready_for_public"[^>]*checked/);
+    publication.delete("ready_for_public");
+    assert.match(await (await rpc("saveMeetingPublication", publication)).text(), /success/);
+    assert.equal(meetingPublished, false);
+
     const changeDevotionalText = new FormData();
     changeDevotionalText.set("meeting_id", editableId);
     changeDevotionalText.set("note::devotional::text", "Fixture revised agenda note");
-    assert.match(await (await rpc("saveMeetingAgenda", changeDevotionalText)).text(), /success/);
+    assert.match(await (await rpc("saveMeetingAgenda", changeDevotionalText)).text(), /agenda changed/i);
+    assert.match(await (await rpc("saveMeetingAgenda", buildAgendaPatch(changeDevotionalText, [
+      { "note::devotional::text": sacramentDevotional },
+    ]))).text(), /success/);
     const revisedAgenda = await app.fetch(new Request(`http://localhost/meetings/${editableId}/planning`, { headers: { Cookie: cookie } }));
     assert.match(await revisedAgenda.text(), /Fixture revised agenda note/);
 
     const changePrayer = new FormData();
     changePrayer.set("meeting_id", editableId);
     changePrayer.set("role::opening_prayer", historyPersonId);
-    assert.match(await (await rpc("saveMeetingAgenda", changePrayer)).text(), /success/);
+    assert.match(await (await rpc("saveMeetingAgenda", buildAgendaPatch(changePrayer, [{ "role::opening_prayer": "" }]))).text(), /success/);
     assert.equal(sacramentPrayerAssignment, historyPersonId);
 
     const olderDraft = new FormData();
@@ -1781,10 +1922,19 @@ test("Start serves public announcements and account routes", async (t) => {
     });
     olderDraft.set("role::opening_prayer", programId);
     const beforeStaleAgendaSave = requests.length;
-    assert.match(await (await rpc("saveMeetingAgenda", buildAgendaPatch(olderDraft, oldSnapshot))).text(),
-      /Someone else changed this part of the agenda/);
+    const staleAgendaResult = await (await rpc("saveMeetingAgenda", buildAgendaPatch(olderDraft, oldSnapshot))).text();
+    assert.match(staleAgendaResult, /Someone else changed this part of the agenda/);
+    assert.match(staleAgendaResult, /"conflict"/);
     assert.ok(requests.slice(beforeStaleAgendaSave).every(({ method }) => method === "GET"));
     assert.equal(sacramentPrayerAssignment, historyPersonId);
+
+    competingDevotionalSave = "Fixture concurrently saved note";
+    const lateConflict = await (await rpc("saveMeetingAgenda", changedNoteOnly)).text();
+    assert.match(lateConflict, /An agenda note changed/);
+    assert.match(lateConflict, /"conflict"/);
+    assert.doesNotMatch(lateConflict, /"success"/);
+    const latestAgenda = await app.fetch(new Request(planningUrl, { headers: { Cookie: cookie } }));
+    assert.match(await latestAgenda.text(), /Fixture concurrently saved note/);
 
     const openYouth = (suffix, signedIn = true) => app.fetch(new Request(`http://localhost/youth-activities${suffix}`, {
       headers: signedIn ? { Cookie: cookie } : {},
@@ -2244,6 +2394,12 @@ test("Start serves public announcements and account routes", async (t) => {
     const planWithGuest = await (await openMeetingTool(`meetings/${editableId}/planning`)).text();
     assert.match(planWithGuest, /value="primary_program" selected=""/);
     assert.match(planWithGuest, /Fixture visiting guest/);
+    const legacyVisitorForm = new FormData();
+    legacyVisitorForm.set("meeting_id", editableId);
+    legacyVisitorForm.set("agenda_baseline", JSON.stringify({ "visiting_authority::0::guest_name": "Fixture visiting guest" }));
+    legacyVisitorForm.set("visiting_authority::0::guest_name", "Old form replacement");
+    assert.match(await (await rpc("saveMeetingAgenda", legacyVisitorForm)).text(), /agenda changed/);
+    assert.equal(visitingRows[0].guest_name, "Fixture visiting guest");
     assert.match(await (await changeVisitor(editableId, {
       action: "remove", visitorId: visitingRows[0].id, expected: { personId: null, guestName: "Fixture visiting guest" },
     })).text(), /success/);
@@ -2502,6 +2658,26 @@ test("Start serves public announcements and account routes", async (t) => {
       { operation: "remove", path: "expired.png" }, { operation: "remove", path: "retry.png" },
     ]);
     assert.deepEqual(await (await callCron("Bearer fixture-cron-secret")).json(), { ok: true, archived: 0, callingChangesPlaced: 0 });
+    const cleanupFailureOffset = announcementStorage.length;
+    archiveRows.push(
+      { ...lapsed, id: "sweep-cleanup-unavailable", image_url: imageUrl("cleanup-unavailable.png") },
+      { ...lapsed, id: "sweep-cleanup-available", image_url: imageUrl("cleanup-available.png") },
+    );
+    const cleanupFailure = await callCron("Bearer fixture-cron-secret");
+    assert.equal(cleanupFailure.status, 200);
+    assert.deepEqual(await cleanupFailure.json(), { ok: true, archived: 2, callingChangesPlaced: 0 });
+    assert.ok(archiveRows.slice(-2).every((row) => row.status === "archived" && row.image_url === null));
+    assert.deepEqual(announcementStorage.slice(cleanupFailureOffset).map(({ path }) => path).sort(),
+      ["cleanup-available.png", "cleanup-unavailable.png"]);
+
+    cleanupUnavailable = false;
+    const cleanupRetry = await callCron("Bearer fixture-cron-secret");
+    assert.deepEqual(await cleanupRetry.json(), { ok: true, archived: 0, callingChangesPlaced: 0 });
+    assert.deepEqual(announcementStorage.slice(cleanupFailureOffset + 2),
+      [{ operation: "remove", path: "cleanup-unavailable.png" }]);
+    await callCron("Bearer fixture-cron-secret");
+    assert.equal(announcementStorage.length, cleanupFailureOffset + 3);
+
     failPlacement = true;
     archiveRows.push({ ...lapsed, id: "sweep-ward-business-failure", image_url: null });
     const failedPlacement = await callCron("Bearer fixture-cron-secret");
