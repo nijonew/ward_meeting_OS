@@ -1,24 +1,25 @@
 /*
  * Static, per-weight builds -- not @fontsource-variable -- to match
- * design.md's named weights (display 600/700, Public Sans 400/500/600,
+ * design.md's named weights (display 600/700, body 400/500/600,
  * JetBrains Mono 400/500). Space Grotesk's static build tops out at 700
- * (no 800) -- confirmed nothing in the app actually sets weight 800 via
- * a Tailwind class, so this isn't a real loss. All self-hosted via npm
- * (no network fetch to Google at build or runtime, unlike the old
- * next/font/google) -- this only changes which of the two Fontsource
- * builds (variable vs. static) renders.
+ * (no 800), and Figtree's starts at 400 -- both confirmed to cover
+ * every weight the app actually sets via a Tailwind class, so neither
+ * is a real loss. All self-hosted via npm (no network fetch to Google
+ * at build or runtime, unlike the old next/font/google) -- this only
+ * changes which of the two Fontsource builds (variable vs. static)
+ * renders.
  */
 @import "@fontsource/space-grotesk/600.css";
 @import "@fontsource/space-grotesk/700.css";
-@import "@fontsource/public-sans/400.css";
-@import "@fontsource/public-sans/500.css";
-@import "@fontsource/public-sans/600.css";
+@import "@fontsource/figtree/400.css";
+@import "@fontsource/figtree/500.css";
+@import "@fontsource/figtree/600.css";
 @import "@fontsource/jetbrains-mono/400.css";
 @import "@fontsource/jetbrains-mono/500.css";
 @import "./theme.css";
 
 :root {
   --font-display-face: "Space Grotesk";
-  --font-public-sans: "Public Sans";
+  --font-body-face: "Figtree";
   --font-jetbrains-mono: "JetBrains Mono";
 }

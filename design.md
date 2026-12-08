@@ -81,7 +81,7 @@ direction is deliberately cool and architectural; a warm cast reads as the old c
 | Role | Face | Weights | Use |
 |---|---|---|---|
 | Display | **Space Grotesk** | 600, 700 | Page titles, meeting names, section headings, card titles. Sentence case always. |
-| Body | **Public Sans** | 400, 500, 600 | All running copy, labels, form text, descriptions. |
+| Body | **Figtree** | 400, 500, 600 | All running copy, labels, form text, descriptions. |
 | Utility | **JetBrains Mono** | 400, 500 | Dates, stage/status text, counts, the ledger-index numerals. Real data only. |
 
 **Scale:**
