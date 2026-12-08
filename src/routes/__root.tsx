@@ -2,6 +2,8 @@ import { useMutation, useQuery, useSuspenseQuery, type QueryClient } from "@tans
 import { HeadContent, Link, Outlet, Scripts, useRouter, createRootRouteWithContext } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { FeedbackWidget } from "../features/feedback/feedback-widget";
+import { NavDrawer } from "../components/NavDrawer";
+import type { NavSection } from "../features/meetings/home-nav-sections";
 import styles from "../styles.css?url";
 import { siteDetailsQuery } from "../site.queries";
 import { signOut } from "../features/auth/session.functions";
@@ -47,7 +49,7 @@ function Document({ children }: { children: ReactNode }) {
 
 function SiteLayout() {
   const { data: { wardName } } = useSuspenseQuery(siteDetailsQuery);
-  const { data: { signedIn } } = useSuspenseQuery(sessionQuery);
+  const { data: { signedIn, whoAmI, featureList } } = useSuspenseQuery(sessionQuery);
   const router = useRouter();
   const logout = useMutation({
     mutationFn: () => signOut(),
@@ -57,17 +59,58 @@ function SiteLayout() {
     },
   });
 
+  const thisWeekSection: NavSection = {
+    title: "This week",
+    links: [
+      { title: "Announcements", to: "/announcements/public" },
+      { title: "Calendar", to: "/calendar" },
+      ...(signedIn
+        ? [
+            { title: "Youth Activities", to: "/youth-activities", search: { readonly: 1 } },
+            { title: "YM/YW Lessons", to: "/ym-yw-lessons" },
+            { title: "Elders Quorum / Relief Society Lessons", to: "/adult-teaching-lessons" },
+          ]
+        : []),
+    ],
+  };
+
   return (
-    <main className="mx-auto flex min-h-screen max-w-3xl flex-col gap-6 px-6 py-12 sm:px-8">
-      <header className="flex items-center justify-between border-b border-rule pb-3">
-        <Link to="/" className="font-display text-xl font-bold">{wardName}</Link>
-        {signedIn ? (
-          <button type="button" onClick={() => logout.mutate()} disabled={logout.isPending}>Sign out</button>
-        ) : (
-          <Link to="/login" search={{ error: undefined }} preload={false}>Sign in</Link>
-        )}
+    <main className="mx-auto flex min-h-screen max-w-3xl flex-col px-6 py-12 sm:px-8">
+      <header className="sticky top-0 z-20 flex flex-col gap-2 border-b border-rule bg-paper pb-6 sm:flex-row sm:items-baseline sm:justify-between">
+        <div className="flex items-center gap-3">
+          <NavDrawer thisWeekSection={thisWeekSection} />
+          <Link to="/" className="font-display text-xl tracking-tight text-ink transition-colors hover:text-ink-muted">
+            {wardName}
+          </Link>
+        </div>
+        <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+          {whoAmI && (
+            <span className="text-xs text-ink-muted" title={`Features: ${featureList}`}>
+              {whoAmI}
+            </span>
+          )}
+          {signedIn ? (
+            <button
+              type="button"
+              onClick={() => logout.mutate()}
+              disabled={logout.isPending}
+              className="font-mono text-xs uppercase tracking-wider text-ink-muted transition-colors hover:text-ink"
+            >
+              {logout.isPending ? "Signing out…" : "Sign out"}
+            </button>
+          ) : (
+            <Link
+              to="/login"
+              search={{ error: undefined }}
+              preload={false}
+              className="font-mono text-xs uppercase tracking-wider text-ink-muted transition-colors hover:text-ink"
+            >
+              Sign in
+            </Link>
+          )}
+        </div>
       </header>
-      {logout.isError && <p role="alert">Could not sign out. Try again.</p>}
+      {logout.isError && <p role="alert" className="mt-4 text-sm text-danger">Could not sign out. Try again.</p>}
       <Outlet />
       {signedIn && <FeedbackWidget />}
     </main>

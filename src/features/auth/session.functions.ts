@@ -1,12 +1,21 @@
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { createSessionClient } from "@/src/supabase.server";
+import { readSessionUser } from "@/lib/supabase/session-user";
 
 export const getSessionStatus = createServerFn({ method: "GET" }).handler(async () => {
   setResponseHeader("Cache-Control", "private, no-store");
   const supabase = createSessionClient();
-  const { data } = await supabase.auth.getUser();
-  return { signedIn: Boolean(data.user) };
+  const { user, profile } = await readSessionUser(supabase);
+  return {
+    signedIn: Boolean(user),
+    // "Signed in as" name + feature tooltip, restored per design.md --
+    // hovering shows the account's current features, same debugging
+    // aid this app has always had for "testing against the wrong
+    // account without realizing it" once roles became calling-derived.
+    whoAmI: profile?.display_name || profile?.email || null,
+    featureList: profile && profile.features.size > 0 ? Array.from(profile.features).sort().join(", ") : "no features",
+  };
 });
 
 export const signIn = createServerFn({ method: "POST" })
