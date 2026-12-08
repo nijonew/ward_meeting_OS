@@ -779,7 +779,7 @@ export function AdminTableEditor({
           <col style={{ width: ACTION_COLUMN_WIDTH }} />
         </colgroup>
         <thead>
-          <tr className="border-b border-rule text-left font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">
+          <tr className="border-b border-rule text-left font-body text-[10px] uppercase tracking-wider text-ink-muted/70">
             {columns.map((c) => (
               <th key={c.column} className="relative pb-2 pr-4">
                 <div className="flex items-center">

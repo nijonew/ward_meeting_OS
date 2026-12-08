@@ -147,7 +147,7 @@ export function MeetingDatePicker({
               </p>
             )}
 
-            <div className="mt-3 grid grid-cols-7 gap-1 text-center font-mono text-[10px] uppercase text-ink-muted/60">
+            <div className="mt-3 grid grid-cols-7 gap-1 text-center font-body text-[10px] uppercase text-ink-muted/60">
               {WEEKDAY_HEADERS.map((d, i) => (
                 <div key={i}>{d}</div>
               ))}
