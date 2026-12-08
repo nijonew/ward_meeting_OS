@@ -1,10 +1,24 @@
-@import "@fontsource-variable/archivo";
-@import "@fontsource-variable/public-sans";
-@import "@fontsource-variable/jetbrains-mono";
+/*
+ * Static, per-weight builds -- not @fontsource-variable -- to match
+ * design.md's named weights exactly (Archivo 600/700/800, Public Sans
+ * 400/500/600, JetBrains Mono 400/500) and the specific static files
+ * next/font/google served before the TanStack Start migration. Both
+ * are fully self-hosted via npm (no network fetch to Google at build
+ * or runtime, unlike next/font/google) -- this only changes which of
+ * the two Fontsource builds (variable vs. static) renders.
+ */
+@import "@fontsource/archivo/600.css";
+@import "@fontsource/archivo/700.css";
+@import "@fontsource/archivo/800.css";
+@import "@fontsource/public-sans/400.css";
+@import "@fontsource/public-sans/500.css";
+@import "@fontsource/public-sans/600.css";
+@import "@fontsource/jetbrains-mono/400.css";
+@import "@fontsource/jetbrains-mono/500.css";
 @import "./theme.css";
 
 :root {
-  --font-archivo: "Archivo Variable";
-  --font-public-sans: "Public Sans Variable";
-  --font-jetbrains-mono: "JetBrains Mono Variable";
+  --font-archivo: "Archivo";
+  --font-public-sans: "Public Sans";
+  --font-jetbrains-mono: "JetBrains Mono";
 }
