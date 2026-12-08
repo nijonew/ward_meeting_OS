@@ -94,7 +94,7 @@ function SiteLayout() {
               type="button"
               onClick={() => logout.mutate()}
               disabled={logout.isPending}
-              className="font-mono text-xs uppercase tracking-wider text-ink-muted transition-colors hover:text-ink"
+              className="font-body text-xs uppercase tracking-wider text-ink-muted transition-colors hover:text-ink"
             >
               {logout.isPending ? "Signing out…" : "Sign out"}
             </button>
@@ -103,7 +103,7 @@ function SiteLayout() {
               to="/login"
               search={{ error: undefined }}
               preload={false}
-              className="font-mono text-xs uppercase tracking-wider text-ink-muted transition-colors hover:text-ink"
+              className="font-body text-xs uppercase tracking-wider text-ink-muted transition-colors hover:text-ink"
             >
               Sign in
             </Link>
