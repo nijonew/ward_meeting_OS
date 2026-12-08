@@ -80,7 +80,7 @@ direction is deliberately cool and architectural; a warm cast reads as the old c
 
 | Role | Face | Weights | Use |
 |---|---|---|---|
-| Display | **Archivo** | 600, 700, 800 | Page titles, meeting names, section headings, card titles. Sentence case always. |
+| Display | **Space Grotesk** | 600, 700 | Page titles, meeting names, section headings, card titles. Sentence case always. |
 | Body | **Public Sans** | 400, 500, 600 | All running copy, labels, form text, descriptions. |
 | Utility | **JetBrains Mono** | 400, 500 | Dates, stage/status text, counts, the ledger-index numerals. Real data only. |
 
@@ -96,13 +96,13 @@ direction is deliberately cool and architectural; a warm cast reads as the old c
 | `mono-label` | 0.6875rem | 1.4 | 500 | Dates, stage text, ledger numerals — uppercase, `0.06em` tracking |
 
 **Do:**
-- Use Archivo for anything that names a meeting, a page, or a section.
+- Use Space Grotesk for anything that names a meeting, a page, or a section.
 - Reserve JetBrains Mono for real data (a date, a count, a stage) — never as decoration.
 - Keep body copy at 15px minimum even inside dense grids; a rotation grid is still something a
   volunteer reads at the end of a long day.
 
 **Don't:**
-- Don't set Archivo in full caps beyond a two-word label — at display weight it turns shouty.
+- Don't set Space Grotesk in full caps beyond a two-word label — at display weight it turns shouty.
 - Don't use mono for headings, body copy, or anything longer than a short data value.
 - Don't add a second display face (no serif, no italic-as-flourish, no script).
 - Don't use letter-spacing wider than `0.06em` on mono labels — the current app's very wide

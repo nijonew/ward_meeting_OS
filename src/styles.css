@@ -1,15 +1,15 @@
 /*
  * Static, per-weight builds -- not @fontsource-variable -- to match
- * design.md's named weights exactly (Archivo 600/700/800, Public Sans
- * 400/500/600, JetBrains Mono 400/500) and the specific static files
- * next/font/google served before the TanStack Start migration. Both
- * are fully self-hosted via npm (no network fetch to Google at build
- * or runtime, unlike next/font/google) -- this only changes which of
- * the two Fontsource builds (variable vs. static) renders.
+ * design.md's named weights (display 600/700, Public Sans 400/500/600,
+ * JetBrains Mono 400/500). Space Grotesk's static build tops out at 700
+ * (no 800) -- confirmed nothing in the app actually sets weight 800 via
+ * a Tailwind class, so this isn't a real loss. All self-hosted via npm
+ * (no network fetch to Google at build or runtime, unlike the old
+ * next/font/google) -- this only changes which of the two Fontsource
+ * builds (variable vs. static) renders.
  */
-@import "@fontsource/archivo/600.css";
-@import "@fontsource/archivo/700.css";
-@import "@fontsource/archivo/800.css";
+@import "@fontsource/space-grotesk/600.css";
+@import "@fontsource/space-grotesk/700.css";
 @import "@fontsource/public-sans/400.css";
 @import "@fontsource/public-sans/500.css";
 @import "@fontsource/public-sans/600.css";
@@ -18,7 +18,7 @@
 @import "./theme.css";
 
 :root {
-  --font-archivo: "Archivo";
+  --font-display-face: "Space Grotesk";
   --font-public-sans: "Public Sans";
   --font-jetbrains-mono: "JetBrains Mono";
 }
