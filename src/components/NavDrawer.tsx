@@ -82,7 +82,7 @@ export function NavDrawer({ thisWeekSection }: { thisWeekSection: NavSection }) 
             aria-label="Site navigation"
           >
             <div className="flex items-center justify-between">
-              <span className="font-mono text-xs uppercase tracking-wider text-ink-muted">Menu</span>
+              <span className="font-body text-xs uppercase tracking-wider text-ink-muted">Menu</span>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
