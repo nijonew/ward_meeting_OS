@@ -6,12 +6,14 @@ import { createSessionClient } from "@/src/supabase.server";
 import { isMeetingId } from "./private-meeting.server";
 
 /**
- * Forward/backward week-to-week navigation data for a meeting page --
- * deliberately does NOT require sign-in (the public program page has to
- * work with no session at all). `showNav` is false only for a Sacrament
- * Meeting viewer who can neither plan nor conduct it -- they can only ever
- * reach the bare public program, so there's nothing meaningful to browse
- * to from there; every other viewer/meeting-type combination shows it.
+ * Shared shell data for a meeting page (week-to-week nav + the
+ * Planning/Conducting/Public tab strip) -- deliberately does NOT
+ * require sign-in (the public program page has to work with no
+ * session at all). `showNav` is false only for a Sacrament Meeting
+ * viewer who can neither plan nor conduct it -- they can only ever
+ * reach the bare public program, so there's nothing meaningful to
+ * browse or switch to from there; every other viewer/meeting-type
+ * combination shows both.
  */
 export const getMeetingShell = createServerFn({ method: "GET" })
   .validator((id: string) => {
@@ -34,5 +36,5 @@ export const getMeetingShell = createServerFn({ method: "GET" })
       ? await readAdjacentMeetingIds(supabase, meeting.meetingType, meeting.date)
       : { previous: null, next: null };
 
-    return { status: "ready", showNav, adjacent } as const;
+    return { status: "ready", meetingType: meeting.meetingType, showNav, adjacent } as const;
   });
