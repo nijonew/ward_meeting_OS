@@ -34,7 +34,7 @@ function VisitorForm({ meetingId, row, eligible }: {
   const trackedPerson = expected.personId && !eligible.some(({ id }) => id === expected.personId);
 
   return (
-    <form className="grid gap-2 rounded border border-rule bg-surface p-3" onSubmit={(event) => {
+    <form className="grid gap-2 border-t border-rule pt-3" onSubmit={(event) => {
       event.preventDefault();
       if (change.isPending) return;
       const form = event.currentTarget;

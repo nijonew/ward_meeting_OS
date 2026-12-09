@@ -3,7 +3,6 @@ import { DragHandle } from "@/components/drag-reorder/DragHandle";
 import { DragReorderGroup } from "@/components/drag-reorder/DragReorderGroup";
 import { useSortableRow } from "@/lib/hooks/use-sortable-row";
 import type { AgendaRow } from "@/lib/data/agenda-rows";
-import { formatAnnouncementSchedule } from "@/lib/data/announcement-schedule";
 import type { PulledAnnouncement } from "@/lib/data/sacrament-announcements";
 import { meetingKey, planningQuery } from "./meeting.queries";
 import { changeMeetingAnnouncement } from "./meeting-announcements.functions";
@@ -50,7 +49,7 @@ function AnnouncementBlock({ meetingId, row, available, editable }: {
   const items = new Map(row.items.map((item) => [item.id, item]));
   const ids = row.items.map(({ id }) => id);
   return (
-    <section className="grid gap-3 rounded border border-rule bg-surface p-4">
+    <section className="grid gap-3">
       <h2 className="font-display text-xl">{row.label}</h2>
       {ids.length ? (
         <DragReorderGroup ids={ids} optimistic={false} onReorder={(order) => {
@@ -93,17 +92,10 @@ function AnnouncementRow({ item, editable, busy, remove }: {
   item: PulledAnnouncement; editable: boolean; busy: boolean; remove: () => void;
 }) {
   const { rowProps, handleProps } = useSortableRow(item.id);
-  const schedule = formatAnnouncementSchedule(item);
   return (
-    <li {...rowProps} className="flex items-start gap-2 border-t border-rule pt-2">
+    <li {...rowProps} className="flex items-center gap-2 border-t border-rule pt-2">
       {editable && <DragHandle {...handleProps} disabled={busy} />}
-      <div className="grid flex-1 gap-1">
-        <h3 className="font-medium">{item.title}</h3>
-        {(schedule || item.organization) && <p className="text-sm text-ink-muted">
-          {[item.organization, schedule].filter(Boolean).join(", ")}
-        </p>}
-        {item.body && <p className="whitespace-pre-line text-sm">{item.body}</p>}
-      </div>
+      <h3 className="flex-1 font-medium">{item.title}</h3>
       {editable && <button type="button" onClick={remove} disabled={busy} className="text-sm text-danger underline">Remove</button>}
     </li>
   );

@@ -126,19 +126,6 @@ export const changeSacramentVisitor = createServerFn({ method: "POST" })
     return error ? { error: error.message } : { success: true };
   });
 
-export const saveMeetingPublication = createServerFn({ method: "POST" })
-  .validator((form: FormData) => {
-    const { id, form: fields } = readPlanningForm(form);
-    return { id, ready: fields.get("ready_for_public") === "on" };
-  })
-  .handler(async ({ data: { id, ready } }) => {
-    const context = await planningContext(id);
-    if (context.status !== "ready") return { error: "You can’t edit this meeting." };
-    const { error } = await context.supabase.from("sacrament_planning")
-      .upsert({ meeting_id: id, ready_for_public: ready, updated_at: new Date().toISOString() }, { onConflict: "meeting_id" });
-    return error ? { error: "Could not save publication settings." } : { success: true };
-  });
-
 export const saveMeetingSpeaker = createServerFn({ method: "POST" })
   .validator((form: FormData) => {
     const { id, form: fields } = readPlanningForm(form);
