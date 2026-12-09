@@ -21,22 +21,24 @@ export function MeetingWeekNav({
   next: { id: string; date: string } | null;
 }) {
   if (!previous && !next) return null;
+  const buttonClass = "inline-flex items-center gap-1.5 rounded border border-rule bg-surface px-3 py-1.5 text-sm text-ink-muted transition-colors hover:border-rule-strong hover:text-ink";
+  const disabledClass = "inline-flex items-center gap-1.5 rounded border border-rule/40 px-3 py-1.5 text-sm text-ink-muted/30";
 
   return (
-    <div className="mt-4 flex items-center justify-between text-sm">
+    <div className="mt-4 flex items-center justify-between">
       {previous ? (
-        <Link to="/meetings/$id" params={{ id: previous.id }} className="text-ink-muted hover:text-ink">
+        <Link to="/meetings/$id" params={{ id: previous.id }} className={buttonClass}>
           &larr; {formatShortDate(previous.date)}
         </Link>
       ) : (
-        <span className="text-ink-muted/30">&larr;</span>
+        <span className={disabledClass}>&larr;</span>
       )}
       {next ? (
-        <Link to="/meetings/$id" params={{ id: next.id }} className="text-ink-muted hover:text-ink">
+        <Link to="/meetings/$id" params={{ id: next.id }} className={buttonClass}>
           {formatShortDate(next.date)} &rarr;
         </Link>
       ) : (
-        <span className="text-ink-muted/30">&rarr;</span>
+        <span className={disabledClass}>&rarr;</span>
       )}
     </div>
   );
