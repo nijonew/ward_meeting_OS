@@ -27,14 +27,17 @@ function Home() {
     <>
       <section className="mt-10">
         {!signedIn && (
-          <p className="text-sm text-ink-muted">
-            Sign in for meeting and planning tools. After signing in, an admin still needs
-            to verify your account before you can see anything beyond the Sacrament
-            Meeting Program and Announcements above.
+          /* Both facts the 2026-11-14 request asked for -- sign in for the
+             tools, and an admin verifies before anything else opens up -- in
+             one sentence instead of three lines. The "Sign in" lead carries
+             less weight now that the header has a real primary button for it. */
+          <p className="text-caption text-ink-muted">
+            Sign in for meeting and planning tools. An admin verifies your account before
+            anything beyond the Sacrament Meeting Program and Announcements opens up.
           </p>
         )}
         {signedIn && !navigation.verified && (
-          <p className="text-sm text-ink-muted">
+          <p className="text-caption text-ink-muted">
             You&rsquo;re signed in, but an admin still needs to verify your account before you
             have access to anything else.
           </p>
@@ -56,7 +59,7 @@ function Home() {
                     <button type="button" className="underline" disabled={isFetching} onClick={() => void refetch()}>Try again</button>
                   </div>
                 ) : (
-                  <span className="mt-2 font-body text-[10px] uppercase tracking-wider text-ink-muted/70">
+                  <span className="mt-2 font-body text-mono-label uppercase text-ink-muted/70">
                     Available on the day of the meeting
                   </span>
                 )}
@@ -69,19 +72,19 @@ function Home() {
             title="Youth Activities"
             to={navigation.verified ? "/youth-activities" : undefined}
             search={{ readonly: 1 }}
-            disabledLabel={navigation.verified ? undefined : signedIn ? "An admin still needs to verify your account" : "Please log in to see youth activities"}
+            disabledLabel={navigation.verified ? undefined : signedIn ? "Awaiting admin verification" : "Sign in to view"}
           />
           <Tile
             title="YM/YW Lessons"
             to={navigation.verified ? "/ym-yw-lessons" : undefined}
             search={{ class: undefined, through: undefined }}
-            disabledLabel={navigation.verified ? undefined : signedIn ? "An admin still needs to verify your account" : "Please log in to see YM/YW lessons"}
+            disabledLabel={navigation.verified ? undefined : signedIn ? "Awaiting admin verification" : "Sign in to view"}
           />
           <Tile
             title="Elders Quorum / Relief Society Lessons"
             to={navigation.verified ? "/adult-teaching-lessons" : undefined}
             search={{ class: undefined, through: undefined }}
-            disabledLabel={navigation.verified ? undefined : signedIn ? "An admin still needs to verify your account" : "Please log in to see Elders Quorum / Relief Society lessons"}
+            disabledLabel={navigation.verified ? undefined : signedIn ? "Awaiting admin verification" : "Sign in to view"}
           />
         </TileGrid>
       </section>

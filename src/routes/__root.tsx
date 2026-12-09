@@ -94,16 +94,23 @@ function SiteLayout() {
               type="button"
               onClick={() => logout.mutate()}
               disabled={logout.isPending}
-              className="font-body text-xs uppercase tracking-wider text-ink-muted transition-colors hover:text-ink"
+              className="font-body text-mono-label uppercase text-ink-muted transition-colors hover:text-ink"
             >
               {logout.isPending ? "Signing out…" : "Sign out"}
             </button>
           ) : (
+            /* Primary button per design.md's Components > Buttons: accent
+               background, 4px radius, no shadow, hover accent-deep. Signing in
+               is the one action a logged-out visitor has -- it read as a muted
+               uppercase label before, indistinguishable from the "Sign out"
+               text it shares a slot with. Sign out stays quiet on purpose:
+               design.md reserves accent for the primary action, not every
+               control in the header. */
             <Link
               to="/login"
               search={{ error: undefined }}
               preload={false}
-              className="font-body text-xs uppercase tracking-wider text-ink-muted transition-colors hover:text-ink"
+              className="rounded bg-accent px-3 py-2 font-body text-caption text-paper transition-colors hover:bg-accent-deep"
             >
               Sign in
             </Link>
