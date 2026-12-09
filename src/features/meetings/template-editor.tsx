@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient, type QueryKey } from "@tanstack/react-query";
+import { useState } from "react";
 import { DragHandle } from "@/components/drag-reorder/DragHandle";
 import { DragReorderGroup } from "@/components/drag-reorder/DragReorderGroup";
 import { useSortableRow } from "@/lib/hooks/use-sortable-row";
@@ -15,11 +16,17 @@ export function TemplateEditor({ scope, queryKey, included, available }: {
   scope: TemplateScope; queryKey: QueryKey; included: TemplateElementRow[]; available: MeetingElement[];
 }) {
   const client = useQueryClient();
+  // Disables "Save as default template" until something has actually
+  // been added, removed, reordered, or slot-counted this session --
+  // the user's own request, so clicking it never produces a pointless
+  // "Saved" for an agenda that's identical to what's already stored.
+  const [hasChanged, setHasChanged] = useState(false);
   const edit = useMutation({
     mutationFn: async (edit: TemplateEdit) => {
       const result = await changeMeetingTemplate({ data: { scope, edit } });
       if (result.error) throw new Error(result.error);
     },
+    onSuccess: (_, operation) => setHasChanged(operation.action !== "publish"),
     onMutate: async (operation) => {
       if (operation.action !== "reorder") return;
       await client.cancelQueries({ queryKey, exact: true });
@@ -72,11 +79,14 @@ export function TemplateEditor({ scope, queryKey, included, available }: {
         </form>
       )}
       {"meetingId" in scope && (
-        <button type="button" disabled={edit.isPending} className="w-fit rounded border border-rule p-2" onClick={() => {
-          if (window.confirm("Replace the default agenda for this meeting type and format? This affects meetings created later.")) {
-            edit.mutate({ action: "publish" });
-          }
-        }}>Save as default template</button>
+        <div className="flex flex-col items-start gap-1">
+          <button type="button" disabled={edit.isPending || !hasChanged} className="w-fit rounded border border-rule p-2 disabled:opacity-50" onClick={() => {
+            if (window.confirm("Replace the default agenda for this meeting type and format? This affects meetings created later.")) {
+              edit.mutate({ action: "publish" });
+            }
+          }}>Save as default template</button>
+          {!hasChanged && <p className="text-sm text-ink-muted">No changes to save yet.</p>}
+        </div>
       )}
       {edit.isError && <p role="alert" className="text-danger">{edit.error.message}</p>}
       {edit.isSuccess && <p role="status">{edit.variables?.action === "publish" ? "Default template saved." : "Agenda saved."}</p>}

@@ -67,7 +67,6 @@ import { Route as MeetingsIdArchivedRouteImport } from './routes/meetings.$id.ar
 import { Route as MeetingsIdConductingRouteImport } from './routes/meetings.$id.conducting'
 import { Route as MeetingsIdPlanningRouteImport } from './routes/meetings.$id.planning'
 import { Route as MeetingsIdPublicRouteImport } from './routes/meetings.$id.public'
-import { Route as MeetingsIdTemplateRouteImport } from './routes/meetings.$id.template'
 import { Route as RemindersIdEditRouteImport } from './routes/reminders_.$id.edit'
 import { Route as YouthActivitiesManageIndexRouteImport } from './routes/youth-activities.manage.index'
 import { Route as YouthActivitiesManageClassesRouteImport } from './routes/youth-activities.manage.classes'
@@ -367,11 +366,6 @@ const MeetingsIdPublicRoute = MeetingsIdPublicRouteImport.update({
   path: '/public',
   getParentRoute: () => MeetingsIdRoute,
 } as any)
-const MeetingsIdTemplateRoute = MeetingsIdTemplateRouteImport.update({
-  id: '/template',
-  path: '/template',
-  getParentRoute: () => MeetingsIdRoute,
-} as any)
 const RemindersIdEditRoute = RemindersIdEditRouteImport.update({
   id: '/reminders_/$id/edit',
   path: '/reminders/$id/edit',
@@ -454,7 +448,6 @@ export interface FileRoutesByFullPath {
   '/meetings/$id/conducting': typeof MeetingsIdConductingRoute
   '/meetings/$id/planning': typeof MeetingsIdPlanningRoute
   '/meetings/$id/public': typeof MeetingsIdPublicRoute
-  '/meetings/$id/template': typeof MeetingsIdTemplateRoute
   '/reminders/$id/edit': typeof RemindersIdEditRoute
   '/youth-activities/manage/classes': typeof YouthActivitiesManageClassesRoute
   '/youth-activities/manage/rotations': typeof YouthActivitiesManageRotationsRoute
@@ -518,7 +511,6 @@ export interface FileRoutesByTo {
   '/meetings/$id/conducting': typeof MeetingsIdConductingRoute
   '/meetings/$id/planning': typeof MeetingsIdPlanningRoute
   '/meetings/$id/public': typeof MeetingsIdPublicRoute
-  '/meetings/$id/template': typeof MeetingsIdTemplateRoute
   '/reminders/$id/edit': typeof RemindersIdEditRoute
   '/youth-activities/manage/classes': typeof YouthActivitiesManageClassesRoute
   '/youth-activities/manage/rotations': typeof YouthActivitiesManageRotationsRoute
@@ -584,7 +576,6 @@ export interface FileRoutesById {
   '/meetings/$id/conducting': typeof MeetingsIdConductingRoute
   '/meetings/$id/planning': typeof MeetingsIdPlanningRoute
   '/meetings/$id/public': typeof MeetingsIdPublicRoute
-  '/meetings/$id/template': typeof MeetingsIdTemplateRoute
   '/reminders_/$id/edit': typeof RemindersIdEditRoute
   '/youth-activities/manage/classes': typeof YouthActivitiesManageClassesRoute
   '/youth-activities/manage/rotations': typeof YouthActivitiesManageRotationsRoute
@@ -651,7 +642,6 @@ export interface FileRouteTypes {
     | '/meetings/$id/conducting'
     | '/meetings/$id/planning'
     | '/meetings/$id/public'
-    | '/meetings/$id/template'
     | '/reminders/$id/edit'
     | '/youth-activities/manage/classes'
     | '/youth-activities/manage/rotations'
@@ -715,7 +705,6 @@ export interface FileRouteTypes {
     | '/meetings/$id/conducting'
     | '/meetings/$id/planning'
     | '/meetings/$id/public'
-    | '/meetings/$id/template'
     | '/reminders/$id/edit'
     | '/youth-activities/manage/classes'
     | '/youth-activities/manage/rotations'
@@ -780,7 +769,6 @@ export interface FileRouteTypes {
     | '/meetings/$id/conducting'
     | '/meetings/$id/planning'
     | '/meetings/$id/public'
-    | '/meetings/$id/template'
     | '/reminders_/$id/edit'
     | '/youth-activities/manage/classes'
     | '/youth-activities/manage/rotations'
@@ -1256,13 +1244,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MeetingsIdPublicRouteImport
       parentRoute: typeof MeetingsIdRoute
     }
-    '/meetings/$id/template': {
-      id: '/meetings/$id/template'
-      path: '/template'
-      fullPath: '/meetings/$id/template'
-      preLoaderRoute: typeof MeetingsIdTemplateRouteImport
-      parentRoute: typeof MeetingsIdRoute
-    }
     '/reminders_/$id/edit': {
       id: '/reminders_/$id/edit'
       path: '/reminders/$id/edit'
@@ -1299,7 +1280,6 @@ interface MeetingsIdRouteChildren {
   MeetingsIdConductingRoute: typeof MeetingsIdConductingRoute
   MeetingsIdPlanningRoute: typeof MeetingsIdPlanningRoute
   MeetingsIdPublicRoute: typeof MeetingsIdPublicRoute
-  MeetingsIdTemplateRoute: typeof MeetingsIdTemplateRoute
   MeetingsIdIndexRoute: typeof MeetingsIdIndexRoute
 }
 
@@ -1308,7 +1288,6 @@ const MeetingsIdRouteChildren: MeetingsIdRouteChildren = {
   MeetingsIdConductingRoute: MeetingsIdConductingRoute,
   MeetingsIdPlanningRoute: MeetingsIdPlanningRoute,
   MeetingsIdPublicRoute: MeetingsIdPublicRoute,
-  MeetingsIdTemplateRoute: MeetingsIdTemplateRoute,
   MeetingsIdIndexRoute: MeetingsIdIndexRoute,
 }
 

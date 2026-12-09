@@ -1,4 +1,5 @@
 import { CollaborativeFields } from "./collaborative-fields";
+import { TemplatePane } from "./template-pane";
 import type { ReactNode } from "react";
 import { DragReorderGroup } from "@/components/drag-reorder/DragReorderGroup";
 import { DragHandle } from "@/components/drag-reorder/DragHandle";
@@ -141,12 +142,12 @@ export function CollaborativeMeeting({ id, planning = false }: { id: string; pla
     <section className="flex flex-col gap-6">
       <div>
         <h1 className="font-display text-display-l">{meeting.title}</h1>
-        {planning && data.canPlan && meeting.stage !== "archived" && <Link to="/meetings/$id/template" params={{ id }} className="w-fit underline">Edit agenda elements</Link>}
         <p>{formatAnnouncementDate(meeting.date)}{meeting.cancelled && " · Cancelled"}</p>
       </div>
       {data.canPlan && meeting.stage !== "archived" && !planning && (
         <Link className="underline" to="/meetings/$id/planning" params={{ id }}>Planning</Link>
       )}
+      {planning && data.canPlan && meeting.stage !== "archived" && <TemplatePane id={id} />}
       <CollaborativeFields id={id} agenda={data.agendaFields} planning={planning} />
       {(data.review.items.length > 0 || reviewOrder.isError) && (
         <section className="grid gap-2">

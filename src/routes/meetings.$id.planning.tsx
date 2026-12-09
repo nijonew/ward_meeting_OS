@@ -1,11 +1,10 @@
 import { MeetingAnnouncementBlocks } from "@/src/features/meetings/meeting-announcement-blocks";
-import { SPECIAL_FORMATS } from "@/lib/data/sacrament-constants";
 import { VisitingAuthorities } from "@/src/features/meetings/visiting-authorities";
 import { MeetingRabnm } from "@/src/features/rabnm/meeting-rabnm";
 import { meetingRabnmQuery } from "@/src/features/rabnm/rabnm.queries";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, createFileRoute, notFound, redirect, Navigate } from "@tanstack/react-router";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { DragHandle } from "@/components/drag-reorder/DragHandle";
 import { DragReorderGroup } from "@/components/drag-reorder/DragReorderGroup";
 import { useSortableRow } from "@/lib/hooks/use-sortable-row";
@@ -20,6 +19,8 @@ import { addMeetingProgramItem, removeMeetingProgramItem, reorderMeetingProgram,
 import { CollaborativeMeeting } from "../features/meetings/collaborative-meeting";
 import { collaborativeQuery, meetingKey, planningQuery } from "../features/meetings/meeting.queries";
 import { reorderProgram } from "../features/meetings/optimistic-program-order";
+import { PlanningForm } from "../features/meetings/planning-form";
+import { TemplatePane } from "../features/meetings/template-pane";
 
 export const Route = createFileRoute("/meetings/$id/planning")({
   loader: async ({ location, params, context }) => {
@@ -38,60 +39,6 @@ export const Route = createFileRoute("/meetings/$id/planning")({
   head: () => ({ meta: [{ title: "Meeting planning" }] }),
   component: PlanningPage,
 });
-
-type Save = (form: FormData) => Promise<{ error?: string; success?: boolean }>;
-
-/**
- * One real <form> per saveable piece of the agenda -- but once a piece
- * is part of the page's combined "Save All Changes" button (`formId`
- * set, `hideActions` true), it renders no border/button/status text of
- * its own: the parent drives it via form.requestSubmit() and reports
- * its own combined status instead. Still a fully real, independent
- * <form onSubmit>/mutation underneath -- requestSubmit() fires this
- * exact same handler, same as a real click on its own (now-hidden)
- * button would.
- */
-function PlanningForm({ id, formId, save, children, submitLabel = "Save", onChange, onSaved, hideActions, onStateChange }: {
-  id: string; formId?: string; save: Save; children: ReactNode; submitLabel?: string;
-  onChange?: () => void; onSaved?: () => void; hideActions?: boolean;
-  onStateChange?: (state: { pending: boolean; error: string | null; success: boolean }) => void;
-}) {
-  const queryClient = useQueryClient();
-  const mutation = useMutation({
-    mutationFn: save,
-    onSuccess: async (result) => {
-      if (!result.success) return;
-      await queryClient.invalidateQueries({ queryKey: meetingKey(id) });
-      onSaved?.();
-    },
-  });
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    mutation.mutate(new FormData(event.currentTarget));
-  }
-
-  const error = mutation.data?.error ?? (mutation.isError ? "Could not save. Try again." : null);
-  useEffect(() => {
-    onStateChange?.({ pending: mutation.isPending, error, success: Boolean(mutation.data?.success) });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mutation.isPending, error, mutation.data?.success]);
-
-  return (
-    <form id={formId} onSubmit={submit} onChange={onChange} className={hideActions ? "contents" : "flex flex-col items-start gap-3"}>
-      <input name="meeting_id" type="hidden" value={id} />
-      <fieldset disabled={mutation.isPending} className="contents">{children}</fieldset>
-      {!hideActions && (
-        <>
-          <button type="submit" disabled={mutation.isPending} className="rounded bg-accent px-3 py-1 text-paper">
-            {mutation.isPending ? "Saving…" : submitLabel}
-          </button>
-          {error && <p role="alert">{error}</p>}
-          {mutation.data?.success && <p role="status">Saved</p>}
-        </>
-      )}
-    </form>
-  );
-}
 
 function AgendaPlanningForm({ id, formId, rows, people, hideActions, onStateChange }: {
   id: string; formId?: string; rows: AgendaRow[]; people: PersonOption[]; hideActions?: boolean;
@@ -269,17 +216,12 @@ function ReadyPlanningPage({ id, data }: { id: string; data: ReadyPlanningData }
 
       <CombinedSaveBar save={save} />
 
-      <PlanningForm key={data.specialFormat} id={id} formId="format" hideActions
-        onStateChange={(s) => save.report("format", s)}
-        save={(form) => saveSacramentMeetingFormat({ data: form })}>
-        <label className="grid gap-1 text-sm">Meeting format
-          <select name="special_format" defaultValue={data.specialFormat} className="rounded border border-rule bg-paper p-2">
-            {SPECIAL_FORMATS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-          </select>
-        </label>
-        <p className="text-sm text-ink-muted">Adds missing agenda and program items for this format. Existing assignments stay in place.</p>
-      </PlanningForm>
-      <Link to="/meetings/$id/template" params={{ id }} className="w-fit text-sm underline">Edit agenda elements</Link>
+      <TemplatePane id={id} format={{
+        formId: "format",
+        current: data.specialFormat,
+        onStateChange: (s) => save.report("format", s),
+        save: (form) => saveSacramentMeetingFormat({ data: form }),
+      }} />
 
       {hasOpeningAgenda && (
         <section className="flex flex-col gap-3">

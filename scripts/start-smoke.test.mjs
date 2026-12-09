@@ -1723,6 +1723,18 @@ test("Start serves public announcements and account routes", async (t) => {
         method: "POST", headers, body: body instanceof FormData ? body : JSON.stringify(toJSON({ data: body })),
       }));
     };
+    // getMeetingAgendaTemplate is a GET-method createServerFn, only ever
+    // invoked by TemplatePane's own lazy client-side query now (its
+    // route loader is gone -- the standalone page it used to belong to
+    // was consolidated into the Planning page itself, 2026-12-09) --
+    // GET server functions take their payload via a query string, not
+    // a POST body, per server-functions-handler.js's own GET branch.
+    const rpcGet = (name, data, signedIn = true) => {
+      const [, id] = manifest.match(new RegExp(`"([a-f0-9]+)": \\{\\s*functionName: "${name}_createServerFn_handler"`));
+      const headers = { ...(signedIn ? { Cookie: cookie } : {}), "x-tsr-serverFn": "true", Origin: "http://localhost" };
+      const payload = encodeURIComponent(JSON.stringify(toJSON({ data })));
+      return app.fetch(new Request(`http://localhost/_serverFn/${id}?payload=${payload}`, { method: "GET", headers }));
+    };
     const openFeedbackPage = (signedIn) => app.fetch(new Request("http://localhost/announcements/public", {
       headers: signedIn ? { Cookie: cookie } : {},
     }));
@@ -2199,20 +2211,34 @@ test("Start serves public announcements and account routes", async (t) => {
     const addAgendaBlock = { action: "add", elementId: agendaElementId };
     assert.match(await (await openMeetingTool("admin/meeting-templates")).text(), /doesn’t have access/);
     assert.match(await (await changeAgenda(defaultAgenda, addAgendaBlock)).text(), /can’t edit this agenda/);
+
+    // The Planning page's own consolidated Template pane (2026-12-09)
+    // reads this same access gate, but only once a real browser has
+    // actually expanded it (it's a lazy client-side query, deliberately
+    // not fetched on every Planning page load) -- checked directly
+    // against the server function itself here, and checked separately,
+    // below, that Planning shows the pane's own collapsed toggle at all.
+    // getMeetingAgendaTemplate's response is seroval-encoded, not plain
+    // JSON (a plain `{"status":"forbidden"}` shape never appears --
+    // keys and values are each their own indexed node), so these check
+    // for the bare status string rather than a specific key:value shape.
     canPlan = false;
-    assert.match(await (await openMeetingTool(`meetings/${editableId}/template`)).text(), /don’t have access/);
+    assert.match(await (await rpcGet("getMeetingAgendaTemplate", editableId)).text(), /"forbidden"/);
     assert.match(await (await changeAgenda(meetingAgenda, addAgendaBlock)).text(), /can’t edit this agenda/);
     canPlan = true;
-    const archivedTemplate = await openMeetingTool(`meetings/${programId}/template`);
-    assert.equal(new URL(archivedTemplate.headers.get("Location"), "http://localhost").pathname, `/meetings/${programId}/archived`);
+    assert.match(await (await rpcGet("getMeetingAgendaTemplate", programId)).text(), /"archived"/);
     assert.match(await (await changeAgenda({ meetingId: programId }, addAgendaBlock)).text(), /can’t edit this agenda/);
-    const ownAgenda = await openMeetingTool(`meetings/${editableId}/template`);
-    assert.match(ownAgenda.headers.get("Cache-Control"), /private, no-store/);
-    const ownAgendaHtml = await ownAgenda.text();
-    assert.match(ownAgendaHtml, /Fixture announcement block/);
-    assert.match(ownAgendaHtml, /Save as default template/);
+    const ownAgendaTemplate = await rpcGet("getMeetingAgendaTemplate", editableId);
+    assert.match(ownAgendaTemplate.headers.get("Cache-Control"), /private, no-store/);
+    const ownAgendaTemplateText = await ownAgendaTemplate.text();
+    assert.match(ownAgendaTemplateText, /"ready"/);
+    assert.match(ownAgendaTemplateText, /Fixture announcement block/);
     await changeAgenda(meetingAgenda, addAgendaBlock);
     await changeAgenda(meetingAgenda, { action: "publish" });
+
+    const editablePlanning = await (await openMeetingTool(`meetings/${editableId}/planning`)).text();
+    assert.match(editablePlanning, />Template<!-- --> — Standard<\/span>/);
+    assert.doesNotMatch(editablePlanning, /Save as default template/);
 
     canAdminTemplates = true;
     assert.match(await (await openMeetingTool("admin")).text(), /href="\/admin\/meeting-templates"/);
