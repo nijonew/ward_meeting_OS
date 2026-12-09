@@ -1,5 +1,5 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { Link, Navigate, createFileRoute, notFound, redirect } from "@tanstack/react-router";
+import { Navigate, createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { ConductingRowList } from "@/components/planning/ConductingRowList";
 import { formatAnnouncementDate } from "@/lib/data/announcement-schedule";
 import { conductingQuery } from "../features/meetings/meeting.queries";
@@ -30,10 +30,6 @@ function ConductingPage() {
         <h1 className="font-display text-display-l">{script.meetingTitle}</h1>
         <p className="text-sm text-ink-muted">{formatAnnouncementDate(script.meetingDate)}</p>
       </div>
-      <nav className="flex gap-4 text-sm underline" aria-label="Meeting views">
-        {data.canPlan && <Link to="/meetings/$id/planning" params={{ id }}>Planning</Link>}
-        <Link to="/meetings/$id/public" params={{ id }}>Public program</Link>
-      </nav>
       {script.specialFormat !== "standard" && (
         <p className="rounded border border-accent/40 bg-surface px-4 py-3 text-sm">
           This meeting is flagged as <strong>{script.specialFormat.replace(/_/g, " ")}</strong>. Review the script before the meeting.
