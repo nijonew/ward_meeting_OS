@@ -50,6 +50,7 @@ import { Route as AuthResetPasswordRouteImport } from './routes/auth.reset-passw
 import { Route as AuthUpdatePasswordRouteImport } from './routes/auth.update-password'
 import { Route as CallingsIndexRouteImport } from './routes/callings.index'
 import { Route as CallingsIdRouteImport } from './routes/callings.$id'
+import { Route as MeetingsIdRouteImport } from './routes/meetings.$id'
 import { Route as MeetingsNewRouteImport } from './routes/meetings.new'
 import { Route as SpeakerPrayerHistoryIndexRouteImport } from './routes/speaker-prayer-history.index'
 import { Route as SpeakerPrayerHistoryCategoryRouteImport } from './routes/speaker-prayer-history.$category'
@@ -278,6 +279,11 @@ const CallingsIdRoute = CallingsIdRouteImport.update({
   path: '/callings/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MeetingsIdRoute = MeetingsIdRouteImport.update({
+  id: '/meetings/$id',
+  path: '/meetings/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MeetingsNewRoute = MeetingsNewRouteImport.update({
   id: '/meetings/new',
   path: '/meetings/new',
@@ -337,34 +343,34 @@ const ApiCronSweepAnnouncementsRoute =
     getParentRoute: () => rootRouteImport,
   } as any)
 const MeetingsIdIndexRoute = MeetingsIdIndexRouteImport.update({
-  id: '/meetings/$id/',
-  path: '/meetings/$id/',
-  getParentRoute: () => rootRouteImport,
+  id: '/',
+  path: '/',
+  getParentRoute: () => MeetingsIdRoute,
 } as any)
 const MeetingsIdArchivedRoute = MeetingsIdArchivedRouteImport.update({
-  id: '/meetings/$id/archived',
-  path: '/meetings/$id/archived',
-  getParentRoute: () => rootRouteImport,
+  id: '/archived',
+  path: '/archived',
+  getParentRoute: () => MeetingsIdRoute,
 } as any)
 const MeetingsIdConductingRoute = MeetingsIdConductingRouteImport.update({
-  id: '/meetings/$id/conducting',
-  path: '/meetings/$id/conducting',
-  getParentRoute: () => rootRouteImport,
+  id: '/conducting',
+  path: '/conducting',
+  getParentRoute: () => MeetingsIdRoute,
 } as any)
 const MeetingsIdPlanningRoute = MeetingsIdPlanningRouteImport.update({
-  id: '/meetings/$id/planning',
-  path: '/meetings/$id/planning',
-  getParentRoute: () => rootRouteImport,
+  id: '/planning',
+  path: '/planning',
+  getParentRoute: () => MeetingsIdRoute,
 } as any)
 const MeetingsIdPublicRoute = MeetingsIdPublicRouteImport.update({
-  id: '/meetings/$id/public',
-  path: '/meetings/$id/public',
-  getParentRoute: () => rootRouteImport,
+  id: '/public',
+  path: '/public',
+  getParentRoute: () => MeetingsIdRoute,
 } as any)
 const MeetingsIdTemplateRoute = MeetingsIdTemplateRouteImport.update({
-  id: '/meetings/$id/template',
-  path: '/meetings/$id/template',
-  getParentRoute: () => rootRouteImport,
+  id: '/template',
+  path: '/template',
+  getParentRoute: () => MeetingsIdRoute,
 } as any)
 const RemindersIdEditRoute = RemindersIdEditRouteImport.update({
   id: '/reminders_/$id/edit',
@@ -429,6 +435,7 @@ export interface FileRoutesByFullPath {
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/update-password': typeof AuthUpdatePasswordRoute
   '/callings/$id': typeof CallingsIdRoute
+  '/meetings/$id': typeof MeetingsIdRouteWithChildren
   '/meetings/new': typeof MeetingsNewRoute
   '/speaker-prayer-history/$category': typeof SpeakerPrayerHistoryCategoryRoute
   '/submit/agenda-item': typeof SubmitAgendaItemRoute
@@ -558,6 +565,7 @@ export interface FileRoutesById {
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/update-password': typeof AuthUpdatePasswordRoute
   '/callings/$id': typeof CallingsIdRoute
+  '/meetings/$id': typeof MeetingsIdRouteWithChildren
   '/meetings/new': typeof MeetingsNewRoute
   '/speaker-prayer-history/$category': typeof SpeakerPrayerHistoryCategoryRoute
   '/submit/agenda-item': typeof SubmitAgendaItemRoute
@@ -624,6 +632,7 @@ export interface FileRouteTypes {
     | '/auth/reset-password'
     | '/auth/update-password'
     | '/callings/$id'
+    | '/meetings/$id'
     | '/meetings/new'
     | '/speaker-prayer-history/$category'
     | '/submit/agenda-item'
@@ -752,6 +761,7 @@ export interface FileRouteTypes {
     | '/auth/reset-password'
     | '/auth/update-password'
     | '/callings/$id'
+    | '/meetings/$id'
     | '/meetings/new'
     | '/speaker-prayer-history/$category'
     | '/submit/agenda-item'
@@ -817,6 +827,7 @@ export interface RootRouteChildren {
   AuthResetPasswordRoute: typeof AuthResetPasswordRoute
   AuthUpdatePasswordRoute: typeof AuthUpdatePasswordRoute
   CallingsIdRoute: typeof CallingsIdRoute
+  MeetingsIdRoute: typeof MeetingsIdRouteWithChildren
   MeetingsNewRoute: typeof MeetingsNewRoute
   SpeakerPrayerHistoryCategoryRoute: typeof SpeakerPrayerHistoryCategoryRoute
   SubmitAgendaItemRoute: typeof SubmitAgendaItemRoute
@@ -831,15 +842,9 @@ export interface RootRouteChildren {
   YouthActivitiesIndexRoute: typeof YouthActivitiesIndexRoute
   AnnouncementsIdEditRoute: typeof AnnouncementsIdEditRoute
   ApiCronSweepAnnouncementsRoute: typeof ApiCronSweepAnnouncementsRoute
-  MeetingsIdArchivedRoute: typeof MeetingsIdArchivedRoute
-  MeetingsIdConductingRoute: typeof MeetingsIdConductingRoute
-  MeetingsIdPlanningRoute: typeof MeetingsIdPlanningRoute
-  MeetingsIdPublicRoute: typeof MeetingsIdPublicRoute
-  MeetingsIdTemplateRoute: typeof MeetingsIdTemplateRoute
   RemindersIdEditRoute: typeof RemindersIdEditRoute
   YouthActivitiesManageClassesRoute: typeof YouthActivitiesManageClassesRoute
   YouthActivitiesManageRotationsRoute: typeof YouthActivitiesManageRotationsRoute
-  MeetingsIdIndexRoute: typeof MeetingsIdIndexRoute
   YouthActivitiesManageIndexRoute: typeof YouthActivitiesManageIndexRoute
 }
 
@@ -1132,6 +1137,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CallingsIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/meetings/$id': {
+      id: '/meetings/$id'
+      path: '/meetings/$id'
+      fullPath: '/meetings/$id'
+      preLoaderRoute: typeof MeetingsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/meetings/new': {
       id: '/meetings/new'
       path: '/meetings/new'
@@ -1211,45 +1223,45 @@ declare module '@tanstack/react-router' {
     }
     '/meetings/$id/': {
       id: '/meetings/$id/'
-      path: '/meetings/$id'
+      path: '/'
       fullPath: '/meetings/$id/'
       preLoaderRoute: typeof MeetingsIdIndexRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof MeetingsIdRoute
     }
     '/meetings/$id/archived': {
       id: '/meetings/$id/archived'
-      path: '/meetings/$id/archived'
+      path: '/archived'
       fullPath: '/meetings/$id/archived'
       preLoaderRoute: typeof MeetingsIdArchivedRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof MeetingsIdRoute
     }
     '/meetings/$id/conducting': {
       id: '/meetings/$id/conducting'
-      path: '/meetings/$id/conducting'
+      path: '/conducting'
       fullPath: '/meetings/$id/conducting'
       preLoaderRoute: typeof MeetingsIdConductingRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof MeetingsIdRoute
     }
     '/meetings/$id/planning': {
       id: '/meetings/$id/planning'
-      path: '/meetings/$id/planning'
+      path: '/planning'
       fullPath: '/meetings/$id/planning'
       preLoaderRoute: typeof MeetingsIdPlanningRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof MeetingsIdRoute
     }
     '/meetings/$id/public': {
       id: '/meetings/$id/public'
-      path: '/meetings/$id/public'
+      path: '/public'
       fullPath: '/meetings/$id/public'
       preLoaderRoute: typeof MeetingsIdPublicRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof MeetingsIdRoute
     }
     '/meetings/$id/template': {
       id: '/meetings/$id/template'
-      path: '/meetings/$id/template'
+      path: '/template'
       fullPath: '/meetings/$id/template'
       preLoaderRoute: typeof MeetingsIdTemplateRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof MeetingsIdRoute
     }
     '/reminders_/$id/edit': {
       id: '/reminders_/$id/edit'
@@ -1281,6 +1293,28 @@ declare module '@tanstack/react-router' {
     }
   }
 }
+
+interface MeetingsIdRouteChildren {
+  MeetingsIdArchivedRoute: typeof MeetingsIdArchivedRoute
+  MeetingsIdConductingRoute: typeof MeetingsIdConductingRoute
+  MeetingsIdPlanningRoute: typeof MeetingsIdPlanningRoute
+  MeetingsIdPublicRoute: typeof MeetingsIdPublicRoute
+  MeetingsIdTemplateRoute: typeof MeetingsIdTemplateRoute
+  MeetingsIdIndexRoute: typeof MeetingsIdIndexRoute
+}
+
+const MeetingsIdRouteChildren: MeetingsIdRouteChildren = {
+  MeetingsIdArchivedRoute: MeetingsIdArchivedRoute,
+  MeetingsIdConductingRoute: MeetingsIdConductingRoute,
+  MeetingsIdPlanningRoute: MeetingsIdPlanningRoute,
+  MeetingsIdPublicRoute: MeetingsIdPublicRoute,
+  MeetingsIdTemplateRoute: MeetingsIdTemplateRoute,
+  MeetingsIdIndexRoute: MeetingsIdIndexRoute,
+}
+
+const MeetingsIdRouteWithChildren = MeetingsIdRoute._addFileChildren(
+  MeetingsIdRouteChildren,
+)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
@@ -1321,6 +1355,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthResetPasswordRoute: AuthResetPasswordRoute,
   AuthUpdatePasswordRoute: AuthUpdatePasswordRoute,
   CallingsIdRoute: CallingsIdRoute,
+  MeetingsIdRoute: MeetingsIdRouteWithChildren,
   MeetingsNewRoute: MeetingsNewRoute,
   SpeakerPrayerHistoryCategoryRoute: SpeakerPrayerHistoryCategoryRoute,
   SubmitAgendaItemRoute: SubmitAgendaItemRoute,
@@ -1335,15 +1370,9 @@ const rootRouteChildren: RootRouteChildren = {
   YouthActivitiesIndexRoute: YouthActivitiesIndexRoute,
   AnnouncementsIdEditRoute: AnnouncementsIdEditRoute,
   ApiCronSweepAnnouncementsRoute: ApiCronSweepAnnouncementsRoute,
-  MeetingsIdArchivedRoute: MeetingsIdArchivedRoute,
-  MeetingsIdConductingRoute: MeetingsIdConductingRoute,
-  MeetingsIdPlanningRoute: MeetingsIdPlanningRoute,
-  MeetingsIdPublicRoute: MeetingsIdPublicRoute,
-  MeetingsIdTemplateRoute: MeetingsIdTemplateRoute,
   RemindersIdEditRoute: RemindersIdEditRoute,
   YouthActivitiesManageClassesRoute: YouthActivitiesManageClassesRoute,
   YouthActivitiesManageRotationsRoute: YouthActivitiesManageRotationsRoute,
-  MeetingsIdIndexRoute: MeetingsIdIndexRoute,
   YouthActivitiesManageIndexRoute: YouthActivitiesManageIndexRoute,
 }
 export const routeTree = rootRouteImport

@@ -4,6 +4,7 @@ export interface NavLink {
   title: string;
   to: string;
   search?: Record<string, unknown>;
+  params?: Record<string, unknown>;
 }
 
 export interface NavSection {
@@ -18,6 +19,7 @@ export interface NavSection {
  *  anything that reads cookies/the database. */
 export interface HomeNavigationData {
   visibleMeetingTypes: MeetingTypeSlug[];
+  nextMeetingIdByType: Partial<Record<MeetingTypeSlug, string>>;
   canPreviewProgram: boolean;
   submitAgenda: boolean;
   meetingPlanning: boolean;
@@ -45,11 +47,18 @@ export function buildNavSections(data: HomeNavigationData): NavSection[] {
   const sections: NavSection[] = [];
 
   {
-    const links: NavLink[] = data.visibleMeetingTypes.map((type) => ({
-      title: MEETING_TYPE_LABELS[type],
-      to: "/dashboard",
-      search: { type, readonly: undefined, past: undefined },
-    }));
+    // Straight to that type's own next scheduled meeting, not the
+    // dashboard list -- 2026-12-09, the user's own request ("no need
+    // to stop at the Sacrament Meeting Planning Dashboard"). Falls back
+    // to the dashboard's filtered list only when no meeting of that
+    // type exists yet at all (rare -- meetings auto-generate ~8 weeks
+    // ahead).
+    const links: NavLink[] = data.visibleMeetingTypes.map((type) => {
+      const nextId = data.nextMeetingIdByType[type];
+      return nextId
+        ? { title: MEETING_TYPE_LABELS[type], to: "/meetings/$id", params: { id: nextId } }
+        : { title: MEETING_TYPE_LABELS[type], to: "/dashboard", search: { type, readonly: undefined, past: undefined } };
+    });
     if (data.submitAgenda) links.push({ title: "Meeting Agenda Items", to: "/submit/agenda-item" });
     if (data.canPreviewProgram) {
       links.push({

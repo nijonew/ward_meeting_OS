@@ -103,6 +103,7 @@ export function NavDrawer({ thisWeekSection }: { thisWeekSection: NavSection }) 
                         <Link
                           to={link.to}
                           search={link.search}
+                          params={link.params}
                           onClick={() => setOpen(false)}
                           className="block rounded px-2 py-1.5 text-sm text-ink transition-colors hover:bg-accent-soft"
                         >

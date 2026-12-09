@@ -56,7 +56,7 @@ function Home() {
                     <button type="button" className="underline" disabled={isFetching} onClick={() => void refetch()}>Try again</button>
                   </div>
                 ) : (
-                  <span className="mt-2 font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">
+                  <span className="mt-2 font-body text-[10px] uppercase tracking-wider text-ink-muted/70">
                     Available on the day of the meeting
                   </span>
                 )}
@@ -91,7 +91,13 @@ function Home() {
           <p className={sectionLabelClass}>{section.title}</p>
           <TileGrid>
             {section.links.map((link) => (
-              <Tile key={link.to + JSON.stringify(link.search ?? {})} title={link.title} to={link.to} search={link.search} />
+              <Tile
+                key={link.to + JSON.stringify(link.search ?? {}) + JSON.stringify(link.params ?? {})}
+                title={link.title}
+                to={link.to}
+                search={link.search}
+                params={link.params}
+              />
             ))}
           </TileGrid>
         </section>

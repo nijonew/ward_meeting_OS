@@ -3,9 +3,31 @@ import { setResponseHeader } from "@tanstack/react-start/server";
 import { hasFeature, readSessionUser } from "@/lib/supabase/session-user";
 import { createSessionClient } from "@/src/supabase.server";
 import { getMountainTimeNow } from "@/lib/data/timezone";
+import { readMeetingDirectory } from "@/lib/data/meeting-directory";
 import { attendsCollaborativeMeeting, readVisibleMeetingTypesForUser } from "@/lib/data/meeting-type-permissions";
 import { ADULT_TEACHING_CLASSES, TEACHING_CLASSES, readAccessibleClasses } from "@/lib/data/teaching-permissions";
+import type { MeetingTypeSlug } from "@/lib/types";
 import { meetingTools } from "./meeting-tools";
+
+/** The next real meeting of each given type -- soonest non-cancelled
+ *  occurrence preferred, falling back to the soonest cancelled one if
+ *  that's all there is, so the "My meetings" tile always lands
+ *  somewhere real rather than the dashboard's own filtered list.
+ *  `readMeetingDirectory` already returns these ascending by date, so
+ *  the first hit per type (in either pass) is always the soonest. */
+async function readNextMeetingIdByType(
+  supabase: ReturnType<typeof createSessionClient>,
+  slugs: MeetingTypeSlug[],
+): Promise<Partial<Record<MeetingTypeSlug, string>>> {
+  const meetings = await readMeetingDirectory(supabase, { slugs, past: false });
+  const soonestOverall: Partial<Record<MeetingTypeSlug, string>> = {};
+  const soonestActive: Partial<Record<MeetingTypeSlug, string>> = {};
+  for (const meeting of meetings) {
+    if (!(meeting.meetingType in soonestOverall)) soonestOverall[meeting.meetingType] = meeting.id;
+    if (!meeting.cancelled && !(meeting.meetingType in soonestActive)) soonestActive[meeting.meetingType] = meeting.id;
+  }
+  return { ...soonestOverall, ...soonestActive };
+}
 
 export const getHomePage = createServerFn({ method: "GET" }).handler(async () => {
   setResponseHeader("Cache-Control", "private, no-store");
@@ -32,6 +54,13 @@ export const getHomePage = createServerFn({ method: "GET" }).handler(async () =>
       .order("date").limit(1).maybeSingle() : null,
     user ? readAccessibleClasses(supabase, user.id, profile?.features, profile?.personId ?? null) : [],
   ]);
+  // Each "My meetings" tile goes straight to that type's own next
+  // scheduled meeting instead of stopping at the dashboard list
+  // (2026-12-09, the user's own request) -- a second, dependent wave
+  // since it needs visibleMeetingTypes from the wave above.
+  const nextMeetingIdByType = visibleMeetingTypes.length
+    ? await readNextMeetingIdByType(supabase, visibleMeetingTypes)
+    : {};
   const canTableAdmin =
     hasFeature(profile, "meeting_templates_admin") ||
     hasFeature(profile, "verify_logins") ||
@@ -40,6 +69,7 @@ export const getHomePage = createServerFn({ method: "GET" }).handler(async () =>
     programId: (today?.data?.id ?? upcoming?.data?.id ?? null) as string | null,
     programLoadFailed: Boolean(today?.error || upcoming?.error),
     visibleMeetingTypes,
+    nextMeetingIdByType,
     canPreviewProgram,
     submitAgenda: attendsCollaborativeMeeting(visibleMeetingTypes),
     verified: Boolean(profile?.isLinked),
