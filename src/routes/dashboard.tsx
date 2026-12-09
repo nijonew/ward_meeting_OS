@@ -1,7 +1,7 @@
 import { historyQuery } from "@/src/features/speaker-prayer-history/history.queries";
 import { queryOptions, useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useLocation } from "@tanstack/react-router";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { assignDashboardAgenda, dashboardSearch, getMeetingDashboard, updateDashboardMeeting, type MeetingDashboardUpdate } from "@/src/features/meetings/dashboard.functions";
 import { meetingDashboardKey, meetingKey } from "@/src/features/meetings/meeting.queries";
 import { homePageKey, invalidateAgendaGrids, invalidateAgendaViews } from "@/src/features/meetings/meeting-cache";
@@ -11,6 +11,7 @@ const dateFormatter = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", ti
 const dashboardTitle = (search: ReturnType<typeof dashboardSearch>) => search.type
   ? `${MEETING_TYPE_LABELS[search.type]} Planning Dashboard`
   : "Meeting Dashboard";
+const columnHeadClass = "px-2 py-2 text-left font-body text-[10px] uppercase tracking-wider text-ink-muted/70";
 
 function dashboardQuery(search: ReturnType<typeof dashboardSearch>) {
   return queryOptions({
@@ -81,6 +82,8 @@ function MeetingDashboard() {
   const destinations = data.status === "ready"
     ? data.meetings.filter((meeting) => meeting.canManage && meeting.meetingType !== "sacrament-meeting" && meeting.stage !== "archived")
     : [];
+  const showType = !search.type;
+  const columnCount = showType ? 4 : 3;
 
   return (
     <section className="grid gap-4">
@@ -89,33 +92,20 @@ function MeetingDashboard() {
         <Link to="/login" search={{ next: href }} className="w-fit underline">Sign in to see meetings</Link>
       ) : (
         <>
-          <div className="flex flex-wrap gap-4">
-            <Link to="/ym-yw-lessons" search={{ through: undefined, class: undefined }} className="underline">YM/YW lessons</Link>
-            <Link to="/adult-teaching-lessons" search={{ through: undefined, class: undefined }} className="underline">Adult lessons</Link>
-            <Link to="/youth-activity-planning" className="underline">Youth activity planning</Link>
-            {data.canUseMeetingTools && <Link to="/meeting-planning" className="underline">Meeting planning</Link>}
-            {data.canPlanCallings && <Link to="/calling-planning" search={{ calling: undefined }} className="underline">Calling planning</Link>}
-            {data.canManageCallings && <Link to="/callings" className="underline">Callings</Link>}
-            {data.canPlanMusic && <Link to="/music" className="underline">Music planning</Link>}
-            {data.canAccessAdminTables && <Link to="/admin" className="underline">Table admin</Link>}
-            {data.canAddAnnouncement && <Link to="/submit/announcement" className="underline">Submit announcement</Link>}
-            {data.canManageAnnouncements && <Link to="/announcements" className="underline">Manage announcements</Link>}
-            {data.canCreate && <Link to="/meetings/new" className="underline">New meeting</Link>}
-            {search.type && <Link to="/dashboard" search={{ ...search, type: undefined }} className="underline">Show all types</Link>}
-            <Link to="/dashboard" search={{ ...search, past: search.past ? undefined : 1 }} className="underline">
-              {search.past ? "Hide past meetings" : "Show past meetings"}
-            </Link>
-          </div>
           {data.unassigned.length > 0 && destinations.length > 0 && (
-            <section className="grid gap-2">
+            <section className="grid gap-2 rounded border border-rule bg-surface p-4">
               <h2 className="font-display text-xl">Unassigned agenda items</h2>
+              <p className="text-xs text-ink-muted">
+                Submitted through the public form without a specific meeting. Assign each one to a
+                meeting to bring it into that meeting&rsquo;s Agenda Items for review.
+              </p>
               <ul className="grid gap-2">
                 {data.unassigned.map((item) => (
-                  <li key={item.id} className="grid gap-2 rounded border border-rule bg-surface p-3">
+                  <li key={item.id} className="rounded border border-rule/60 p-3 text-sm">
                     <h3 className="font-semibold">{item.title}</h3>
                     {item.body && item.body !== item.title && <p>{item.body}</p>}
                     {item.submitted_by_name && <p className="text-sm text-ink-muted">Submitted by {item.submitted_by_name}</p>}
-                    <form className="flex flex-wrap items-end gap-3" onSubmit={(event) => {
+                    <form className="mt-2 flex flex-wrap items-end gap-3" onSubmit={(event) => {
                       event.preventDefault();
                       const meetingId = new FormData(event.currentTarget).get("meeting_id");
                       if (typeof meetingId === "string") assign.mutate({ itemId: item.id, meetingId });
@@ -131,7 +121,7 @@ function MeetingDashboard() {
                           ))}
                         </select>
                       </label>
-                      <button className="underline" disabled={assign.isPending}>Assign agenda item</button>
+                      <button className="rounded bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep" disabled={assign.isPending}>Assign</button>
                     </form>
                     {assign.variables?.itemId === item.id && (assign.isError || assign.data?.error) &&
                       <p role="alert">{assign.data?.error ?? "Could not assign the agenda item."}</p>}
@@ -140,53 +130,130 @@ function MeetingDashboard() {
               </ul>
             </section>
           )}
-          {data.meetings.length === 0 ? <p>No meetings to show.</p> : (
-            <ul className="divide-y divide-rule rounded border border-rule">
-              {data.meetings.map((meeting) => (
-                <li key={meeting.id} className="grid gap-2 bg-surface p-3 even:bg-accent-soft">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <Link preload={false} className="rounded bg-accent px-3 py-2 text-paper"
-                      to={meeting.canManage ? "/meetings/$id/planning" : meeting.meetingType === "sacrament-meeting"
-                        ? "/meetings/$id/public" : "/meetings/$id/archived"} params={{ id: meeting.id }}>
-                      {dateFormatter.format(new Date(`${meeting.date}T00:00:00Z`))}
-                    </Link>
-                    {!search.type && <span>{meeting.title}</span>}
-                    {meeting.cancelled && <span>Cancelled{meeting.cancellationNote ? ` for ${meeting.cancellationNote}` : ""}</span>}
-                    {meeting.noActivity && !meeting.cancelled && <span>No activity</span>}
-                    {meeting.canManage && (
-                      <div className="flex gap-3">
-                        {meeting.stage !== "archived" && (
-                          confirm?.id === meeting.id && confirm.action === "cancel" ? null : meeting.cancelled
-                            ? <button className="underline" disabled={update.isPending} onClick={() => update.mutate({ id: meeting.id, action: "restore" })}>Restore meeting</button>
-                            : <button className="underline" disabled={update.isPending} onClick={() => { update.reset(); setConfirm({ id: meeting.id, action: "cancel" }); }}>Cancel meeting</button>
+
+          <div className="flex items-center justify-between">
+            <p className="font-body text-xs uppercase tracking-wider text-ink-muted">
+              {search.type ? (
+                <Link to="/dashboard" search={{ ...search, type: undefined }} className="normal-case tracking-normal text-ink-muted/70 hover:text-ink">
+                  Show all types
+                </Link>
+              ) : "Meetings"}
+              <Link to="/dashboard" search={{ ...search, past: search.past ? undefined : 1 }} className="ml-3 normal-case tracking-normal text-ink-muted/70 hover:text-ink">
+                {search.past ? "Hide past meetings" : "Show past meetings"}
+              </Link>
+            </p>
+            {data.canCreate && (
+              <span className="flex items-center gap-3">
+                <Link to="/meeting-schedule" className="text-xs text-ink-muted hover:text-ink">Meeting Schedule</Link>
+                <Link to="/meetings/new" className="rounded bg-accent px-3 py-1.5 text-xs font-medium text-paper transition-colors hover:bg-accent-deep">
+                  + New Meeting
+                </Link>
+              </span>
+            )}
+          </div>
+
+          {data.canCreate && data.meetings.length > 0 && (
+            <p className="-mt-2 text-xs text-ink-muted">
+              Cancel marks a meeting as not happening -- it stays visible, with a reason, so anyone
+              checking normal meeting times sees it&rsquo;s superseded. Delete removes a meeting
+              record outright, for a genuine mistake like an accidental duplicate -- it only ever
+              affects that one meeting&rsquo;s own data, never another meeting on the same date.
+            </p>
+          )}
+
+          {data.meetings.length === 0 ? <p className="text-ink-muted">No meetings scheduled yet.</p> : (
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-sm">
+                <thead>
+                  <tr>
+                    <th className={columnHeadClass}>Date</th>
+                    {showType && <th className={columnHeadClass}>Type</th>}
+                    <th className={columnHeadClass}>Stage</th>
+                    <th className="px-2 py-2" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.meetings.map((meeting) => {
+                    const nonAdminHref = meeting.meetingType === "sacrament-meeting" ? "/meetings/$id/public" : "/meetings/$id/archived";
+                    const isConfirming = confirm?.id === meeting.id;
+                    return (
+                      <Fragment key={meeting.id}>
+                        <tr className={[
+                          "border-t border-rule-strong/40 hover:bg-accent/15",
+                          meeting.cancelled ? "bg-danger/5" : "even:bg-accent-soft",
+                        ].join(" ")}>
+                          <td className="px-2 py-2 align-top">
+                            <Link
+                              preload={false}
+                              className="inline-flex items-center whitespace-nowrap rounded bg-accent px-4 py-2 text-sm font-medium text-paper transition-colors hover:bg-accent-deep"
+                              to={meeting.canManage ? "/meetings/$id/planning" : nonAdminHref}
+                              params={{ id: meeting.id }}
+                            >
+                              {dateFormatter.format(new Date(`${meeting.date}T00:00:00Z`))}
+                            </Link>
+                          </td>
+                          {showType && <td className="px-2 py-2 align-top text-sm text-ink-muted">{meeting.title}</td>}
+                          <td className="px-2 py-2 align-top">
+                            <div className="flex flex-wrap items-center gap-2">
+                              {meeting.cancelled && (
+                                <span className="whitespace-nowrap font-body text-[10px] uppercase tracking-wider text-danger">
+                                  Cancelled{meeting.cancellationNote ? ` for ${meeting.cancellationNote}` : ""}
+                                </span>
+                              )}
+                              {meeting.noActivity && !meeting.cancelled && (
+                                <span className="whitespace-nowrap font-body text-[10px] uppercase tracking-wider text-ink-muted/50">
+                                  No Activity
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="px-2 py-2 align-top">
+                            {meeting.canManage && (
+                              <div className="flex flex-wrap items-center gap-2">
+                                {meeting.stage !== "archived" && (
+                                  isConfirming && confirm.action === "cancel" ? null : meeting.cancelled
+                                    ? <button className="underline" disabled={update.isPending} onClick={() => update.mutate({ id: meeting.id, action: "restore" })}>Restore</button>
+                                    : <button className="underline" disabled={update.isPending} onClick={() => { update.reset(); setConfirm({ id: meeting.id, action: "cancel" }); }}>Cancel</button>
+                                )}
+                                {!(isConfirming && confirm.action === "delete") && (
+                                  <button className="text-danger underline" disabled={update.isPending}
+                                    onClick={() => { update.reset(); setConfirm({ id: meeting.id, action: "delete" }); }}>Delete</button>
+                                )}
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                        {isConfirming && (
+                          <tr className="border-t border-rule-strong/40 bg-surface">
+                            <td colSpan={columnCount} className="px-2 py-2">
+                              <form className="flex flex-wrap items-center gap-3" onSubmit={(event) => {
+                                event.preventDefault();
+                                const reason = String(new FormData(event.currentTarget).get("reason") ?? "");
+                                update.mutate(confirm.action === "cancel"
+                                  ? { id: meeting.id, action: "cancel", reason }
+                                  : { id: meeting.id, action: "delete" });
+                              }}>
+                                {confirm.action === "cancel" ? (
+                                  <label className="grid gap-1 text-sm">Reason
+                                    <input name="reason" className="rounded border border-rule bg-paper px-2 py-1" />
+                                  </label>
+                                ) : <p className="text-sm">Delete this meeting and all its agenda, assignments, and notes?</p>}
+                                <button className="rounded bg-danger px-3 py-1.5 text-xs font-medium text-paper hover:opacity-90" disabled={update.isPending}>
+                                  {confirm.action === "cancel" ? "Confirm cancellation" : "Permanently delete"}
+                                </button>
+                                <button className="text-xs underline" type="button" disabled={update.isPending} onClick={() => setConfirm(null)}>Go back</button>
+                              </form>
+                              {update.variables?.id === meeting.id && (update.isError || update.data?.error) &&
+                                <p role="alert" className="mt-1 text-sm text-danger">{update.data?.error ?? "Could not update the meeting."}</p>}
+                            </td>
+                          </tr>
                         )}
-                        <button className="text-danger underline" disabled={update.isPending}
-                          onClick={() => { update.reset(); setConfirm({ id: meeting.id, action: "delete" }); }}>Delete meeting</button>
-                      </div>
-                    )}
-                  </div>
-                  {confirm?.id === meeting.id && (
-                    <form className="flex flex-wrap items-center gap-3" onSubmit={(event) => {
-                      event.preventDefault();
-                      const reason = String(new FormData(event.currentTarget).get("reason") ?? "");
-                      update.mutate(confirm.action === "cancel"
-                        ? { id: meeting.id, action: "cancel", reason }
-                        : { id: meeting.id, action: "delete" });
-                    }}>
-                      {confirm.action === "cancel" ? (
-                        <label className="grid gap-1">Reason <input name="reason" className="rounded border border-rule bg-paper px-2 py-1" /></label>
-                      ) : <p>Delete this meeting and all its agenda, assignments, and notes?</p>}
-                      <button className="text-danger underline" disabled={update.isPending}>
-                        {confirm.action === "cancel" ? "Confirm cancellation" : "Permanently delete"}
-                      </button>
-                      <button className="underline" type="button" disabled={update.isPending} onClick={() => setConfirm(null)}>Go back</button>
-                    </form>
-                  )}
-                  {update.variables?.id === meeting.id && (update.isError || update.data?.error) &&
-                    <p role="alert">{update.data?.error ?? "Could not update the meeting."}</p>}
-                </li>
-              ))}
-            </ul>
+                      </Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           )}
         </>
       )}

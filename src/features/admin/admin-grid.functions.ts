@@ -9,6 +9,16 @@ import { createSessionClient } from "@/src/supabase.server";
 
 const hiddenTables = new Set(["admin_select_options", "meeting_element_notes", "speaker_prayer_history_import", "youth_class_teachers", "ward_events"]);
 
+// "Person callings" (/admin/person-callings, "Assign Callings" pre-migration)
+// stays hidden from this index -- the user's own explicit request
+// (2026-11-28, "we can hide the following features for now... Assign
+// Callings"). Hiding the link doesn't touch access: the page and its
+// write action are both still reachable and fully functional for
+// anyone who already has the URL -- `peopleAdminTools` itself (the
+// authorization source of truth in people-admin.functions.ts) is
+// untouched, only this index's own display list is filtered.
+const HIDDEN_PEOPLE_TOOL_IDS = new Set(["callings"]);
+
 async function adminSession() {
   setResponseHeader("Cache-Control", "private, no-store");
   const supabase = createSessionClient();
@@ -21,7 +31,13 @@ export const getAdminTableIndex = createServerFn({ method: "GET" }).handler(asyn
   const tables = Object.values(ADMIN_TABLES).filter(({ table, requiredFeature }) =>
     !hiddenTables.has(table) && hasFeature(profile, requiredFeature as Feature),
   ).map(({ table, label }) => ({ table, label }));
-  return { status: "ready", tables, canEditTemplates: hasFeature(profile, "meeting_templates_admin"), callingGrantTools: hasFeature(profile, "table_admin_callings") ? callingGrantTools : [], peopleTools: peopleAdminTools.filter(({ feature }) => hasFeature(profile, feature)) } as const;
+  return {
+    status: "ready",
+    tables,
+    canEditTemplates: hasFeature(profile, "meeting_templates_admin"),
+    callingGrantTools: hasFeature(profile, "table_admin_callings") ? callingGrantTools : [],
+    peopleTools: peopleAdminTools.filter(({ id, feature }) => !HIDDEN_PEOPLE_TOOL_IDS.has(id) && hasFeature(profile, feature)),
+  } as const;
 });
 
 export type AdminGridRequest = { table: string; workspace: "admin" | "announcements" | "music" };
