@@ -19,7 +19,7 @@ function YouthActivityIndex() {
 
   return (
     <section className="grid gap-4">
-      <h1 className="font-display text-3xl">Youth activities</h1>
+      <h1 className="font-display text-display-l">Youth activities</h1>
       {data.status !== "ready" ? <p>An admin needs to verify your account before you can see youth activities.</p> : (
         <ul className="grid gap-2">
           <YouthActivityLinks readonly={search.readonly} />

@@ -32,7 +32,7 @@ function CallingPlanning() {
   const { data } = useSuspenseQuery(callingPlanningOptionsQuery);
   return (
     <section className="grid gap-4">
-      <h1 className="font-display text-3xl">Calling planning</h1>
+      <h1 className="font-display text-display-l">Calling planning</h1>
       {data.status === "ready" ? <CallingGrid key={calling ?? "all"} options={data} calling={calling} />
         : <p>Your account doesn’t have access to manage calling planning.</p>}
     </section>

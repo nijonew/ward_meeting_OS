@@ -19,7 +19,7 @@ function Calling() {
       <Link to="/callings" className="underline">Callings</Link>
       {data.status !== "ready" ? <p>Your account doesn’t have access to manage callings.</p> : data.calling ? (
         <div className="rounded border border-rule bg-surface p-6">
-          <h1 className="font-display text-3xl">{data.calling.name}</h1>
+          <h1 className="font-display text-display-l">{data.calling.name}</h1>
           <p className="text-ink-muted">Current holder: {data.calling.current_holder_name ?? "Vacant"}</p>
           {data.canPlanCallings && <Link to="/calling-planning" search={{ calling: id }} className="underline">View calling changes</Link>}
         </div>

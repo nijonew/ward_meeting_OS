@@ -30,7 +30,7 @@ export function YouthActivitiesPage({ view, readOnly }: { view: ActivityView; re
   return (
     <section className="grid gap-4">
       <Link to="/youth-activities" search={{ readonly: readOnly ? 1 : undefined }} className="w-fit underline">Youth activities</Link>
-      <h1 className="font-display text-3xl">{page.title}</h1>
+      <h1 className="font-display text-display-l">{page.title}</h1>
       {data.status !== "ready" ? <p>An admin needs to verify your account before you can see youth activities.</p> : (
         <>
           {data.canManage && <AddActivityForm groupName={page.group} add={(form) => change("add", form)} />}

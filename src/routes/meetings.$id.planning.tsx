@@ -166,7 +166,7 @@ function PlanningPage() {
   }
   if (data.status === "archived") return (
     <section className="flex flex-col gap-3">
-      <h1 className="font-display text-3xl">Archived meeting</h1>
+      <h1 className="font-display text-display-l">Archived meeting</h1>
       {data.isSacrament && <Link to="/meetings/$id/public" params={{ id }} className="underline">Public program</Link>}
     </section>
   );
@@ -175,7 +175,7 @@ function PlanningPage() {
   return (
     <section className="flex flex-col gap-5">
       <div>
-        <h1 className="font-display text-3xl">{data.meeting.title}</h1>
+        <h1 className="font-display text-display-l">{data.meeting.title}</h1>
         <p className="text-sm text-ink-muted">{formatAnnouncementDate(data.meeting.date)}{data.meeting.cancelled && " · Cancelled"}</p>
       </div>
       <nav className="flex gap-4 text-sm underline" aria-label="Meeting views">

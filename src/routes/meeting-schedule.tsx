@@ -43,7 +43,7 @@ function MeetingSchedule() {
   return (
     <section className="grid gap-4">
       <Link to="/dashboard" search={{ type: undefined, readonly: undefined, past: undefined }} className="w-fit underline">Meetings</Link>
-      <h1 className="font-display text-3xl">Meeting schedule</h1>
+      <h1 className="font-display text-display-l">Meeting schedule</h1>
       {data.status !== "ready" ? <p>You can’t manage the meeting schedule with this account.</p> : (
         <fieldset disabled={change.isPending || generate.isPending} className="grid gap-4">
           <RulesManager rules={data.rules} meetingTypes={data.meetingTypes}

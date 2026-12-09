@@ -49,7 +49,7 @@ function Rotations() {
   return (
     <section className="grid gap-5">
       <Link to="/meeting-planning" className="underline">Meeting planning</Link>
-      <h1 className="font-display text-3xl">Assignment rotations</h1>
+      <h1 className="font-display text-display-l">Assignment rotations</h1>
       {data.status === "ready" ? (
         <>
           <nav aria-label="Meeting type" className="flex flex-wrap gap-2">
@@ -252,7 +252,7 @@ function RotationCard({ rotation, callings }: { rotation: RotationRow; callings:
   return (
     <article className="grid gap-3 rounded border border-rule bg-surface p-4">
       <div>
-        <h3 className="font-display text-lg">{labelFor(rotation.element_key)}</h3>
+        <h3 className="font-display text-display-m">{labelFor(rotation.element_key)}</h3>
         <p className="text-sm text-ink-muted">{rotation.meeting_type_name}</p>
       </div>
       {nextUp && <p className="text-sm">Next up: {nextUp.display_label}</p>}

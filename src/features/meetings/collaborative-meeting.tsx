@@ -124,7 +124,7 @@ export function CollaborativeMeeting({ id, planning = false }: { id: string; pla
   if (data.status === "sacrament-archive") return (
     <section className="grid gap-4">
       <header>
-        <h1 className="font-display text-3xl">{data.script.meetingTitle}</h1>
+        <h1 className="font-display text-display-l">{data.script.meetingTitle}</h1>
         <p>{formatAnnouncementDate(data.script.meetingDate)}. {data.cancelled ? "Cancelled" : "Archived"}</p>
       </header>
       <ConductingRowList rows={data.script.rows} />
@@ -140,7 +140,7 @@ export function CollaborativeMeeting({ id, planning = false }: { id: string; pla
   return (
     <section className="flex flex-col gap-6">
       <div>
-        <h1 className="font-display text-3xl">{meeting.title}</h1>
+        <h1 className="font-display text-display-l">{meeting.title}</h1>
         {planning && data.canPlan && meeting.stage !== "archived" && <Link to="/meetings/$id/template" params={{ id }} className="w-fit underline">Edit agenda elements</Link>}
         <p>{formatAnnouncementDate(meeting.date)}{meeting.cancelled && " · Cancelled"}</p>
       </div>

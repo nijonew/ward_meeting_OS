@@ -21,7 +21,7 @@ function YouthRotations() {
   return (
     <section className="grid gap-4">
       <Link to="/youth-activities/manage" className="w-fit underline">Manage youth activities</Link>
-      <h1 className="font-display text-3xl">Combined activity rotations</h1>
+      <h1 className="font-display text-display-l">Combined activity rotations</h1>
       {data.status !== "rotations" ? <p>Your account doesn’t have access to manage youth activity rotations.</p> : (
         <fieldset disabled={mutation.isPending} className="grid gap-4">
           <WeeklyActivityTypesForm {...data.weekly} save={(form) => submit("weekly", form)} />

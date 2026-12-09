@@ -21,7 +21,7 @@ function MeetingAgendaElements() {
   return (
     <section className="grid gap-4">
       <Link to="/meetings/$id/planning" params={params} className="underline">Meeting planning</Link>
-      <h1 className="font-display text-3xl">Agenda elements</h1>
+      <h1 className="font-display text-display-l">Agenda elements</h1>
       {data.status !== "ready" ? <p>You don’t have access to edit this agenda.</p> : (
         <>
           <p>{data.meeting.title}, {formatAnnouncementDate(data.meeting.date)}</p>

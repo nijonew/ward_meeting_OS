@@ -37,7 +37,7 @@ function AgendaSubmission() {
   const count = save.data?.meetingIds?.length ?? 0;
   return (
     <section className="grid gap-4">
-      <h1 className="font-display text-3xl">Submit an agenda item</h1>
+      <h1 className="font-display text-display-l">Submit an agenda item</h1>
       {data.status !== "ready" || !data.options.length ? <p>None of the meetings you attend accept agenda items here.</p> : (
         <form className="grid max-w-lg gap-3" onSubmit={(event) => {
           event.preventDefault();

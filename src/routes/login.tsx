@@ -36,7 +36,7 @@ function Login() {
 
   return (
     <section className="mx-auto w-full max-w-sm">
-      <h1 className="font-display text-3xl">Sign in</h1>
+      <h1 className="font-display text-display-l">Sign in</h1>
       {search.error && <p role="alert" className="mt-4 text-danger">This link is invalid or expired. Request a new one below.</p>}
       <form action={(form) => login.mutate(form)} className="mt-6 flex flex-col gap-3">
         <label className="flex flex-col gap-1">

@@ -34,11 +34,11 @@ export function Tile({ title, to, search, params, comingSoon, disabledLabel }: T
         isDisabled ? "border-rule/60" : "border-rule bg-surface hover:border-rule-strong",
       ].join(" ")}
     >
-      <span className={["font-display text-lg", isDisabled ? "text-ink/40" : "text-ink"].join(" ")}>
+      <span className={["font-display text-display-m", isDisabled ? "text-ink/40" : "text-ink"].join(" ")}>
         {title}
       </span>
       {isDisabled && (
-        <span className="mt-2 font-body text-[10px] uppercase tracking-wider text-ink-muted/70">
+        <span className="mt-2 font-body text-mono-label uppercase text-ink-muted/70">
           {disabledLabel ?? "Coming soon"}
         </span>
       )}
@@ -64,4 +64,4 @@ export function TileGrid({ children }: { children: ReactNode }) {
 
 /** Section heading style shared by every tile grid section (home page,
  *  nav drawer) -- body face, uppercase, tracked. */
-export const sectionLabelClass = "font-body text-xs uppercase tracking-wider text-ink-muted";
+export const sectionLabelClass = "font-body text-mono-label uppercase text-ink-muted";

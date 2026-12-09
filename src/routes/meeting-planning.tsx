@@ -14,7 +14,7 @@ function MeetingPlanning() {
   const { data } = useSuspenseQuery(meetingToolsQuery);
   return (
     <section className="grid gap-4">
-      <h1 className="font-display text-3xl">Meeting planning</h1>
+      <h1 className="font-display text-display-l">Meeting planning</h1>
       {data.status === "ready" && data.tools.length ? (
         <ul className="grid gap-2">
           {data.tools.map(({ to, label }) => (

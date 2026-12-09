@@ -15,7 +15,7 @@ function HistoryIndex() {
   const { data: status } = useSuspenseQuery(historyAccessQuery);
   return (
     <section className="grid gap-4">
-      <h1 className="font-display text-3xl">Speaker and prayer history</h1>
+      <h1 className="font-display text-display-l">Speaker and prayer history</h1>
       {status !== "ready" ? <p>Your account doesn’t have access to assignment history.</p> : (
         <ul className="grid gap-2">
           {Object.entries(categories).map(([category, { title }]) => (

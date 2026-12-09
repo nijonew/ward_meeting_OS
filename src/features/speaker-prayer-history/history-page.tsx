@@ -46,7 +46,7 @@ export function AssignmentHistory({ section }: { section: keyof typeof categorie
   return (
     <section className="grid gap-4">
       <Link to="/speaker-prayer-history" className="w-fit underline">Speaker and prayer history</Link>
-      <h1 className="font-display text-3xl">{category.title}</h1>
+      <h1 className="font-display text-display-l">{category.title}</h1>
       {data.status !== "ready" ? <p>Your account doesn’t have access to assignment history.</p>
         : (
           <>

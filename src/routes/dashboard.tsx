@@ -87,7 +87,7 @@ function MeetingDashboard() {
 
   return (
     <section className="grid gap-4">
-      <h1 className="font-display text-3xl">{dashboardTitle(search)}</h1>
+      <h1 className="font-display text-display-l">{dashboardTitle(search)}</h1>
       {data.status === "signed-out" ? (
         <Link to="/login" search={{ next: href }} className="w-fit underline">Sign in to see meetings</Link>
       ) : (

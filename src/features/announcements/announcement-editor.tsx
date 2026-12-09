@@ -24,7 +24,7 @@ export function AnnouncementEditor({ id }: { id?: string }) {
   return (
     <section className="grid gap-3">
       <Link to={id ? "/announcements" : "/announcements/public"} className="w-fit underline">Announcements</Link>
-      <h1 className="font-display text-3xl">{id ? "Edit announcement" : "Submit announcement"}</h1>
+      <h1 className="font-display text-display-l">{id ? "Edit announcement" : "Submit announcement"}</h1>
       {data.status === "ready" ? (
         <AnnouncementForm initial={data.announcement ?? undefined} mode={id ? "edit" : "create"}
           pending={update.isPending} onSubmit={async (form) => {

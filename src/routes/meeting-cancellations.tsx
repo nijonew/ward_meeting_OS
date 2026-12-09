@@ -37,7 +37,7 @@ function MeetingCancellations() {
   return (
     <section className="grid gap-4">
       <Link to="/dashboard" search={{ type: undefined, readonly: undefined, past: undefined }} className="w-fit underline">Meetings</Link>
-      <h1 className="font-display text-3xl">Meeting cancellations</h1>
+      <h1 className="font-display text-display-l">Meeting cancellations</h1>
       {data.status !== "ready" ? <p>You can’t manage cancellation windows with this account.</p> : (
         <>
           <form className="rounded border border-rule bg-surface p-4" onSubmit={(event) => {

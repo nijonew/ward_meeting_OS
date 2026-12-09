@@ -14,7 +14,7 @@ export function AccountForm({ title, submitLabel, success, submit, children }: A
   const error = mutation.data?.error ?? (mutation.isError ? "Could not submit the form. Try again." : undefined);
   return (
     <section className="mx-auto w-full max-w-sm">
-      <h1 className="font-display text-3xl">{title}</h1>
+      <h1 className="font-display text-display-l">{title}</h1>
       {mutation.data?.success ? (
         <p role="status" className="mt-4">{success}</p>
       ) : (

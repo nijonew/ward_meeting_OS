@@ -63,7 +63,7 @@ function WardEvents() {
   return (
     <section className="grid gap-4">
       <Link to="/events" search={{ view: "ward" }} className="w-fit underline">Scheduled events</Link>
-      <h1 className="font-display text-3xl">Ward events</h1>
+      <h1 className="font-display text-display-l">Ward events</h1>
       {!data.events.length ? <p>Nothing scheduled yet.</p> : (
         <ul className="grid gap-2">
           {data.events.map((event) => (

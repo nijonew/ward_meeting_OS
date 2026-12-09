@@ -56,7 +56,7 @@ export function AdminGrid({ table, workspace }: AdminGridRequest) {
       )}
       {data.status === "ready" ? (
         <>
-          <h1 className="font-display text-3xl">{workspace === "music" ? "Sacrament meeting music planning" : data.label}</h1>
+          <h1 className="font-display text-display-l">{workspace === "music" ? "Sacrament meeting music planning" : data.label}</h1>
           <AdminTableEditor key={`${workspace}:${table}`} table={table} cacheScope={workspace} userId={data.userId}
             columns={data.columns} fkOptions={data.fkOptions} rows={data.grid.rows}
             scopedFkOptions={data.grid.scopedFkOptions} reverseLookupValues={data.grid.reverseLookupValues}

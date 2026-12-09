@@ -48,7 +48,7 @@ function ClassActivities() {
     <section className="grid gap-4">
       {className ? <Link to="/youth-activities/manage/classes" search={{ class: undefined, through: search.through }} className="w-fit underline">Class activities</Link>
         : <Link to="/youth-activities/manage" className="w-fit underline">Manage youth activities</Link>}
-      <h1 className="font-display text-3xl">{className ?? "Class activities"}</h1>
+      <h1 className="font-display text-display-l">{className ?? "Class activities"}</h1>
       {data.status === "index" ? (
         <ul className="grid gap-3">
           {ACTIVITY_CLASSES.map((name) => (

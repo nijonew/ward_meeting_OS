@@ -32,6 +32,55 @@
   --font-display: var(--font-display-face), ui-sans-serif, system-ui, sans-serif;
   --font-body: var(--font-body-face), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+
+  /*
+   * Type scale, straight from design.md's "Type (display / body /
+   * utility)" table -- size, line-height and weight travel together in
+   * one token, so a heading can't drift to the wrong weight the way
+   * every `<h1>` in the app had (all 41 were `font-display` + the old
+   * `text-3xl`: 30px at weight 400, where the spec says 24px at 700 -- and weight
+   * 400 isn't even a loaded Space Grotesk face, only 600/700 are, so
+   * they silently rendered at 600).
+   *
+   * These set font-size/line-height/weight only. Pair them with
+   * `font-display`, `font-body` or `font-mono` for the face -- the
+   * scale says how big, the face token says which family.
+   *
+   * Known gap, deliberately not papered over: design.md defines three
+   * display steps (xl/l/m) but the app uses four real levels -- page
+   * title, section `<h2>` (26 of them at 20px), and card/`<h3>` title.
+   * There is no spec token for that section level, so those 26 keep
+   * `text-xl` until design.md gains a step for it. Don't invent one
+   * here; theme.css follows design.md, not the other way round.
+   */
+  --text-display-xl: 2.25rem;
+  --text-display-xl--line-height: 1.15;
+  --text-display-xl--font-weight: 700;
+
+  --text-display-l: 1.5rem;
+  --text-display-l--line-height: 1.25;
+  --text-display-l--font-weight: 700;
+
+  --text-display-m: 1.125rem;
+  --text-display-m--line-height: 1.3;
+  --text-display-m--font-weight: 600;
+
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.6;
+  --text-body--font-weight: 400;
+
+  --text-caption: 0.8125rem;
+  --text-caption--line-height: 1.5;
+  --text-caption--font-weight: 400;
+
+  /* Uppercase and the mono face are applied at the call site
+     (`uppercase font-mono`), since design.md reserves JetBrains Mono
+     for real data -- a decorative label uses this size and tracking in
+     the body face instead. */
+  --text-mono-label: 0.6875rem;
+  --text-mono-label--line-height: 1.4;
+  --text-mono-label--font-weight: 500;
+  --text-mono-label--letter-spacing: 0.06em;
 }
 
 /*

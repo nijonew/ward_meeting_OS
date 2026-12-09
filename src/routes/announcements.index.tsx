@@ -54,7 +54,7 @@ function AnnouncementsInbox() {
 
   return (
     <section className="grid gap-4">
-      <h1 className="font-display text-3xl">Manage announcements</h1>
+      <h1 className="font-display text-display-l">Manage announcements</h1>
       <Link to="/announcements/public" className="w-fit underline">Public announcements</Link>
       {data.status !== "ready" ? <p>Your account doesn’t have access to manage announcements.</p> : (
         <>

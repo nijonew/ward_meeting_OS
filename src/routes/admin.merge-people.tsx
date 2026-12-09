@@ -59,7 +59,7 @@ function PersonDetail({ label, person }: { label: string; person: PersonMergeDet
   ];
   return (
     <section className="rounded border border-rule bg-surface p-4">
-      <h2 className="font-display text-lg">{label} {person.name}</h2>
+      <h2 className="font-display text-display-m">{label} {person.name}</h2>
       <dl className="mt-2 grid grid-cols-2 gap-1 text-sm">
         {fields.map(([name, value]) => (
           <div key={name} className="contents"><dt>{name}</dt><dd>{value ?? "Unset"}</dd></div>

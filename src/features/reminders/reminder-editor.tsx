@@ -43,7 +43,7 @@ function ReminderEditorScreen({ id }: { id?: string }) {
   return (
     <section className="grid gap-3">
       <Link to="/reminders" className="w-fit underline">My reminders</Link>
-      <h1 className="font-display text-3xl">{id ? "Edit reminder" : "Add reminder"}</h1>
+      <h1 className="font-display text-display-l">{id ? "Edit reminder" : "Add reminder"}</h1>
       {data.status === "ready" ? (
         <ReminderForm key={initial?.revision ?? "new"} mode={id ? "edit" : "create"} callings={data.callings} initial={initial ?? undefined}
           pending={save.isPending || reloading} onSubmit={async (form) => {

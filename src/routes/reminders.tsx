@@ -45,7 +45,7 @@ function Reminders() {
 
   return (
     <section className="grid gap-4">
-      <h1 className="font-display text-3xl">My reminders</h1>
+      <h1 className="font-display text-display-l">My reminders</h1>
       {data.status !== "ready" ? <p>An admin needs to verify your account before you can use reminders.</p> : (
         <>
           <Link to="/submit/reminder" className="w-fit underline">Add reminder</Link>

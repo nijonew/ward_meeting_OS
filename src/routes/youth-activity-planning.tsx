@@ -16,7 +16,7 @@ function YouthActivityPlanning() {
   const { data } = useSuspenseQuery(youthActivityAccessQuery);
   return (
     <section className="grid gap-4">
-      <h1 className="font-display text-3xl">Youth activity planning</h1>
+      <h1 className="font-display text-display-l">Youth activity planning</h1>
       {data.status === "ready" ? (
         <ul className="grid gap-2">
           <YouthActivityLinks />

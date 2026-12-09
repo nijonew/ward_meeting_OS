@@ -70,7 +70,7 @@ export function TeachingPage({ mode, search }: { mode: TeachingPageMode; search:
       {mode === "youth-edit" && search.class && (
         <Link to="/youth-teaching-planning" search={{ through: search.through, class: undefined }} className="w-fit underline">{title[mode]}</Link>
       )}
-      <h1 className="font-display text-3xl">{mode === "youth-edit" && search.class ? search.class : title[mode]}</h1>
+      <h1 className="font-display text-display-l">{mode === "youth-edit" && search.class ? search.class : title[mode]}</h1>
       {!editing && data.status === "ready" && data.canEdit && (
         <Link to={youth ? "/youth-teaching-planning" : "/adult-teaching-planning"}
           search={{ through: search.through, class: undefined }} className="w-fit underline">Plan lessons</Link>

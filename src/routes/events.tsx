@@ -22,7 +22,7 @@ function ScheduledEvents() {
   const filters = data.verified ? ["both", "youth", "ward"] as const : ["ward"] as const;
   return (
     <section className="grid gap-4">
-      <h1 className="font-display text-3xl">Scheduled events</h1>
+      <h1 className="font-display text-display-l">Scheduled events</h1>
       {filters.length > 1 && (
         <nav aria-label="Event type" className="flex gap-4">
           {filters.map((view) => <Link key={view} to="/events" search={{ view }}

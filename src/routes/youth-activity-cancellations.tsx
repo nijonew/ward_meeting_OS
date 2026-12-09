@@ -31,7 +31,7 @@ function YouthCancellations() {
   return (
     <section className="grid gap-4">
       <Link to="/youth-activities/manage" className="w-fit underline">Manage youth activities</Link>
-      <h1 className="font-display text-3xl">Youth activity cancellations</h1>
+      <h1 className="font-display text-display-l">Youth activity cancellations</h1>
       {data.status !== "ready" ? <p>Your account doesn’t have access to manage activity cancellations.</p> : (
         <>
           <form className="rounded border border-rule bg-surface p-4" onSubmit={(event) => {

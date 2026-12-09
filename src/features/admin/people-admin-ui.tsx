@@ -9,7 +9,7 @@ export function PeopleAdminPage({ title, children }: { title: string; children: 
   return (
     <section className="grid gap-4">
       <Link className="underline" to="/admin">Table admin</Link>
-      <h1 className="font-display text-3xl">{title}</h1>
+      <h1 className="font-display text-display-l">{title}</h1>
       {children}
     </section>
   );

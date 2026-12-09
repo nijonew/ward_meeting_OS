@@ -20,7 +20,7 @@ function AdminTables() {
   const templates = data.status === "ready" && data.canEditTemplates;
   return (
     <section className="grid gap-4">
-      <h1 className="font-display text-3xl">Table admin</h1>
+      <h1 className="font-display text-display-l">Table admin</h1>
       {tables.length || tools.length || grants.length || templates ? (
         <ul className="grid gap-2 sm:grid-cols-2">
           {templates && <li><Link to="/admin/meeting-templates" search={{ type: undefined, format: undefined }}

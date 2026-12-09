@@ -26,7 +26,7 @@ function MeetingReminderEmail() {
   return (
     <section className="grid gap-4">
       <Link to="/meeting-planning" className="underline">Meeting planning</Link>
-      <h1 className="font-display text-3xl">Meeting reminder email</h1>
+      <h1 className="font-display text-display-l">Meeting reminder email</h1>
       {data.status !== "ready" ? <p>Your account doesn’t have access to this tool.</p> : selected ? (
         <>
           <label className="grid gap-1">

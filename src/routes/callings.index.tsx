@@ -28,7 +28,7 @@ function Callings() {
   });
   return (
     <section className="grid gap-4">
-      <h1 className="font-display text-3xl">Callings</h1>
+      <h1 className="font-display text-display-l">Callings</h1>
       {data.status !== "ready" ? <p>Your account doesn’t have access to manage callings.</p> : (
         <>
           <form className="flex flex-wrap gap-2" onSubmit={(event) => {

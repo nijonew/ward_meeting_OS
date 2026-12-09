@@ -25,7 +25,7 @@ function RabnmPlanning() {
 
   return (
     <section className="grid gap-4">
-      <h1 className="font-display text-3xl">Recognitions and advancements</h1>
+      <h1 className="font-display text-display-l">Recognitions and advancements</h1>
       {data.status !== "ready" ? <p>Your account doesn’t have access to Ward Business planning.</p> : (
         RABNM_PLANNING_TYPES.map(({ value, label }) => (
           <RabnmPlanningCategorySection key={value} type={value} label={label} items={data.pool[value]} people={data.people}

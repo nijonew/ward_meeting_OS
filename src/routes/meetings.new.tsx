@@ -39,7 +39,7 @@ function NewMeeting() {
   return (
     <section className="grid gap-4">
       <Link to="/dashboard" search={{ type: undefined, readonly: undefined, past: undefined }} className="w-fit underline">Meetings</Link>
-      <h1 className="font-display text-3xl">New meeting</h1>
+      <h1 className="font-display text-display-l">New meeting</h1>
       {!types.length ? <p>You can’t create meetings with this account.</p> : (
         <form className="max-w-lg" onSubmit={(event) => {
           event.preventDefault();

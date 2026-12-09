@@ -27,7 +27,7 @@ function ConductingPage() {
   return (
     <section className="flex flex-col gap-5">
       <div>
-        <h1 className="font-display text-3xl">{script.meetingTitle}</h1>
+        <h1 className="font-display text-display-l">{script.meetingTitle}</h1>
         <p className="text-sm text-ink-muted">{formatAnnouncementDate(script.meetingDate)}</p>
       </div>
       <nav className="flex gap-4 text-sm underline" aria-label="Meeting views">
