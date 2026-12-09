@@ -179,7 +179,60 @@ export function hasAnyFeature(profile: SessionProfile | null, features: Feature[
   return features.some((f) => hasFeature(profile, f));
 }
 
-export async function readSessionUser(supabase: SupabaseClient) {
+/**
+ * Per-request memoization only -- never cached across requests, same
+ * as the "computed fresh on every request" rule above. TanStack Start
+ * keeps one `StartEvent` object alive for the whole lifetime of a
+ * single incoming request (every route loader and server function
+ * invoked while handling that one request runs inside the same
+ * AsyncLocalStorage-scoped async context) and discards it once that
+ * request finishes, so keying a WeakMap on that object gives exactly
+ * "once per request, never across requests" with no extra lifecycle
+ * code of our own to manage -- the entry is simply unreachable (and
+ * GC-eligible) the moment the request ends.
+ *
+ * Found necessary 2026-12-10, chasing a `test:start` CI failure that
+ * had been silently failing on every single commit in this project's
+ * history: the root layout's own session check and a page's own data
+ * function (e.g. the home page) each independently call
+ * `readSessionUser`, which previously had no caching at all -- one
+ * incoming request for a signed-in page meant two separate
+ * `profiles`/`people` round trips for the identical answer. `Symbol.for`
+ * (not a private module-local symbol) reaches the exact same global
+ * registry TanStack Start's own request/response helpers
+ * (`setResponseHeader` etc.) already use internally to track the
+ * current request -- there's no public API for attaching arbitrary
+ * per-request data, so this piggybacks on the one well-known key the
+ * framework itself guarantees is shared across every copy of its own
+ * package in the dependency tree. Falls back to no caching at all
+ * (never stale, just not deduped) if that global storage isn't found
+ * for any reason -- e.g. a call from outside a real request context,
+ * such as this app's own offline smoke tests.
+ */
+const START_EVENT_STORAGE = Symbol.for("tanstack-start:event-storage");
+const sessionUserByRequest = new WeakMap<object, Promise<SessionUserResult>>();
+
+function currentStartEvent(): object | null {
+  const storage = (globalThis as Record<symbol, { getStore?: () => unknown } | undefined>)[START_EVENT_STORAGE];
+  const store = storage?.getStore?.();
+  return store && typeof store === "object" ? store : null;
+}
+
+type SessionUserResult = Awaited<ReturnType<typeof computeSessionUser>>;
+
+export function readSessionUser(supabase: SupabaseClient): Promise<SessionUserResult> {
+  const event = currentStartEvent();
+  if (!event) return computeSessionUser(supabase);
+
+  const cached = sessionUserByRequest.get(event);
+  if (cached) return cached;
+
+  const result = computeSessionUser(supabase);
+  sessionUserByRequest.set(event, result);
+  return result;
+}
+
+async function computeSessionUser(supabase: SupabaseClient) {
   const {
     data: { user },
   } = await supabase.auth.getUser();

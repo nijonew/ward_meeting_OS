@@ -16,12 +16,19 @@ import { isMeetingId } from "./private-meeting.server";
  * combination shows both.
  */
 export const getMeetingShell = createServerFn({ method: "GET" })
-  .validator((id: string) => {
-    if (!isMeetingId(id)) throw new Error("Invalid meeting.");
-    return id;
-  })
+  .validator((id: string) => id)
   .handler(async ({ data: id }) => {
     setResponseHeader("Cache-Control", "private, no-store");
+    // An id that's the wrong shape (e.g. a stray path segment) can't
+    // possibly match a real meeting -- resolved the same way a real,
+    // absent id is, not thrown, so this route's own loader can still
+    // `notFound()` cleanly instead of a thrown validator error
+    // surfacing as an unhandled 500. Querying `meetings` with a
+    // malformed uuid would itself throw at the database layer, so this
+    // check has to happen before the query, not be left for it to
+    // reject naturally.
+    if (!isMeetingId(id)) return { status: "missing" } as const;
+
     const supabase = createSessionClient();
     const [{ profile }, meeting] = await Promise.all([
       readSessionUser(supabase),

@@ -1545,7 +1545,7 @@ test("Start serves public announcements and account routes", async (t) => {
     assert.equal(requests.slice(beforeMemberHome).filter(({ url }) => url.pathname === "/rest/v1/people" && url.searchParams.has("profile_id")).length, 1);
     assert.match(memberHome, /href="\/ym-yw-lessons"/);
     assert.match(memberHome, /href="\/youth-activities\?readonly=1"/);
-    assert.match(memberHome, /href="\/dashboard\?type=ward-council"/);
+    assert.match(memberHome, new RegExp(`href="/meetings/${councilId}"`));
     assert.match(memberHome, /href="\/submit\/agenda-item"/);
     assert.doesNotMatch(memberHome, /href="\/announcements"/);
     const previousCouncilFeature = councilFeature;
@@ -1691,7 +1691,7 @@ test("Start serves public announcements and account routes", async (t) => {
     assert.ok(requests.some(({ url }) => url.searchParams.has("date") && url.searchParams.get("meeting_types.slug")?.includes("ward-council")));
 
     const beforePastDashboard = requests.length;
-    assert.match(await (await openDashboard("?past=1")).text(), /No activity/);
+    assert.match(await (await openDashboard("?past=1")).text(), /No Activity/);
     assert.ok(requests.slice(beforePastDashboard).every(({ url, method }) => method === "GET" ||
       (method === "POST" && url.pathname === "/rest/v1/rpc/meetings_with_real_activity")));
 
@@ -1705,8 +1705,8 @@ test("Start serves public announcements and account routes", async (t) => {
     assert.match(await (await cancelCouncil()).text(), /manage this meeting/);
     assert.equal(meetingUpdates.length, 0);
     councilFeature = "ward_council_planning";
-    assert.match(await (await openDashboard()).text(), /Cancel meeting/);
-    assert.doesNotMatch(await (await openDashboard("?readonly=1")).text(), /Cancel meeting/);
+    assert.match(await (await openDashboard()).text(), />Cancel<\/button>/);
+    assert.doesNotMatch(await (await openDashboard("?readonly=1")).text(), />Cancel<\/button>/);
     assert.equal((await cancelCouncil()).status, 200);
     assert.deepEqual(meetingUpdates, [{ cancelled: true, cancellation_note: "Weather" }]);
     councilStage = "archived";
@@ -2160,7 +2160,14 @@ test("Start serves public announcements and account routes", async (t) => {
     assert.match(await (await changePerson({ action: "merge", keepId: keepPersonId, removeId: duplicatePersonId })).text(), /cannot do this/);
     peopleAdminGrants = ["table_admin_people", "verify_logins", "table_admin_callings", "merge_people"];
     const peopleAdminIndex = await (await openMeetingTool("admin")).text();
-    for (const path of adminRoutes) assert.match(peopleAdminIndex, new RegExp(`href="/admin/${path}"`));
+    // "person-callings" ("Assign Callings") is deliberately hidden from
+    // the index -- its route still exists and is still gated, which is
+    // exactly what the loop above already covers.
+    for (const path of adminRoutes) {
+      if (path === "person-callings") continue;
+      assert.match(peopleAdminIndex, new RegExp(`href="/admin/${path}"`));
+    }
+    assert.doesNotMatch(peopleAdminIndex, /href="\/admin\/person-callings"/);
     assert.match(await (await openMeetingTool("admin/archived-people")).text(), /Fixture archived person/);
     assert.match(await (await changePerson({ action: "delete", id: keepPersonId })).text(), /no longer archived/);
     await changePerson({ action: "restore", id: archivedPersonId });

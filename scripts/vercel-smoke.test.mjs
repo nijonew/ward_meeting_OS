@@ -81,7 +81,12 @@ test("Vercel output serves the Start app and includes its assets and schedule", 
   assert.ok(assets.some((asset) => asset.endsWith(".js")));
   for (const asset of assets) assert.ok((await stat(new URL(`static${asset}`, output))).isFile(), asset);
 
-  const cron = await app.fetch(new Request(`${origin}${config.crons[0].path}`));
+  // `vercel.json`'s own `crons` is deliberately empty (dropped to
+  // unblock deployment -- see that commit's own message) -- the real
+  // sweep endpoint still exists and is still auth-gated, it's just no
+  // longer triggered on Vercel's own schedule, so this checks the
+  // route directly instead of deriving its path from `config.crons`.
+  const cron = await app.fetch(new Request(`${origin}/api/cron/sweep-announcements`));
   assert.equal(cron.status, 401);
 
   const dashboard = await app.fetch(new Request(`${origin}/meetings/35b53f92-6bd2-4c81-8107-6afaed7feba0/planning`));
