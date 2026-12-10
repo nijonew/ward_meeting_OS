@@ -30,7 +30,7 @@ const inputClass = "w-full rounded border border-rule bg-surface px-2 py-2";
  * reverts to the current selection when what was typed matches nobody.
  */
 export function PersonOrGuestField({
-  label, personField, guestField, personValue, guestValue, people, className, required,
+  label, personField, guestField, personValue, guestValue, people, className, required, inline,
 }: {
   label: string;
   personField: string;
@@ -40,6 +40,12 @@ export function PersonOrGuestField({
   guestValue?: string;
   people: PersonOption[];
   className?: string;
+  /** Label beside the control rather than above it. For a row that already
+   *  has its own furniture either side -- a drag handle and a Remove link --
+   *  where stacking pushed the field onto a second line and left the title
+   *  stranded on the handle's row (2026-12-10, the user's own request to put
+   *  the speaker "at the same elevation as the grab handle and item title"). */
+  inline?: boolean;
   /** Goes on the VISIBLE input, never the hidden one -- a hidden input is
    *  excluded from constraint validation entirely, so `required` there
    *  would silently do nothing. Same trick SearchableSelect already uses. */
@@ -87,9 +93,9 @@ export function PersonOrGuestField({
   }
 
   return (
-    <label className={className ?? "flex flex-col gap-1 text-sm"}>
-      {label}
-      <div ref={boxRef} className="relative">
+    <label className={className ?? (inline ? "flex items-center gap-3 text-sm" : "flex flex-col gap-1 text-sm")}>
+      {inline ? <span className="shrink-0">{label}</span> : label}
+      <div ref={boxRef} className={inline ? "relative min-w-0 flex-1" : "relative"}>
         <input type="hidden" name={personField} value={personId} />
         {guestField && <input type="hidden" name={guestField} value={personId ? "" : text.trim()} />}
         <input

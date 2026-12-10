@@ -236,22 +236,33 @@ function PlanningPage() {
   return <ReadyPlanningPage id={id} data={data} />;
 }
 
-function CombinedSaveBar({ save }: { save: ReturnType<typeof useCombinedSave> }) {
+/**
+ * The agenda's save, in the sticky header.
+ *
+ * Render this exactly ONCE per page. It used to be an in-page bar shown
+ * both above and below the agenda, so you could save from either end of
+ * a long page -- harmless when it sat in the flow, but once it paints
+ * into the header both copies landed there and the header showed two
+ * identical "Save All Changes" buttons (reported 2026-12-10). The header
+ * already solves what the second copy was for.
+ *
+ * Safe to portal even though this drives real <form>s: useCombinedSave
+ * calls requestSubmit() on them by id, so the button never relied on
+ * being inside one. The status rides along rather than staying in the
+ * page, since a result shown where the button no longer is would sit
+ * below the fold on a scrolled page -- `error` here is one short string
+ * (the first failing form's message), so it fits.
+ */
+function CombinedSaveAction({ save }: { save: ReturnType<typeof useCombinedSave> }) {
   return (
-    <div className="flex items-center gap-3 border-y border-rule py-3">
-      {/* In the sticky header: the agenda runs well past a screen, so the
-          save was usually scrolled away. Still safe to portal even though
-          this drives real <form>s -- useCombinedSave calls requestSubmit()
-          on them by id, so the button never relied on being inside one. */}
-      <HeaderActions>
-        <button type="button" onClick={save.submit} disabled={save.isPending}
-          className="rounded bg-accent px-4 py-2 font-medium text-paper">
-          {save.isPending ? "Saving…" : "Save All Changes"}
-        </button>
-      </HeaderActions>
-      {save.error && <p role="alert" className="text-sm text-danger">{save.error}</p>}
-      {save.isSuccess && <p role="status" className="text-sm">Saved</p>}
-    </div>
+    <HeaderActions>
+      <button type="button" onClick={save.submit} disabled={save.isPending}
+        className="rounded bg-accent px-4 py-2 font-medium text-paper">
+        {save.isPending ? "Saving…" : "Save All Changes"}
+      </button>
+      {save.error && <p role="alert" className="text-caption text-danger">{save.error}</p>}
+      {save.isSuccess && !save.error && <p role="status" className="text-caption text-success">Saved</p>}
+    </HeaderActions>
   );
 }
 
@@ -277,7 +288,7 @@ function ReadyPlanningPage({ id, data }: { id: string; data: ReadyPlanningData }
         <p className="text-sm text-ink-muted">{formatAnnouncementDate(data.meeting.date)}{data.meeting.cancelled && " · Cancelled"}</p>
       </div>
 
-      <CombinedSaveBar save={save} />
+      <CombinedSaveAction save={save} />
 
       <TemplatePane id={id} format={{
         formId: "format",
@@ -313,7 +324,10 @@ function ReadyPlanningPage({ id, data }: { id: string; data: ReadyPlanningData }
           <PlanningForm key={item.id} id={id} formId={formId} hideActions onStateChange={onStateChange}
             save={(form) => saveMeetingSpeaker({ data: form })}>
             <input type="hidden" name="slot" value={item.itemKey} />
-            <PersonOrGuestField label={item.label} personField="person_id" guestField="guest_name"
+            {/* inline: this row already has a drag handle to its left and a
+                Remove to its right, so stacking the label above the field left
+                the title alone on the handle's row and the field below it. */}
+            <PersonOrGuestField inline label={item.label} personField="person_id" guestField="guest_name"
               personValue={item.personId} guestValue={item.guestName} people={data.people} />
           </PlanningForm>
         ) : item.kind === "musical_number" || item.kind === "intermediate_hymn" ? (
@@ -355,8 +369,6 @@ function ReadyPlanningPage({ id, data }: { id: string; data: ReadyPlanningData }
         </ProgramOrder>
       </section>
       <AgendaSegments id={id} segments={data.agenda.closingSegments} heading="Closing agenda" data={data} save={save} />
-
-      <CombinedSaveBar save={save} />
     </section>
   );
 }
