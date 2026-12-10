@@ -2074,6 +2074,157 @@ avoid confusing the two.
 
 ## Known open items
 
+**A visual-design pass: the type scale made real, the landing page, the
+planning page's fields, one person picker everywhere, and an accent
+header -- 2026-12-09/10.** Started from the user's own open question:
+"I want to improve the look of the app. I want to stay away from
+aesthetic elements that will slow down performance. Are there
+plugins/skills that I should add?" The honest answer was that plugins
+weren't the lever -- `design.md` was already a real, performance-aware
+design system, and most of it simply wasn't implemented. So this was a
+pass of measuring code against design.md rather than inventing a new
+direction, per that file's own standing rule ("If code and this file
+disagree, fix the code").
+
+**What the audit found, measured in a browser against the running app**
+(only the public pages could actually be opened -- see the verification
+note at the end): the landing page used **zero** accent-coloured
+elements against 104 usages app-wide, so the seasonal accent system was
+invisible on the first screen every ward member sees; design.md's
+six-step type scale existed as documentation with **no tokens at all**;
+and `rule-strong` was defined but missing from the four busiest grids.
+Radius was already compliant (243 uses of `rounded` = 4px), shadows
+were only ever on floating overlays (never table rows), and fonts were
+already fine -- only 2 woff2 files download on the landing page despite
+7 weights being declared, because browsers fetch only the faces in use.
+
+- **Type scale tokens** (`src/theme.css`). design.md's steps now exist
+  as real `--text-*` tokens, with size, line-height and weight
+  travelling together so a heading can't drift to the wrong weight.
+  That drift was real: **all 41 page `<h1>`s were `font-display
+  text-3xl`** -- 30px at weight 400 where the spec says 24px at 700 --
+  and weight 400 isn't even a loaded Space Grotesk face (only 600 and
+  700 are imported), so every page title silently rendered at 600.
+  Migrated the levels that map cleanly; `body`/`caption` are defined
+  but **not yet rolled out** across ~1,400 `text-sm`/`text-xs` usages,
+  which is its own pass and the biggest thing still outstanding here.
+- **design.md gained a fourth display step.** Its table had three
+  (xl/l/m) and no size for a section heading, though the Do list below
+  it already called out "a page, or a section" as display-face
+  material. The app has always used four levels, so implementing the
+  three-step table literally would have collapsed section and card
+  titles together and flattened a hierarchy that works. `display-m` is
+  now the section `<h2>` at 1.25rem; the card/tile title is
+  `display-s` at 1.125rem. **Deliberately still off the scale**, each
+  with a comment saying why: the header wordmark (chrome, not a
+  heading) and five small display-face bits at 16px/14px in
+  `components/` whose role has no matching spec step.
+- **Landing page.** Sign in is a primary button per design.md's
+  Components > Buttons; it had been `text-xs uppercase text-ink-muted`,
+  styled identically to the "Sign out" it shares that slot with, so the
+  one action a logged-out visitor has read as a grey label. Disabled
+  tile captions stopped repeating the tile's own name ("Please log in
+  to see Elders Quorum / Relief Society lessons" under a tile of that
+  exact name wrapped to two lines and made its grid row half again as
+  tall); all now read "Sign in to view".
+- **Meeting planning's fields.** The user's report -- "several of the
+  fields are inconsistent in size, causing orphaned buttons and
+  misplaced checkboxes" -- turned out to be **five competing field
+  styles** differing on three axes at once (no background / `bg-paper`
+  / `bg-surface`, and two paddings), where design.md specifies
+  `surface`. All 21 now use one string. Padding settled at `py-2`
+  rather than `py-1` because these sit in `flex items-end` rows beside
+  secondary buttons at `p-2` -- a field at `py-1` stood 8px shorter
+  than its own button. **Secondary buttons were deliberately not swept
+  in**: several share the same class string, but for a button a
+  transparent background is what design.md asks for.
+- **The orphaned button**, root-caused from a screenshot: a `<select>`
+  sizes to its longest `<option>`, and Ward Business's calling pool
+  options read "Release · {person} · {calling}". Without `min-w-0` a
+  flex item won't shrink below its content's min-content width, so the
+  select could never leave the button room and `flex-wrap` pushed it to
+  the next line. Fixed in all six forms with that shape, not just the
+  one that showed it. **The misplaced checkbox** was Stake Business,
+  wrapped in `Field` (`flex flex-col` -- label above a stretched
+  control, right for an input, wrong for a checkbox).
+- **Paired rows**, at the user's request: hymn number + title share a
+  row with the number at `w-24` (measured 96px against a 596px title),
+  chorister + organist sit side by side, and stake business puts its
+  checkbox beside its announcer -- which also became a suggest field
+  offering whoever is already listed under Visiting Authorities, via a
+  new `announcerOptions` on the `stake_business` row
+  (`buildAgendaRows` already received `visitingAuthorities`).
+- **One person picker everywhere** (`PersonOrGuestField`). The user:
+  the pickers "are allowing write ins but not dropping down for
+  selection from ward members." Literally true, and one line --
+  `matches` was only computed when something had been typed, so an
+  untouched field offered nothing and the list could never be browsed.
+  A `typed` flag fixes it. **Caps removed** (20 here, 50 in
+  `SearchableSelect`, now 500) after measuring the user's own stated
+  performance caveat directly in the browser: rendering all 430
+  suggestions takes **9.7ms** and filtering them **0.073ms per
+  keystroke**, and only one dropdown is ever open at a time. Every
+  native person `<select>` in the app was converted. `guestField` is
+  optional, because write-in isn't available everywhere -- without it
+  the field still scrolls and filters but reverts to the current
+  selection rather than letting a typed name vanish at save.
+- **Header.** A 2px accent bottom rule plus the wordmark in `accent`,
+  picked by rendering four variants against the real page: a bare
+  accent rule read as too subtle, and `accent-deep` on the wordmark was
+  invisible (29% lightness against ink's 21%). Rotates with the season
+  like every other use of this token.
+- **Save buttons now render into a slot in the sticky header**
+  (`src/components/HeaderActions.tsx`), via a portal so each page keeps
+  its own button, dirty tracking and pending state exactly where it was
+  written. **The thing to know before adding more of these: a portal
+  does not carry form association.** Three of four drive their save
+  from an `onClick` and moved as-is (Table Admin's shared editor, so
+  ~24 pages; Calling Planning; the meeting agenda, whose combined
+  button already called `requestSubmit()` by id). Assignment Rotations
+  is a real `type="submit"` inside a `<form>` and would have quietly
+  stopped submitting -- that form now has an id and the button a
+  matching `form="assignment-grid"`. Status messages deliberately
+  stayed in place (some are a full sentence and the header has no
+  room), so **a save error from a scrolled-down page is below the
+  fold** -- worth revisiting if it bites.
+
+**Migration `148`** (`bishopric_assignments.guest_name`) came out of
+this: Sacrament Meeting has taken a write-in since migration 064, but
+the other three meeting types write through `bishopric_assignments`,
+which had no such column -- the one place the person fields couldn't
+behave the same. The column was the easy half. These meetings don't go
+through the Sacrament agenda grid at all; they save one field at a time
+through the `save_collaborative_agenda_field` RPC, which rejects text
+for a `person_role` and whose optimistic-concurrency check compares the
+stored person and text against what the client last saw. A guest name
+needed its own parameter on **both** sides of that (`p_guest` to store,
+`p_expected_guest` so a concurrent edit is still caught), so the
+function is replaced rather than amended -- the 6-argument version is
+dropped first, since leaving it would give PostgREST two candidates for
+the same RPC name. Also corrected this file's own `## Current migration
+number` header, which still said 121 against 147 real files on disk.
+
+**Verification, and its limits.** Everything was confirmed by `tsc`,
+`eslint` and `npm run build`. The landing page, login page and header
+were verified in a real browser, including the type-scale tokens probed
+live (`display-l` 24/30/700, `display-m` 20/26/600, `display-s`
+18/23.4/600, `caption` 13/19.5/400, `mono-label` 11/15.4/500 at
+0.66px). **Everything behind a login was not** -- this assistant has no
+session and these pages fire write sweeps against production, so the
+grids, the planning page and all four save buttons were measured by
+rebuilding their rows in the browser against the app's own compiled CSS
+rather than opened. The user confirmed the header, the Ward Business
+row, the announcer dropdown and the save button by hand afterwards.
+
+**One process note worth keeping.** A second session was committing to
+this same checkout throughout (11 commits interleaved with these), and
+twice the two sessions' changes landed in each other's commits -- once
+a `git push` here carried their commit to origin, once their commit
+absorbed class changes made here. Nothing was lost either time, but
+this is exactly the shape of the parallel-session problem this file's
+own migration history already warns about. Separate worktrees would
+fix it.
+
 **New: a YM/YW Weekly Activity Type table, driving Combined Activity
 generation directly -- migration `121`, not yet run, 2026-12-06.**
 The user's own request: "can we add a YM and YW weekly activity type
