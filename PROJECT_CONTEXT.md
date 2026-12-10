@@ -2225,6 +2225,109 @@ this is exactly the shape of the parallel-session problem this file's
 own migration history already warns about. Separate worktrees would
 fix it.
 
+**The same pass, continued and finished 2026-12-10 -- a heading schema,
+the scale completed, a tidy-up, and new typefaces. No migration.**
+Everything above left the type scale half-implemented; this closes it.
+
+**A heading schema, because the app had none.** The user's own report,
+with a screenshot: "the duplication of headings, the varied sizes and
+positions." design.md had a type scale but never said which heading
+*role* each step belonged to, so the same visual level was spelled
+three different ways. design.md gained a `## Headings` section naming
+five roles, plus two findings worth keeping. **A `<legend>` is usually
+not a heading** -- it labels a control group, and most of the app's
+were being set at section size; the test recorded is whether removing
+the surrounding fieldset would leave something that still needs a
+heading, which four of them (Add ward event, Log an assignment, two
+cancellation forms) pass and the rest fail. And **no section heading in
+this app carries a rule of its own** -- the lines that look like
+heading rules are `border-t` on the first content row beneath. Adding
+heading rules would double them, so design.md says do both (with a
+`first:border-t-0` sweep) or neither. Also recorded: don't reach for
+`font-semibold` to make something look like a heading, which is what
+~16 places were doing, landing at 16px -- off the scale entirely,
+between the 20px and 11px steps.
+
+**The scale completed.** `body` and `caption` existed as tokens but
+nothing used them, so running copy still sat on Tailwind defaults.
+281 call sites across 60 files: `text-sm`/`text-base` -> `text-body`
+(15px), `text-xs` -> `text-caption` (13px). `body` itself now carries
+the step, so unclassed text lands on the scale instead of the browser's
+16px. **Direction matters here: design.md says body copy is 15px and
+stays there even inside dense grids, so this makes 14px copy bigger,
+not smaller.** Two things checked before the sweep rather than after,
+both quiet breakages if wrong: these tokens carry a `font-weight`, and
+22 sites pair a size class with an explicit weight -- probed live,
+`text-caption font-medium` renders 13px at 500, so the explicit class
+wins and no button lost its weight; and no variant-prefixed sizes
+(`sm:text-sm`) exist, so a word-boundary replacement was safe.
+
+**A tidy-up, with two corrections to what had been listed as pending.**
+**JetBrains Mono was listed as droppable dead weight and is not** --
+48 `font-mono` usages on grid headers, calendar labels and conducting
+rows. It downloaded on no page this session loaded only because the
+loadable pages are the public ones. Dropping it would have taken the
+mono face off every gated page. **And the `text-[10px]` hardcodes were
+not a handful** -- 63 of them, 41 being the mono-label role spelled out
+by hand; those now use the token, moving from 10px/400 at 0.05em to the
+spec's 11px/500 at 0.06em. The other 22 are genuinely bespoke (9px sort
+carets, 11px calendar cells, inline error spans) and were left alone:
+deliberate micro-sizing in dense views, and resizing them changes
+layout this session could not see. Save status moved into the header
+for Table Admin and Calling Planning, closing the gap the button move
+opened -- a result shown where the button no longer is sits below the
+fold exactly when someone saved from a scrolled position; Calling
+Planning's line is width-capped at 28ch because it can run long.
+theme.css's claim that "Phase 5 replaces this with real Lenis/GSAP
+wiring" is gone: Lenis is scroll hijacking, these grids are driven by
+`useWindowVirtualizer` reading real scroll position, and this project
+has already lost a day to a virtualizer that could not recompute
+because scroll events weren't arriving. design.md's blanket "no shadow"
+gained its one real exception -- a panel floating above the page. The
+audit found eight usages and every one was an overlay, none a card or a
+table row, so the code was right and the rule was out of date.
+
+**New typefaces, migration `148` aside the only user-driven change
+here: Libre Baskerville (display) + Open Sans (body), replacing Space
+Grotesk + Figtree.** One file does it -- `src/styles.css` holds the
+`@fontsource` imports and the three face variables, and nothing else in
+the app names a typeface, so no component changed. Both are SIL Open
+Font License, self-hosted from npm: no CDN, no service, no fetch to
+Google at build or runtime, so no cost. Performance is a real but
+modest increase, measured: counting only faces actually downloaded, the
+landing page goes 36KB -> 57KB and login 48KB -> 77KB, about +60% on
+font bytes, once, then cached -- under 2% of what a first visit already
+pulls against ~1.6MB of client JS.
+
+**The thing to know before anyone reaches for this pairing another
+way:** Google Fonts' own specimen for Libre Baskerville publishes only
+400 and 700. Taken at face value that leaves the scale's two 600 steps
+(section and subsection headings) synthesizing up to 700 and flattening
+the heading hierarchy -- built days earlier -- to size alone. Fontsource
+ships real, distinct 500 and 600 files, confirmed by checking that the
+four weights are four different files of four different sizes rather
+than aliases. **So 600 survives, but only via `@fontsource`.** Only the
+weights the app sets are imported (Libre Baskerville 400 is absent, no
+display step uses it), and all three Open Sans weights were confirmed
+to earn their place before keeping them.
+
+design.md's face table, Do/Don't list and two now-self-contradictory
+rules were updated: "don't add a second display face (no serif...)" was
+always about keeping one display voice, not which voice; and "no
+cream-serif-brass" rules out the combination, not the serif. Also
+recorded that **Libre Baskerville sets wide with a large x-height** --
+drawn for body text at small sizes, so it runs bigger and wider than a
+geometric sans at the same pixel size and long titles wrap sooner. The
+display sizes were deliberately not reduced to compensate.
+
+**Still unverified, and it is the same gap throughout this pass: the
+dense admin grids.** Table Admin, Calling Planning and Youth Activities
+are behind a login this session cannot create, and they are where the
+14px -> 15px body bump and a wider display face would compound. The
+failure mode is wider horizontal scrolling rather than broken layout --
+those tables already scroll and their columns are user-resizable -- but
+it wants a real look.
+
 **New: a YM/YW Weekly Activity Type table, driving Combined Activity
 generation directly -- migration `121`, not yet run, 2026-12-06.**
 The user's own request: "can we add a YM and YW weekly activity type
