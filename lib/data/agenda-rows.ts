@@ -145,6 +145,14 @@ export type AgendaRow =
       announcerField: string;
       hasStakeBusiness: boolean;
       announcerValue: string;
+      /** Whoever is already listed under Visiting Authorities on this
+       *  meeting, by display name -- the announcer is almost always one
+       *  of them (2026-12-09, the user's own request: "selected via
+       *  dropdown of the visiting authorities listed in the earlier
+       *  visiting authority field or by write-in"). Suggestions only:
+       *  `stake_business` is a plain text column, so anything typed is
+       *  kept as-is and a name that isn't on this list is fine. */
+      announcerOptions: string[];
     }
   /** Visiting Authorities: a dynamic number of person-or-guest rows,
    *  one line each, a "+" to add another (2026-10-03, the user's own
@@ -450,6 +458,9 @@ export function buildAgendaRows({
         announcerField: `planning${FIELD_SEPARATOR}stake_business`,
         hasStakeBusiness: planning?.has_stake_business ?? false,
         announcerValue: planning?.stake_business ?? "",
+        announcerOptions: visitingAuthorities
+          .map((v) => v.displayName)
+          .filter((name, i, all) => name && all.indexOf(name) === i),
       });
       continue;
     }

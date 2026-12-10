@@ -2,15 +2,18 @@ import type { ReactNode } from "react";
 import type { AgendaRow } from "@/lib/data/agenda-rows";
 import type { PersonOption } from "@/lib/data/people";
 import { PersonOrGuestField } from "@/components/planning/PersonOrGuestField";
+import { SuggestField } from "@/components/planning/SuggestField";
 
 const inputClass = "w-full rounded border border-rule bg-surface px-2 py-2";
 
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return <label className="flex flex-col gap-1 text-sm">{label}{children}</label>;
+function Field({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
+  return <label className={`flex flex-col gap-1 text-sm ${className ?? ""}`}>{label}{children}</label>;
 }
 
-function TextField({ label, name, value }: { label: string; name: string; value: string }) {
-  return <Field label={label}><input className={inputClass} name={name} defaultValue={value} /></Field>;
+function TextField({ label, name, value, className }: {
+  label: string; name: string; value: string; className?: string;
+}) {
+  return <Field label={label} className={className}><input className={inputClass} name={name} defaultValue={value} /></Field>;
 }
 
 function PersonField({ label, name, value, people }: { label: string; name: string; value: string; people: PersonOption[] }) {
@@ -53,19 +56,31 @@ function AgendaField({ row, people }: { row: AgendaRow; people: PersonOption[] }
         <TextField label="Topic" name={row.topicField} value={row.topicValue} />
       </fieldset>;
     case "music":
+      // Number and title on one line, the number deliberately narrow --
+      // a hymn number is 1-3 digits (plus the Children's Songbook "C"
+      // prefix), so a full-width field for it wasted the row and pushed
+      // the title it belongs with onto a line of its own.
       return <fieldset className="grid gap-2">
         <legend>{row.label}</legend>
-        <TextField label="Hymn number" name={row.numberField} value={row.numberValue} />
-        <TextField label="Title" name={row.titleField} value={row.titleValue} />
+        <div className="flex flex-wrap items-end gap-2">
+          <TextField label="Hymn number" name={row.numberField} value={row.numberValue} className="w-24 shrink-0" />
+          <TextField label="Title" name={row.titleField} value={row.titleValue} className="min-w-0 flex-1" />
+        </div>
         {row.showPerformer && <TextField label="Performer" name={row.performerField} value={row.performerValue} />}
       </fieldset>;
     case "recognize_music":
+      // Chorister and organist are one thought -- who is handling the
+      // music -- so they read better side by side than stacked. Falls
+      // back to stacked below `sm`, where two comboboxes in a row would
+      // each be too narrow to show a name.
       return <fieldset className="grid gap-2">
         <legend>{row.label}</legend>
-        <PersonOrGuestField label="Chorister" personField={row.choristerPersonField} guestField={row.choristerGuestField}
-          personValue={row.choristerValue} guestValue={row.choristerGuestValue} people={row.choristerEligible} />
-        <PersonOrGuestField label="Organist" personField={row.organistPersonField} guestField={row.organistGuestField}
-          personValue={row.organistValue} guestValue={row.organistGuestValue} people={row.organistEligible} />
+        <div className="grid gap-2 sm:grid-cols-2">
+          <PersonOrGuestField label="Chorister" personField={row.choristerPersonField} guestField={row.choristerGuestField}
+            personValue={row.choristerValue} guestValue={row.choristerGuestValue} people={row.choristerEligible} />
+          <PersonOrGuestField label="Organist" personField={row.organistPersonField} guestField={row.organistGuestField}
+            personValue={row.organistValue} guestValue={row.organistGuestValue} people={row.organistEligible} />
+        </div>
       </fieldset>;
     case "stake_business":
       return <fieldset className="grid gap-2">
@@ -77,12 +92,24 @@ function AgendaField({ row, people }: { row: AgendaRow; people: PersonOption[] }
             line under the label. Checkboxes in this app go beside their label
             (`inline-flex items-center gap-2`), and `flex-shrink-0` keeps the
             box at its real 1rem rather than letting a long label squeeze it. */}
-        <label className="inline-flex w-fit items-center gap-2 text-sm">
-          <input type="checkbox" className="h-4 w-4 flex-shrink-0 rounded border-rule"
-            name={row.toggleField} defaultChecked={row.hasStakeBusiness} />
-          Include stake business
-        </label>
-        <TextField label="Announcer" name={row.announcerField} value={row.announcerValue} />
+        <div className="flex flex-wrap items-end gap-3">
+          {/* pb-2 lifts the box off the row's baseline so it lines up with
+              the middle of the announcer input beside it rather than
+              sitting level with that input's bottom edge. */}
+          <label className="inline-flex shrink-0 items-center gap-2 pb-2 text-sm">
+            <input type="checkbox" className="h-4 w-4 flex-shrink-0 rounded border-rule"
+              name={row.toggleField} defaultChecked={row.hasStakeBusiness} />
+            Include stake business
+          </label>
+          {/* Keyed on the saved value: SuggestField seeds React state from
+              `value` once at mount, and these rows are keyed by row.id, which
+              never changes -- so without this the field would keep showing the
+              pre-save text after a save revalidated. Same fix already applied
+              to the speaker/music fields for this exact reason. */}
+          <SuggestField key={row.announcerValue} label="Announcer" name={row.announcerField} value={row.announcerValue}
+            options={row.announcerOptions} className="flex min-w-0 flex-1 flex-col gap-1 text-sm"
+            placeholder="Choose a visiting authority or type a name" />
+        </div>
       </fieldset>;
     default:
       return null;

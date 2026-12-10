@@ -314,16 +314,22 @@ function ReadyPlanningPage({ id, data }: { id: string; data: ReadyPlanningData }
             save={(form) => saveMeetingMusic({ data: form })}>
             <input type="hidden" name="slot" value={item.itemKey} />
             <h3 className="font-semibold">{item.label}</h3>
+            {/* Number and title share a row, the number narrow -- same
+                pairing as the Opening/Sacrament/Closing hymn rows. A
+                musical number has no number field, so its title simply
+                takes the whole row. */}
+            <div className="flex flex-wrap items-end gap-2">
             {item.kind === "intermediate_hymn" && (
-              <label className="flex w-full flex-col gap-1 text-sm">
+              <label className="flex w-24 shrink-0 flex-col gap-1 text-sm">
                 Hymn number
-                <input name="hymn_number" defaultValue={item.hymnNumber} maxLength={32} className="rounded border border-rule bg-surface px-2 py-2" />
+                <input name="hymn_number" defaultValue={item.hymnNumber} maxLength={32} className="w-full rounded border border-rule bg-surface px-2 py-2" />
               </label>
             )}
-            <label className="flex w-full flex-col gap-1 text-sm">
+            <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
               Title
-              <input name="piece_name" defaultValue={item.title} maxLength={200} className="rounded border border-rule bg-surface px-2 py-2" />
+              <input name="piece_name" defaultValue={item.title} maxLength={200} className="w-full rounded border border-rule bg-surface px-2 py-2" />
             </label>
+            </div>
             {item.kind === "musical_number" && (
               <>
                 <label className="flex w-full flex-col gap-1 text-sm">
