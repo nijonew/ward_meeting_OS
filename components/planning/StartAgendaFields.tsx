@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { AgendaRow } from "@/lib/data/agenda-rows";
 import type { PersonOption } from "@/lib/data/people";
+import { PersonOrGuestField } from "@/components/planning/PersonOrGuestField";
 
 const inputClass = "w-full rounded border border-rule bg-surface px-2 py-1";
 
@@ -61,10 +62,10 @@ function AgendaField({ row, people }: { row: AgendaRow; people: PersonOption[] }
     case "recognize_music":
       return <fieldset className="grid gap-2">
         <legend>{row.label}</legend>
-        <PersonField label="Chorister" name={row.choristerPersonField} value={row.choristerValue} people={row.choristerEligible} />
-        <TextField label="Guest chorister" name={row.choristerGuestField} value={row.choristerGuestValue} />
-        <PersonField label="Organist" name={row.organistPersonField} value={row.organistValue} people={row.organistEligible} />
-        <TextField label="Guest organist" name={row.organistGuestField} value={row.organistGuestValue} />
+        <PersonOrGuestField label="Chorister" personField={row.choristerPersonField} guestField={row.choristerGuestField}
+          personValue={row.choristerValue} guestValue={row.choristerGuestValue} people={row.choristerEligible} />
+        <PersonOrGuestField label="Organist" personField={row.organistPersonField} guestField={row.organistGuestField}
+          personValue={row.organistValue} guestValue={row.organistGuestValue} people={row.organistEligible} />
       </fieldset>;
     case "stake_business":
       return <fieldset className="grid gap-2">

@@ -90,28 +90,58 @@ export async function readEligiblePeopleByElementKey(
   );
   for (const [key, options] of fixedResults) result[key] = options;
 
+  // Resolved from `rotation_members.calling_id`, not `eligibility_source`/
+  // `eligibility_calling_names` -- the real, current membership of a
+  // generic rotation (chorister, organist, and any future non-fixed
+  // person_role element) is whatever's actually in `rotation_members`,
+  // maintained directly by the Add/Remove/Sync controls on /rotations and
+  // the same list `resolveRotationMemberIds` (rotation-assignment.ts)
+  // already reads to assign a real person when a rotation is applied or
+  // pushed. `eligibility_source` only ever drives the optional "Sync from
+  // callings" button that recomputes `rotation_members` from a live
+  // calling-based rule -- it was never a second, independent source of
+  // eligibility on its own. Recomputing from it here (as this used to)
+  // meant a chorister/organist dropdown that silently fell back to every
+  // active person the moment a rotation's membership was added by hand
+  // (the normal way, since "manual" rotations are never auto-synced) --
+  // the rotation's own real membership was sitting right there in
+  // `rotation_members`, just never consulted. Resolved exactly the same
+  // way eligibleCallingsByColumn already does for the /rotations grid, so
+  // the two can't show different eligible people for the same role again.
   const remaining = elementKeys.filter((k) => !fixedKeys.includes(k));
   if (remaining.length > 0) {
-    const { data: rotationRows } = await supabase
+    const { data: rotationRows, error } = await supabase
       .from("rotations")
-      .select("element_key, eligibility_source, eligibility_calling_names")
+      .select("element_key, rotation_members(calling_id, callings(current_holder_id, active))")
       .eq("meeting_type_id", meetingTypeId)
       .in("element_key", remaining);
-    const byKey = new Map(
+    if (error) throw new Error("Could not load the role rotations.");
+
+    const membersByKey = new Map(
       (
         (rotationRows ?? []) as {
           element_key: string;
-          eligibility_source: "standing_attendees" | "calling_names" | "manual";
-          eligibility_calling_names: string[] | null;
+          rotation_members:
+            | { calling_id: string | null; callings: { current_holder_id: string | null; active: boolean }[] | { current_holder_id: string | null; active: boolean } | null }[]
+            | null;
         }[]
-      ).map((r) => [r.element_key, r])
+      ).map((r) => [r.element_key, r.rotation_members ?? []])
     );
 
     const remainingResults = await Promise.all(
       remaining.map(async (key) => {
-        const rotation = byKey.get(key);
-        if (!rotation || rotation.eligibility_source === "manual") return [key, null] as const;
-        const ids = await computeEligiblePersonIds(supabase, rotation.eligibility_source, rotation.eligibility_calling_names, meetingTypeId);
+        const members = membersByKey.get(key);
+        if (!members) return [key, null] as const;
+        const ids = Array.from(
+          new Set(
+            members
+              .map((m) => {
+                const calling = Array.isArray(m.callings) ? m.callings[0] : m.callings;
+                return calling?.active ? calling.current_holder_id : null;
+              })
+              .filter((id): id is string => Boolean(id))
+          )
+        );
         return [key, await personOptionsByIds(supabase, ids)] as const;
       })
     );
