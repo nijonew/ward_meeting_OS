@@ -16,16 +16,16 @@ function TextField({ label, name, value, className }: {
   return <Field label={label} className={className}><input className={inputClass} name={name} defaultValue={value} /></Field>;
 }
 
+/**
+ * A person_role slot (presiding, conducting, every prayer). Now the same
+ * scroll-and-filter combobox as everywhere else, instead of a native
+ * <select> -- with no `guestField`, because these write to
+ * `sacrament_assignments`/`bishopric_assignments` through the single
+ * `role::<key>` field name and only the former has a guest_name column.
+ * Write-in here needs a migration; see the note in StartAgendaFields.
+ */
 function PersonField({ label, name, value, people }: { label: string; name: string; value: string; people: PersonOption[] }) {
-  return (
-    <Field label={label}>
-      <select className={inputClass} name={name} defaultValue={value}>
-        <option value="">Choose a person</option>
-        {value && !people.some(({ id }) => id === value) && <option value={value}>Current assignment</option>}
-        {people.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-      </select>
-    </Field>
-  );
+  return <PersonOrGuestField label={label} personField={name} personValue={value} people={people} />;
 }
 
 export function StartAgendaFields({ rows, people }: { rows: AgendaRow[]; people: PersonOption[] }) {
@@ -49,10 +49,14 @@ function AgendaField({ row, people }: { row: AgendaRow; people: PersonOption[] }
         <TextField label="Notes" name={row.textField} value={row.textValue} />
       </fieldset>;
     case "speaker":
+      // One field, not a person picker plus a separate "Guest" box --
+      // sacrament_speakers_* already has guest_name, so picking a member
+      // and writing in a visitor are the same control (2026-12-09, the
+      // user's own request, matching what Chorister/Organist already do).
       return <fieldset className="grid gap-2">
         <legend>{row.label}</legend>
-        <PersonField label="Assigned person" name={row.personField} value={row.personValue} people={people} />
-        <TextField label="Guest" name={row.guestField} value={row.guestValue} />
+        <PersonOrGuestField label="Assigned person" personField={row.personField} guestField={row.guestField}
+          personValue={row.personValue} guestValue={row.guestValue} people={people} />
         <TextField label="Topic" name={row.topicField} value={row.topicValue} />
       </fieldset>;
     case "music":

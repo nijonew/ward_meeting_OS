@@ -336,15 +336,10 @@ function ReadyPlanningPage({ id, data }: { id: string; data: ReadyPlanningData }
                   Performer
                   <input name="performer" defaultValue={item.performer} maxLength={200} className="rounded border border-rule bg-surface px-2 py-2" />
                 </label>
-                <label className="flex w-full flex-col gap-1 text-sm">
-                  Accompanist
-                  <select name="accompanist_id" defaultValue={item.accompanistId} className="rounded border border-rule bg-surface px-2 py-2">
-                    <option value="">Choose a person</option>
-                    {data.people.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
-                    {item.accompanistId && !data.people.some((person) => person.id === item.accompanistId) &&
-                      <option value={item.accompanistId}>Current assignment</option>}
-                  </select>
-                </label>
+                {/* accompanist_id is a plain FK with no guest column, so this
+                    scrolls and filters but takes no write-in. */}
+                <PersonOrGuestField label="Accompanist" personField="accompanist_id"
+                  personValue={item.accompanistId} people={data.people} />
               </>
             )}
           </PlanningForm>

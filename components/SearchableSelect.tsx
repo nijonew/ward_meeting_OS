@@ -1,7 +1,11 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-const MAX_SUGGESTIONS = 50;
+// Raised from 50 on 2026-12-09: with a ~430-person roster a 50-item cap made
+// "scroll to find someone" impossible past the first 50. Rendering all 430
+// measured 9.7ms and filtering them 0.073ms per keystroke, so the cap is only
+// a guard against something pathological now, not a working limit.
+const MAX_SUGGESTIONS = 500;
 
 export interface SearchableSelectOption {
   id: string;

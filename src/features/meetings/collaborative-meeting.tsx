@@ -1,3 +1,4 @@
+import { PersonOrGuestField } from "@/components/planning/PersonOrGuestField";
 import { CollaborativeFields } from "./collaborative-fields";
 import { TemplatePane } from "./template-pane";
 import type { ReactNode } from "react";
@@ -287,12 +288,11 @@ export function CollaborativeMeeting({ id, planning = false }: { id: string; pla
               <label className="grid min-w-0 flex-1 gap-1">Action item
                 <input name="description" required maxLength={2000} className="w-full rounded border border-rule bg-surface px-2 py-2" />
               </label>
-              <label className="grid min-w-0 flex-1 gap-1">Assigned to
-                <select name="assigned_to_id" defaultValue="" className="w-full rounded border border-rule bg-surface px-2 py-2">
-                  <option value="">Unassigned</option>
-                  {data.assignees.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-                </select>
-              </label>
+              {/* assigned_to_id is a plain FK to people (deliberately a single
+                  person, not an organization -- see the 2026-09-08 decision),
+                  so no write-in. */}
+              <PersonOrGuestField label="Assigned to" personField="assigned_to_id" personValue=""
+                people={data.assignees} className="grid min-w-0 flex-1 gap-1" />
               <label className="grid min-w-0 flex-1 gap-1">Due date
                 <input name="due_date" type="date" className="w-full rounded border border-rule bg-surface px-2 py-2" />
               </label>

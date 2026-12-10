@@ -1,3 +1,4 @@
+import { PersonOrGuestField } from "@/components/planning/PersonOrGuestField";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { readCollaborativeFields } from "./collaborative-fields.server";
 import { saveCollaborativeAgendaField } from "./collaborative.functions";
@@ -33,15 +34,12 @@ export function CollaborativeFields({ id, agenda, planning }: {
           }}>
           <fieldset className="grid gap-2">
             <legend className="font-semibold">{label}</legend>
+            {/* No guestField: these write through bishopric_assignments, which
+                has no guest_name column, so this scrolls and filters but can't
+                take a write-in. */}
             {kind !== "free_text" && (
-              <label className="grid gap-1 text-sm">Assigned person
-                <select name="person" defaultValue={personId ?? ""} className="rounded border border-rule bg-surface px-2 py-2">
-                  <option value="">Unassigned</option>
-                  {personId && !agenda.people.some(({ id }) => id === personId) &&
-                    <option value={personId}>{name ?? "Current assignment"}</option>}
-                  {agenda.people.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-                </select>
-              </label>
+              <PersonOrGuestField label="Assigned person" personField="person"
+                personValue={personId ?? ""} people={agenda.people} />
             )}
             {kind !== "person_role" && (
               <label className="grid gap-1 text-sm">Notes

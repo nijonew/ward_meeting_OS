@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { PersonOption } from "@/lib/data/people";
 import type { VisitingAuthorityRow } from "@/lib/data/visiting-authorities";
+import { PersonOrGuestField } from "@/components/planning/PersonOrGuestField";
 import { meetingKey } from "./meeting.queries";
 import { changeSacramentVisitor } from "./planning.functions";
 
@@ -14,7 +15,10 @@ export function VisitingAuthorities({ meetingId, rows, eligible }: {
         <VisitorForm key={`${row.id}:${row.personId}:${row.guestName}`}
           meetingId={meetingId} row={row} eligible={eligible} />
       ))}
-      <VisitorForm meetingId={meetingId} eligible={eligible} />
+      {/* Keyed on the row count: the field holds its value in React state,
+          which `form.reset()` can't clear, so the add row is remounted once
+          an add succeeds and the list grows. */}
+      <VisitorForm key={`add-${rows.length}`} meetingId={meetingId} eligible={eligible} />
     </section>
   );
 }
@@ -31,7 +35,6 @@ function VisitorForm({ meetingId, row, eligible }: {
     onSuccess: () => client.invalidateQueries({ queryKey: meetingKey(meetingId) }),
   });
   const expected = { personId: row?.personId || null, guestName: row?.guestName || null };
-  const trackedPerson = expected.personId && !eligible.some(({ id }) => id === expected.personId);
 
   return (
     <form className="grid gap-2 border-t border-rule pt-3" onSubmit={(event) => {
@@ -47,20 +50,12 @@ function VisitorForm({ meetingId, row, eligible }: {
         onSuccess: () => { if (!row) form.reset(); },
       });
     }}>
-      <div className="grid gap-2 sm:grid-cols-2">
-        <label className="grid gap-1 text-sm">Person
-          <select name="person" defaultValue={expected.personId ?? ""} disabled={change.isPending}
-            className="rounded border border-rule bg-surface px-2 py-2">
-            <option value="">Choose a visiting authority</option>
-            {trackedPerson && <option value={expected.personId ?? ""}>{row?.displayName || "Current visitor"}</option>}
-            {eligible.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-          </select>
-        </label>
-        <label className="grid gap-1 text-sm">Or enter a guest name
-          <input name="guest" defaultValue={expected.guestName ?? ""} maxLength={200} disabled={change.isPending}
-            className="rounded border border-rule bg-surface px-2 py-2" />
-        </label>
-      </div>
+      {/* One field instead of a picker plus a separate "Or enter a guest
+          name" box, matching the speakers and Chorister/Organist. It still
+          submits the same `person`/`guest` field names, so this form's own
+          handler is unchanged. */}
+      <PersonOrGuestField label="Visiting authority" personField="person" guestField="guest"
+        personValue={expected.personId ?? ""} guestValue={expected.guestName ?? ""} people={eligible} />
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" disabled={change.isPending} className="rounded border border-rule p-2">
           {row ? "Save visitor" : "Add visitor"}

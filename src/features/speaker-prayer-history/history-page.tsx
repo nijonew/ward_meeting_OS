@@ -1,3 +1,4 @@
+import { PersonOrGuestField } from "@/components/planning/PersonOrGuestField";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { HistoryListCard, speakerBucket } from "@/components/speaker-prayer-history/HistoryListCard";
@@ -72,12 +73,8 @@ export function AssignmentHistory({ section }: { section: keyof typeof categorie
             }}>
               <fieldset className="flex flex-wrap items-end gap-3" disabled={change.isPending}>
                 <legend className="font-display text-display-m">Log an assignment</legend>
-                <label className="grid gap-1">Person
-                  <select name="person" defaultValue="" required className={fieldClass}>
-                    <option value="">Choose a person</option>
-                    {data.people.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-                  </select>
-                </label>
+                <PersonOrGuestField label="Person" personField="person" personValue=""
+                  people={data.people} required className="grid gap-1" />
                 <label className="grid gap-1">Date <input type="date" name="date" required className={fieldClass} /></label>
                 <label className="grid gap-1">Notes <input name="notes" className={fieldClass} /></label>
                 <button className="rounded bg-accent px-3 py-2 text-paper">Add assignment</button>
