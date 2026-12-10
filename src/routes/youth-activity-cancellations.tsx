@@ -42,7 +42,7 @@ function YouthCancellations() {
             mutation.mutate(input, { onSuccess: (result) => { if (result.success) form.reset(); } });
           }}>
             <fieldset disabled={mutation.isPending} className="grid gap-3">
-              <legend className="font-display text-xl">Add cancellation window</legend>
+              <legend className="font-display text-display-m">Add cancellation window</legend>
               <label className="grid gap-1">Reason <input name="reason" required className={fieldClass} /></label>
               <div className="flex flex-wrap gap-3">
                 <label className="grid gap-1">Start date <input name="start_date" type="date" required className={fieldClass} /></label>

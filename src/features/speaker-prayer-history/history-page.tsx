@@ -71,7 +71,7 @@ export function AssignmentHistory({ section }: { section: keyof typeof categorie
               }, { onSuccess: (result) => { if (result.success) form.reset(); } });
             }}>
               <fieldset className="flex flex-wrap items-end gap-3" disabled={change.isPending}>
-                <legend className="font-display text-xl">Log an assignment</legend>
+                <legend className="font-display text-display-m">Log an assignment</legend>
                 <label className="grid gap-1">Person
                   <select name="person" defaultValue="" required className={fieldClass}>
                     <option value="">Choose a person</option>

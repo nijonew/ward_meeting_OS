@@ -61,7 +61,7 @@ function Rotations() {
           <RotationGrid key={`${type}:${search.through ?? ""}`} search={search} type={type} userId={data.userId} />
           {data.rotations.length > 0 && (
             <section className="grid gap-3">
-              <h2 className="font-display text-xl">Rotation order</h2>
+              <h2 className="font-display text-display-m">Rotation order</h2>
               {[...data.rotations].sort((a, b) => {
                 const rank = (row: RotationRow) => tabs.findIndex(([, label]) => label === row.meeting_type_name);
                 const typeRank = rank(a) - rank(b);
@@ -149,7 +149,7 @@ function AssignmentGrid({ data, type, userId }: { data: GridData; type: MeetingT
           </tr></thead>
           <tbody>
             {data.rows.map((row) => (
-              <tr key={row.meetingId} className="border-t border-rule even:bg-accent-soft">
+              <tr key={row.meetingId} className="border-t border-rule-strong/40 even:bg-accent-soft">
                 <th scope="row" className="p-2 text-left font-normal">{formatAnnouncementDate(row.date)}</th>
                 {data.columns.map(({ key, label, eligibleCallings }) => {
                   const cell = row.cells[key];
@@ -252,7 +252,7 @@ function RotationCard({ rotation, callings }: { rotation: RotationRow; callings:
   return (
     <article className="grid gap-3 rounded border border-rule bg-surface p-4">
       <div>
-        <h3 className="font-display text-display-m">{labelFor(rotation.element_key)}</h3>
+        <h3 className="font-display text-display-s">{labelFor(rotation.element_key)}</h3>
         <p className="text-sm text-ink-muted">{rotation.meeting_type_name}</p>
       </div>
       {nextUp && <p className="text-sm">Next up: {nextUp.display_label}</p>}

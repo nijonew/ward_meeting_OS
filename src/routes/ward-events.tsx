@@ -102,7 +102,7 @@ function WardEvents() {
             void save("add", new FormData(form)).then((result) => { if (result.success) form.reset(); });
           }}>
             <fieldset disabled={change.isPending} className="grid gap-3">
-              <legend className="font-display text-xl">Add ward event</legend>
+              <legend className="font-display text-display-m">Add ward event</legend>
               <label className="grid gap-1">Title <input name="title" className={fieldClass} required /></label>
               <div className="grid grid-cols-2 gap-3">
                 <label className="grid gap-1">Date <input name="event_date" type="date" className={fieldClass} required /></label>

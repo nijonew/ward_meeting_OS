@@ -34,7 +34,7 @@ export function Tile({ title, to, search, params, comingSoon, disabledLabel }: T
         isDisabled ? "border-rule/60" : "border-rule bg-surface hover:border-rule-strong",
       ].join(" ")}
     >
-      <span className={["font-display text-display-m", isDisabled ? "text-ink/40" : "text-ink"].join(" ")}>
+      <span className={["font-display text-display-s", isDisabled ? "text-ink/40" : "text-ink"].join(" ")}>
         {title}
       </span>
       {isDisabled && (

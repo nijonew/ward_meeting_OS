@@ -23,7 +23,7 @@ export function GenerateForm({
 
   return (
     <div className="rounded border border-rule bg-surface p-6">
-      <h2 className="font-display text-xl">{heading}</h2>
+      <h2 className="font-display text-display-m">{heading}</h2>
       <p className="mt-1 text-sm text-ink-muted">
         Creates real {itemLabelPlural} from the active cadence rules above, for any dates that
         don&rsquo;t already have one. Safe to run again later, since existing ones are never

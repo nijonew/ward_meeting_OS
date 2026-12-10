@@ -38,7 +38,7 @@ export function BulkMusicEntry({ people, submit }: {
 
   return (
     <div className="rounded border border-rule bg-surface p-6">
-      <h2 className="font-display text-xl">Bulk Add Music</h2>
+      <h2 className="font-display text-display-m">Bulk Add Music</h2>
       <p className="mt-1 text-xs text-ink-muted">
         Paste rows copied from a spreadsheet: Date, Type, Hymn Number, Piece Name, Performer,
         Group Name, Accompanist. Hymn Number can be left blank with just a Piece Name, or just a

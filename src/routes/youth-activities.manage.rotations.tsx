@@ -27,7 +27,7 @@ function YouthRotations() {
           <WeeklyActivityTypesForm {...data.weekly} save={(form) => submit("weekly", form)} />
           {data.rotations.filter(({ id }) => id).map((rotation) => (
             <section key={rotation.key} className="rounded border border-rule bg-surface p-4">
-              <h2 className="font-display text-xl">{rotation.label}</h2>
+              <h2 className="font-display text-display-m">{rotation.label}</h2>
               <RotationMonthsForm rotationId={rotation.id} months={rotation.months} currentMonth={data.month}
                 eligibleClasses={classesForCombinedGroup(rotation.label) ?? []} save={(form) => submit("rotation", form)} />
             </section>

@@ -921,7 +921,7 @@ export function CallingPlanningTable({
                   data-index={virtualRow.index}
                   ref={virtualizer.measureElement}
                   className={[
-                    "border-t border-rule/60 align-top hover:bg-accent/15",
+                    "border-t border-rule-strong/40 align-top hover:bg-accent/15",
                     striped ? "bg-accent-soft" : "",
                   ].join(" ")}
                 >

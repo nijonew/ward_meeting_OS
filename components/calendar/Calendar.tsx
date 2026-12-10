@@ -54,7 +54,7 @@ export function Calendar({ calendar, items, isVerified, monthLink, itemLink }: C
   return (
     <>
       <section className="mt-4">
-        <h1 className="rise-in font-display text-3xl leading-tight sm:text-4xl">Calendar</h1>
+        <h1 className="rise-in font-display text-display-l">Calendar</h1>
       </section>
 
       <div className="flex items-center justify-between">

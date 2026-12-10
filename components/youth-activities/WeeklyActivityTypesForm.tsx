@@ -19,7 +19,7 @@ export function WeeklyActivityTypesForm({ ym, yw, save }: { ym: WeeklyActivityTy
 
   return (
     <form action={formAction} className="rounded border border-rule bg-surface p-6">
-      <h2 className="font-display text-xl">Weekly Activity Type</h2>
+      <h2 className="font-display text-display-m">Weekly Activity Type</h2>
       <p className="mt-1 text-sm text-ink-muted">
         Which kind of activity each week of the month is, for Young Men and Young Women
         independently -- this is what decides which Combined activity (if any) gets generated

@@ -38,7 +38,7 @@ export function RulesManager({
 
   return (
     <div className="overflow-x-auto rounded border border-rule bg-surface p-6">
-      <h2 className="font-display text-xl">Cadence</h2>
+      <h2 className="font-display text-display-m">Cadence</h2>
 
       {rules.length > 0 && (
         <table className="mt-4 w-full min-w-[640px] text-sm">

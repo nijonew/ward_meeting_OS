@@ -119,7 +119,7 @@ export function RabnmPlanningCategorySection({
 
   return (
     <div className="rounded border border-rule bg-surface p-5">
-      <h2 className="font-display text-lg">{label}</h2>
+      <h2 className="font-display text-display-m">{label}</h2>
 
       {items.length > 0 ? (
         <table className="mt-3 w-full text-sm">

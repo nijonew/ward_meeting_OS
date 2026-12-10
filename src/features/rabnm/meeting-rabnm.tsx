@@ -86,7 +86,7 @@ export function MeetingRabnm({ id }: { id: string }) {
 
   return (
     <section className="grid gap-3">
-      <h2 className="font-display text-xl">Ward Business</h2>
+      <h2 className="font-display text-display-m">Ward Business</h2>
       {data.canEditCallings && (
         <details>
           <summary className="w-fit cursor-pointer underline">Reorder sections</summary>
@@ -108,7 +108,7 @@ export function MeetingRabnm({ id }: { id: string }) {
         const ids = items.map(({ id }) => id);
         return (
           <section key={key} className="grid gap-2">
-            <h3 className="font-display text-display-m">{sectionLabel(key)}</h3>
+            <h3 className="font-display text-display-s">{sectionLabel(key)}</h3>
             <DragReorderGroup ids={ids} optimistic={false} onReorder={(order) => {
               if (sortable && !unavailable) reorderItems.mutate({ meetingId: id, section: key, expected: ids, order });
             }}>

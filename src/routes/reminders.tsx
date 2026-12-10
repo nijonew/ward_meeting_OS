@@ -55,7 +55,7 @@ function Reminders() {
                 || (a.nextOccurrence ?? "").localeCompare(b.nextOccurrence ?? ""));
             return (
               <section key={title} className="grid gap-2">
-                <h2 className="font-display text-xl">{title}</h2>
+                <h2 className="font-display text-display-m">{title}</h2>
                 {!rows.length ? <p>No reminders yet.</p> : (
                   <ul className="grid gap-2">
                     {rows.map(({ reminder, nextOccurrence, displayStatus }) => (

@@ -52,7 +52,7 @@ function Home() {
           ) : (
             <li>
               <div className="flex h-full flex-col rounded border border-rule/60 px-5 py-4">
-                <span className="font-display text-display-m text-ink/40">Sacrament Meeting Program</span>
+                <span className="font-display text-display-s text-ink/40">Sacrament Meeting Program</span>
                 {programLoadFailed ? (
                   <div role="alert" className="mt-2 text-sm text-ink-muted">
                     <p>Could not check whether the program is available.</p>

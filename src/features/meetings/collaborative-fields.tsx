@@ -22,7 +22,7 @@ export function CollaborativeFields({ id, agenda, planning }: {
 
   return (
     <section className="grid gap-2">
-      <h2 className="font-display text-xl">Agenda assignments and notes</h2>
+      <h2 className="font-display text-display-m">Agenda assignments and notes</h2>
       {fields.map(({ key, label, kind, personId, name, text }) => canEdit ? (
         <form key={JSON.stringify([key, personId, text])} className="grid gap-2 rounded border border-rule bg-surface p-3"
           onSubmit={(event) => {

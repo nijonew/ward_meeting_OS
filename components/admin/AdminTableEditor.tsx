@@ -828,7 +828,7 @@ export function AdminTableEditor({
               data-index={virtualRow.index}
               ref={virtualizer.measureElement}
               className={[
-                "border-b border-rule/40 align-top hover:bg-accent/15",
+                "border-b border-rule-strong/40 align-top hover:bg-accent/15",
                 virtualRow.index % 2 === 1 ? "bg-accent-soft" : "",
               ].join(" ")}
             >

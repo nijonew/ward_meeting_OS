@@ -48,7 +48,7 @@ function MeetingCancellations() {
             change.mutate(input, { onSuccess: (result) => { if (result.success) form.reset(); } });
           }}>
             <fieldset disabled={change.isPending} className="grid gap-3">
-              <legend className="font-display text-xl">Add cancellation window</legend>
+              <legend className="font-display text-display-m">Add cancellation window</legend>
               <div className="flex flex-wrap gap-3">
                 <label className="grid gap-1">Start date <input className={fieldClass} name="start_date" type="date" required /></label>
                 <label className="grid gap-1">End date <input className={fieldClass} name="end_date" type="date" required /></label>

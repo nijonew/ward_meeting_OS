@@ -79,6 +79,11 @@ function SiteLayout() {
       <header className="sticky top-0 z-20 flex flex-col gap-2 border-b border-rule bg-paper pb-6 sm:flex-row sm:items-baseline sm:justify-between">
         <div className="flex items-center gap-3">
           <NavDrawer thisWeekSection={thisWeekSection} />
+          {/* Deliberately off the content type scale. The wordmark is chrome,
+              not a heading -- it happens to sit at display-m's size, but it
+              shouldn't follow display-m if section headings are ever retuned.
+              design.md's scale has no wordmark step; leave this as a raw size
+              rather than borrowing a content token for it. */}
           <Link to="/" className="font-display text-xl tracking-tight text-ink transition-colors hover:text-ink-muted">
             {wardName}
           </Link>

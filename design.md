@@ -90,10 +90,21 @@ direction is deliberately cool and architectural; a warm cast reads as the old c
 |---|---|---|---|---|
 | `display-xl` | 2.25rem (1.75rem mobile) | 1.15 | 700 | Home page title |
 | `display-l` | 1.5rem | 1.25 | 700 | Page `<h1>` |
-| `display-m` | 1.125rem | 1.3 | 600 | Card/tile title |
+| `display-m` | 1.25rem | 1.3 | 600 | Section `<h2>` within a page |
+| `display-s` | 1.125rem | 1.3 | 600 | Card/tile title |
 | `body` | 0.9375rem | 1.6 | 400/500 | Paragraphs, form labels |
 | `caption` | 0.8125rem | 1.5 | 400 | Secondary line under a title |
 | `mono-label` | 0.6875rem | 1.4 | 500 | Dates, stage text, ledger numerals — uppercase, `0.06em` tracking |
+
+**On the four display steps (added 2026-12-09).** This table originally had three —
+`display-xl`/`l`/`m` — and no size for a section heading, even though the Do list below
+already called out "a page, or a section" as display-face material. The app has always used
+four levels: page title, section `<h2>` (26 of them), and card/tile title. Implementing the
+three-step table literally would have collapsed the section and card levels into one and
+flattened a hierarchy that works, so the step was added rather than the app bent to fit.
+`display-m` is now the section heading at 1.25rem; what the three-step table called
+`display-m` (the card/tile title, 1.125rem) is `display-s`. 20px and 18px are deliberately
+close — they are the sizes the app already rendered, codified, not a new hierarchy.
 
 **Do:**
 - Use Space Grotesk for anything that names a meeting, a page, or a section.

@@ -94,7 +94,7 @@ function MeetingDashboard() {
         <>
           {data.unassigned.length > 0 && destinations.length > 0 && (
             <section className="grid gap-2 rounded border border-rule bg-surface p-4">
-              <h2 className="font-display text-xl">Unassigned agenda items</h2>
+              <h2 className="font-display text-display-m">Unassigned agenda items</h2>
               <p className="text-xs text-ink-muted">
                 Submitted through the public form without a specific meeting. Assign each one to a
                 meeting to bring it into that meeting&rsquo;s Agenda Items for review.

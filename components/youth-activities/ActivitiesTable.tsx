@@ -1017,7 +1017,7 @@ export function ActivitiesTable({
                 key={row.id}
                 data-index={virtualRow.index}
                 ref={virtualizer.measureElement}
-                className={["border-t border-rule/60 align-top hover:bg-accent/15", rowBgClass].join(" ")}
+                className={["border-t border-rule-strong/40 align-top hover:bg-accent/15", rowBgClass].join(" ")}
               >
                 <td className="px-2 py-1.5 text-xs text-ink">{formatDate(row.activity_date)}</td>
                 <td className="px-2 py-1.5 text-xs text-ink">

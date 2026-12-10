@@ -151,7 +151,7 @@ export function CollaborativeMeeting({ id, planning = false }: { id: string; pla
       <CollaborativeFields id={id} agenda={data.agendaFields} planning={planning} />
       {(data.review.items.length > 0 || reviewOrder.isError) && (
         <section className="grid gap-2">
-          <h2 className="font-display text-xl">Announcements to review</h2>
+          <h2 className="font-display text-display-m">Announcements to review</h2>
           <DragReorderGroup ids={data.review.items.map(({ id }) => id)} optimistic={false} onReorder={(order) => {
             if (planning && data.canPlan && meeting.stage !== "archived" && !reviewOrder.isPending) {
               reviewOrder.mutate({
@@ -171,13 +171,13 @@ export function CollaborativeMeeting({ id, planning = false }: { id: string; pla
       )}
       {data.previousMinutes && (
         <section className="grid gap-2">
-          <h2 className="font-display text-xl">Previous meeting minutes</h2>
+          <h2 className="font-display text-display-m">Previous meeting minutes</h2>
           <p>{formatAnnouncementDate(data.previousMinutes.date)}</p>
           <p className="whitespace-pre-wrap">{data.previousMinutes.text}</p>
         </section>
       )}
       <section className="grid gap-2">
-        <h2 className="font-display text-xl">Agenda items</h2>
+        <h2 className="font-display text-display-m">Agenda items</h2>
         <Link className="w-fit underline" to="/submit/agenda-item">Submit an agenda item</Link>
         {canReorder && data.pastAgenda.length > 0 && (
           <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => {
@@ -247,7 +247,7 @@ export function CollaborativeMeeting({ id, planning = false }: { id: string; pla
       </section>
       {data.canReadNotes && (
         <section className="grid gap-2">
-          <h2 className="font-display text-xl">{data.bishopric ? "Minutes" : "Council notes"}</h2>
+          <h2 className="font-display text-display-m">{data.bishopric ? "Minutes" : "Council notes"}</h2>
           {data.canEditNotes ? (
             <form className="grid gap-3" onSubmit={(event) => {
               event.preventDefault();
@@ -276,7 +276,7 @@ export function CollaborativeMeeting({ id, planning = false }: { id: string; pla
       )}
       {(data.actionItems.length > 0 || (data.canEditNotes && data.bishopric)) && (
         <section className="grid gap-2">
-          <h2 className="font-display text-xl">Action items</h2>
+          <h2 className="font-display text-display-m">Action items</h2>
           {data.canEditNotes && data.bishopric && (
             <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => {
               event.preventDefault();

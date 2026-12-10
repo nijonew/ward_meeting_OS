@@ -97,7 +97,7 @@ function CallingGrid({ options, calling }: { options: PlanningOptions; calling?:
       />
       {ready.length > 0 && (
         <section className="grid gap-3">
-          <h2 className="font-display text-xl">Ready to announce</h2>
+          <h2 className="font-display text-display-m">Ready to announce</h2>
           {ready.map((row) => <AnnounceCalling key={row.id} row={row} meetings={options.meetings} />)}
         </section>
       )}

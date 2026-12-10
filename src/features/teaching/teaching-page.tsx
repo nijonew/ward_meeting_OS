@@ -97,7 +97,7 @@ export function TeachingPage({ mode, search }: { mode: TeachingPageMode; search:
             <div className={data.grids.length > 1 ? "grid gap-5 lg:grid-cols-2" : "grid gap-5"}>
               {data.grids.map((grid) => (
                 <section key={`${grid.teachingClass}:${data.through}`} className="min-w-0 rounded border border-rule bg-surface p-3">
-                  {mode !== "youth-edit" && <h2 className="font-display text-xl">{grid.teachingClass}</h2>}
+                  {mode !== "youth-edit" && <h2 className="font-display text-display-m">{grid.teachingClass}</h2>}
                   {!grid.rows.length ? <p>No Sundays in this range.</p> : editing ? (
                     <TeachingGridForm teachingClass={grid.teachingClass} rows={grid.rows} throughDate={data.through} userId={data.userId}
                       preloaded fetchRows={reloadRows} saveRows={(form, baseline) => saveTeachingChanges({

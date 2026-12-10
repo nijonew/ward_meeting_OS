@@ -68,7 +68,7 @@ function CallingChecklist({ person, callings }: { person: { id: string; name: st
       }
     }}>
       <fieldset className="grid gap-2" disabled={save.isPending}>
-        <legend className="mb-2 font-display text-xl">{person.name}</legend>
+        <legend className="mb-2 font-display text-display-m">{person.name}</legend>
         {callings.map((calling) => (
           <label key={calling.id} className="flex items-center gap-2 rounded border border-rule p-2">
             <input type="checkbox" checked={edits[calling.id]?.assign ?? (calling.current_holder_id === person.id)}

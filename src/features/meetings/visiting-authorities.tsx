@@ -9,7 +9,7 @@ export function VisitingAuthorities({ meetingId, rows, eligible }: {
 }) {
   return (
     <section className="grid gap-3">
-      <h2 className="font-display text-xl">Visiting authorities</h2>
+      <h2 className="font-display text-display-m">Visiting authorities</h2>
       {rows.map((row) => (
         <VisitorForm key={`${row.id}:${row.personId}:${row.guestName}`}
           meetingId={meetingId} row={row} eligible={eligible} />

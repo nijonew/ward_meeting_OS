@@ -21,7 +21,7 @@ function VerifyLogins() {
             {data.profiles.map((profile) => <VerifyRow key={profile.id} profile={profile} people={data.people} />)}
           </ul> : <p>No logins waiting for verification.</p>}
           <section className="grid gap-2">
-            <h2 className="font-display text-xl">Verified logins</h2>
+            <h2 className="font-display text-display-m">Verified logins</h2>
             {data.verified.length ? (
               <table className="w-full text-left text-sm">
                 <thead><tr><th>Person</th><th>Email</th><th>Signed up</th></tr></thead>
