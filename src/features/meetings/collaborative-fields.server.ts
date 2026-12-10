@@ -9,7 +9,7 @@ export async function readCollaborativeFields(
 ) {
   const [planned, roles, notes, attendees] = await Promise.all([
     readPlannedElements(supabase, id),
-    supabase.from("bishopric_assignments").select("role, assigned_to_id, people:assigned_to_id(name)").eq("meeting_id", id),
+    supabase.from("bishopric_assignments").select("role, assigned_to_id, guest_name, people:assigned_to_id(name)").eq("meeting_id", id),
     canReadNotes ? supabase.from("meeting_element_notes")
       .select("element_key, person_id, text_value, people:person_id(name)").eq("meeting_id", id) : null,
     canEdit ? readMeetingAttendees(supabase, typeId) : [],
@@ -21,11 +21,22 @@ export async function readCollaborativeFields(
   const fields = elements.flatMap(({ key, label, resolution_kind: kind }) => {
     if (kind === "person_role") {
       const role = roleByKey.get(key);
-      return [{ key, label, kind, personId: role?.assigned_to_id ?? null, name: personName(role?.people), text: null as string | null }];
+      // `name` is what gets displayed, so a write-in stands in for a member
+      // here -- that keeps the read-only view's "has this been filled in"
+      // filter working without it needing to know about guests at all.
+      const guestName = role?.guest_name ?? null;
+      return [{
+        key, label, kind, personId: role?.assigned_to_id ?? null, guestName,
+        name: personName(role?.people) ?? guestName, text: null as string | null,
+      }];
     }
     if (!canReadNotes || (kind !== "free_text" && kind !== "person_and_text")) return [];
     const note = noteByKey.get(key);
-    return [{ key, label, kind, personId: note?.person_id ?? null, name: personName(note?.people), text: note?.text_value ?? null }];
+    // No guest column on meeting_element_notes -- see migration 148.
+    return [{
+      key, label, kind, personId: note?.person_id ?? null, guestName: null as string | null,
+      name: personName(note?.people), text: note?.text_value ?? null,
+    }];
   });
   const people = canEdit && fields.some(({ kind }) => kind !== "free_text") && !attendees.length
     ? await readActivePeople(supabase) : attendees;

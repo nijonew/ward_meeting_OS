@@ -13,7 +13,7 @@ serves the live ward.
 The notes below record earlier implementation decisions and may refer
 to file paths and environment variables from before the migration.
 
-## Current migration number: 121
+## Current migration number: 148
 
 This file was reconciled 2026-09-06 after two parallel sessions
 (`main` directly, and this repo's `claude/project-workflow-review-226b91`

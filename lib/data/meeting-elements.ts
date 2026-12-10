@@ -28,8 +28,10 @@ export interface MeetingWithType {
 
 export interface RoleAssignmentValue {
   assigned_to_id: string | null;
-  /** Only ever populated for sacrament_assignments (Chorister/Organist's
-   *  guest option, migration 064) -- bishopric_assignments has no such
-   *  column, since none of its roles ever need a guest. */
+  /** A write-in name, where the role is filled by someone who isn't a
+   *  person record: sacrament_assignments since migration 064
+   *  (Chorister/Organist's guest option), bishopric_assignments since 148,
+   *  which extended write-ins to prayers on the other three meeting types.
+   *  Set only when assigned_to_id is null -- never both. */
   guest_name?: string | null;
 }

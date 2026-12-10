@@ -24,22 +24,27 @@ export function CollaborativeFields({ id, agenda, planning }: {
   return (
     <section className="grid gap-2">
       <h2 className="font-display text-display-m">Agenda assignments and notes</h2>
-      {fields.map(({ key, label, kind, personId, name, text }) => canEdit ? (
-        <form key={JSON.stringify([key, personId, text])} className="grid gap-2 rounded border border-rule bg-surface p-3"
+      {fields.map(({ key, label, kind, personId, guestName, name, text }) => canEdit ? (
+        <form key={JSON.stringify([key, personId, guestName, text])} className="grid gap-2 rounded border border-rule bg-surface p-3"
           onSubmit={(event) => {
             event.preventDefault();
             const form = new FormData(event.currentTarget);
-            const value = { personId: String(form.get("person") ?? "") || null, text: String(form.get("text") ?? "").trim() || null };
-            save.mutate({ meetingId: id, key, expected: { personId, text }, value });
+            const value = {
+              personId: String(form.get("person") ?? "") || null,
+              text: String(form.get("text") ?? "").trim() || null,
+              guestName: String(form.get("guest") ?? "").trim() || null,
+            };
+            save.mutate({ meetingId: id, key, expected: { personId, text, guestName }, value });
           }}>
           <fieldset className="grid gap-2">
             <legend className="font-semibold">{label}</legend>
-            {/* No guestField: these write through bishopric_assignments, which
-                has no guest_name column, so this scrolls and filters but can't
-                take a write-in. */}
+            {/* person_role only: a person_and_text element stores its person in
+                meeting_element_notes, which has no guest column (migration 148
+                added one to bishopric_assignments only). */}
             {kind !== "free_text" && (
               <PersonOrGuestField label="Assigned person" personField="person"
-                personValue={personId ?? ""} people={agenda.people} />
+                guestField={kind === "person_role" ? "guest" : undefined}
+                personValue={personId ?? ""} guestValue={guestName ?? ""} people={agenda.people} />
             )}
             {kind !== "person_role" && (
               <label className="grid gap-1 text-sm">Notes

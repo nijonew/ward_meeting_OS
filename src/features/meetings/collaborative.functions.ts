@@ -263,14 +263,20 @@ export const saveCollaborativeReviewOrder = createServerFn({ method: "POST" })
     return error ? { error: error.message } : { success: true };
   });
 
-type AgendaFieldValue = { personId: string | null; text: string | null };
+type AgendaFieldValue = { personId: string | null; text: string | null; guestName: string | null };
 type AgendaFieldEdit = { meetingId: string; key: string; expected: AgendaFieldValue; value: AgendaFieldValue };
 
 export const saveCollaborativeAgendaField = createServerFn({ method: "POST" })
   .validator((edit: AgendaFieldEdit) => {
     const validValue = (value: AgendaFieldValue) => value &&
       (value.personId === null || isMeetingId(value.personId)) &&
-      (value.text === null || typeof value.text === "string" && value.text.length <= 10000);
+      (value.text === null || typeof value.text === "string" && value.text.length <= 10000) &&
+      // Same 200 cap sacrament_speakers_*/sacrament_visiting_authorities
+      // already use for a written-in name.
+      (value.guestName === null || typeof value.guestName === "string" && value.guestName.length <= 200) &&
+      // A role is filled by a member or by a write-in, never both. The RPC
+      // rejects this too; catching it here gives a clearer message.
+      !(value.personId !== null && value.guestName !== null);
     if (!isMeetingId(edit?.meetingId) || typeof edit.key !== "string" || !/^[a-z0-9_]{1,100}$/i.test(edit.key) ||
       !validValue(edit.expected) || !validValue(edit.value)) throw new Error("Invalid agenda field.");
     return edit;
@@ -287,8 +293,9 @@ export const saveCollaborativeAgendaField = createServerFn({ method: "POST" })
       return { error: "Choose an eligible person." };
     }
     const { error } = await access.supabase.rpc("save_collaborative_agenda_field", {
-      p_meeting_id: data.meetingId, p_key: data.key, p_expected_person: data.expected.personId, p_expected_text: data.expected.text,
-      p_person: data.value.personId, p_text: data.value.text?.trim() || null,
+      p_meeting_id: data.meetingId, p_key: data.key,
+      p_expected_person: data.expected.personId, p_expected_text: data.expected.text, p_expected_guest: data.expected.guestName,
+      p_person: data.value.personId, p_text: data.value.text?.trim() || null, p_guest: data.value.guestName?.trim() || null,
     });
     return error ? { error: ["40001", "22023", "42501", "P0002"].includes(error.code) ? error.message : "Could not save the agenda field." }
       : { success: true };

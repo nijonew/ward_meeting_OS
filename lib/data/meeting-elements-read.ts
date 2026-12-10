@@ -79,9 +79,11 @@ export async function readRoleAssignments(
   meetingId: string,
   table: "sacrament_assignments" | "bishopric_assignments"
 ): Promise<Record<string, RoleAssignmentValue>> {
-  const columns = table === "sacrament_assignments" ? "role, assigned_to_id, guest_name" : "role, assigned_to_id";
-
-  const { data } = await supabase.from(table).select(columns).eq("meeting_id", meetingId);
+  // Both tables carry guest_name now -- sacrament_assignments since
+  // migration 064, bishopric_assignments since 148. This used to ask for it
+  // only from the former, because selecting a column the other table didn't
+  // have would have errored.
+  const { data } = await supabase.from(table).select("role, assigned_to_id, guest_name").eq("meeting_id", meetingId);
 
   const result: Record<string, RoleAssignmentValue> = {};
   for (const row of (data ?? []) as unknown as { role: string; assigned_to_id: string | null; guest_name?: string | null }[]) {
