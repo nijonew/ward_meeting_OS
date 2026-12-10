@@ -35,7 +35,7 @@ export function StartAgendaFields({ rows, people }: { rows: AgendaRow[]; people:
 function AgendaField({ row, people }: { row: AgendaRow; people: PersonOption[] }) {
   switch (row.kind) {
     case "section":
-      return <h3 className="font-semibold">{row.label}</h3>;
+      return <h3 className="font-display text-display-s">{row.label}</h3>;
     case "banner":
       return <p>{row.label}</p>;
     case "person":
@@ -44,7 +44,7 @@ function AgendaField({ row, people }: { row: AgendaRow; people: PersonOption[] }
       return <TextField label={row.label} name={row.field} value={row.value} />;
     case "person_text":
       return <fieldset className="grid gap-2">
-        <legend>{row.label}</legend>
+        <legend className="font-body text-mono-label uppercase text-ink-muted">{row.label}</legend>
         <PersonField label="Assigned person" name={row.personField} value={row.personValue} people={people} />
         <TextField label="Notes" name={row.textField} value={row.textValue} />
       </fieldset>;
@@ -54,7 +54,7 @@ function AgendaField({ row, people }: { row: AgendaRow; people: PersonOption[] }
       // and writing in a visitor are the same control (2026-12-09, the
       // user's own request, matching what Chorister/Organist already do).
       return <fieldset className="grid gap-2">
-        <legend>{row.label}</legend>
+        <legend className="font-body text-mono-label uppercase text-ink-muted">{row.label}</legend>
         <PersonOrGuestField label="Assigned person" personField={row.personField} guestField={row.guestField}
           personValue={row.personValue} guestValue={row.guestValue} people={people} />
         <TextField label="Topic" name={row.topicField} value={row.topicValue} />
@@ -65,7 +65,7 @@ function AgendaField({ row, people }: { row: AgendaRow; people: PersonOption[] }
       // prefix), so a full-width field for it wasted the row and pushed
       // the title it belongs with onto a line of its own.
       return <fieldset className="grid gap-2">
-        <legend>{row.label}</legend>
+        <legend className="font-body text-mono-label uppercase text-ink-muted">{row.label}</legend>
         <div className="flex flex-wrap items-end gap-2">
           <TextField label="Hymn number" name={row.numberField} value={row.numberValue} className="w-24 shrink-0" />
           <TextField label="Title" name={row.titleField} value={row.titleValue} className="min-w-0 flex-1" />
@@ -78,7 +78,7 @@ function AgendaField({ row, people }: { row: AgendaRow; people: PersonOption[] }
       // back to stacked below `sm`, where two comboboxes in a row would
       // each be too narrow to show a name.
       return <fieldset className="grid gap-2">
-        <legend>{row.label}</legend>
+        <legend className="font-body text-mono-label uppercase text-ink-muted">{row.label}</legend>
         <div className="grid gap-2 sm:grid-cols-2">
           <PersonOrGuestField label="Chorister" personField={row.choristerPersonField} guestField={row.choristerGuestField}
             personValue={row.choristerValue} guestValue={row.choristerGuestValue} people={row.choristerEligible} />
@@ -88,7 +88,7 @@ function AgendaField({ row, people }: { row: AgendaRow; people: PersonOption[] }
       </fieldset>;
     case "stake_business":
       return <fieldset className="grid gap-2">
-        <legend>{row.label}</legend>
+        <legend className="font-body text-mono-label uppercase text-ink-muted">{row.label}</legend>
         <input type="hidden" name={row.toggleField} value="" />
         {/* Not a `Field`: that wrapper is `flex flex-col`, so it puts the label
             above a full-width control. Correct for a text input or a select,
@@ -103,7 +103,10 @@ function AgendaField({ row, people }: { row: AgendaRow; people: PersonOption[] }
           <label className="inline-flex shrink-0 items-center gap-2 pb-2 text-sm">
             <input type="checkbox" className="h-4 w-4 flex-shrink-0 rounded border-rule"
               name={row.toggleField} defaultChecked={row.hasStakeBusiness} />
-            Include stake business
+            {/* Not "Include stake business" -- the legend directly above already
+                says Stake Business. design.md's Headings: a field label never
+                repeats the heading above it. */}
+            Include
           </label>
           {/* Keyed on the saved value: SuggestField seeds React state from
               `value` once at mount, and these rows are keyed by row.id, which

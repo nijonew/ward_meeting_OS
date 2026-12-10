@@ -30,7 +30,7 @@ const inputClass = "w-full rounded border border-rule bg-surface px-2 py-2";
  * reverts to the current selection when what was typed matches nobody.
  */
 export function PersonOrGuestField({
-  label, personField, guestField, personValue, guestValue, people, className, required, inline,
+  label, personField, guestField, personValue, guestValue, people, className, required, inline, srOnlyLabel,
 }: {
   label: string;
   personField: string;
@@ -46,6 +46,12 @@ export function PersonOrGuestField({
    *  stranded on the handle's row (2026-12-10, the user's own request to put
    *  the speaker "at the same elevation as the grab handle and item title"). */
   inline?: boolean;
+  /** Keep the label for screen readers but not on screen, for a field whose
+   *  section heading already names it -- a "Visiting authority" label under a
+   *  "Visiting authorities" heading is noise, but the input still needs a
+   *  name. See design.md's Headings: a field label never repeats the heading
+   *  above it. */
+  srOnlyLabel?: boolean;
   /** Goes on the VISIBLE input, never the hidden one -- a hidden input is
    *  excluded from constraint validation entirely, so `required` there
    *  would silently do nothing. Same trick SearchableSelect already uses. */
@@ -94,7 +100,9 @@ export function PersonOrGuestField({
 
   return (
     <label className={className ?? (inline ? "flex items-center gap-3 text-sm" : "flex flex-col gap-1 text-sm")}>
-      {inline ? <span className="shrink-0">{label}</span> : label}
+      {srOnlyLabel ? <span className="sr-only">{label}</span>
+        : inline ? <span className="shrink-0">{label}</span>
+        : label}
       <div ref={boxRef} className={inline ? "relative min-w-0 flex-1" : "relative"}>
         <input type="hidden" name={personField} value={personId} />
         {guestField && <input type="hidden" name={guestField} value={personId ? "" : text.trim()} />}

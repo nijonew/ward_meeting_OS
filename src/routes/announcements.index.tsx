@@ -66,7 +66,7 @@ function AnnouncementsInbox() {
                 <ul className="grid gap-2">
                   {items.map(({ id, title, body, status }) => (
                     <li key={id} className="grid gap-2 rounded border border-rule bg-surface p-3">
-                      <h3 className="font-semibold">{title}</h3>
+                      <h3 className="font-display text-display-s">{title}</h3>
                       {body && <p className="whitespace-pre-wrap">{body}</p>}
                       <div className="flex flex-wrap gap-3">
                         <span className="capitalize">{status}</span>

@@ -60,7 +60,7 @@ function Reminders() {
                   <ul className="grid gap-2">
                     {rows.map(({ reminder, nextOccurrence, displayStatus }) => (
                       <li key={reminder.id} className="grid gap-2 rounded border border-rule bg-surface p-3">
-                        <h3 className="font-semibold">{reminder.title}</h3>
+                        <h3 className="font-display text-display-s">{reminder.title}</h3>
                         {reminder.calling_name && <p>{reminder.calling_name}</p>}
                         {reminder.body && <p className="whitespace-pre-wrap">{reminder.body}</p>}
                         {reminder.is_recurring && <p>{formatReminderRecurrencePhrase(reminder)}</p>}

@@ -68,7 +68,7 @@ function WardEvents() {
         <ul className="grid gap-2">
           {data.events.map((event) => (
             <li key={event.id} className="grid gap-1 rounded border border-rule bg-surface p-3">
-              <h2 className="font-semibold">{event.title}</h2>
+              <h2 className="font-display text-display-s">{event.title}</h2>
               <p>{formatAnnouncementDate(event.event_date)}{event.event_time ? ` · ${event.event_time.slice(0, 5)}` : ""}</p>
               {event.location && <p>{event.location}</p>}
               {event.notes && <p>{event.notes}</p>}

@@ -68,7 +68,7 @@ function ReminderComposer({ meetingId }: { meetingId: string }) {
         <textarea name="body" rows={12} required defaultValue={data.body} className="rounded border border-rule p-2" />
       </label>
       <fieldset className="grid gap-2">
-        <legend>Recipients</legend>
+        <legend className="font-body text-mono-label uppercase text-ink-muted">Recipients</legend>
         {data.attendees.length ? data.attendees.map(({ id, name, email }) => (
           <label key={id} className="flex items-center gap-2">
             <input type="checkbox" name="recipient_id" value={id} defaultChecked={data.assignedIds.includes(id)} />

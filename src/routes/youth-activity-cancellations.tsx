@@ -49,7 +49,7 @@ function YouthCancellations() {
                 <label className="grid gap-1">End date <input name="end_date" type="date" required className={fieldClass} /></label>
               </div>
               <fieldset className="grid gap-2">
-                <legend>Classes</legend>
+                <legend className="font-body text-mono-label uppercase text-ink-muted">Classes</legend>
                 <p className="text-sm">Leave all boxes unchecked to cancel activities for every class.</p>
                 {ACTIVITY_CLASSES.map((name) => <label key={name} className="flex gap-2">
                   <input name="group_names" type="checkbox" value={name} />{name}
@@ -62,7 +62,7 @@ function YouthCancellations() {
             <ul className="grid gap-2">
               {data.windows.map((entry) => (
                 <li key={entry.id} className="grid gap-2 rounded border border-rule bg-surface p-3">
-                  <h2 className="font-semibold">{entry.reason}</h2>
+                  <h2 className="font-display text-display-s">{entry.reason}</h2>
                   <p>{formatAnnouncementDate(entry.start_date)} through {formatAnnouncementDate(entry.end_date)}</p>
                   <p>{entry.group_names.join(", ") || "All classes"}</p>
                   <button className="w-fit underline" type="button" disabled={mutation.isPending} onClick={() => {

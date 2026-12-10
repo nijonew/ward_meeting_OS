@@ -119,6 +119,64 @@ close — they are the sizes the app already rendered, codified, not a new hiera
 - Don't use letter-spacing wider than `0.06em` on mono labels — the current app's very wide
   tracking is part of what it's evolving away from.
 
+## Headings
+
+Added 2026-12-10, after the user flagged "the duplication of headings, the varied sizes and
+positions" on the Sacrament Meeting planning page. An audit found 87 heading-like elements, of
+which **20 were off the type scale entirely** — 12 `<h2>`/`<h3> className="font-semibold"` and
+8 bare `<legend>`s, all rendering at 16px in the body face. Worse, those 20 were doing three
+different jobs behind one identical appearance.
+
+| Role | Treatment | Rule under it? |
+|---|---|---|
+| Page title | `font-display text-display-l` | No |
+| Section | `font-display text-display-m` | No — see below |
+| Subsection / agenda divider | `font-display text-display-s` | No |
+| Item title (a row or card in a list) | `font-display text-display-s` | No |
+| Field group (`<legend>`) | `font-body text-mono-label uppercase text-ink-muted` | No |
+
+**A `<legend>` is usually not a heading.** It labels a group of fields; it should not compete
+with the section it sits inside. "Recognize Music" and "Stake Business" are legends; "Ward
+Business" and "Teaching program" are sections. Giving legends the same quiet mono-label
+treatment as a tile grid's "This week" separates the two at a glance, which is what the
+three-jobs-one-appearance problem above actually needed.
+
+The exception, and the test for it: a `<legend>` whose `<fieldset>` **is** the page region —
+an add-form that is the whole section, like "Add ward event" or "Log an assignment" — is a
+Section and takes `display-m`. A legend nested *inside* a larger section takes mono-label. Ask
+what the fieldset is a part of: if the answer is "nothing, it's the section", it's a heading.
+Either way a legend never takes the hairline rule; the fieldset is already its own grouping.
+
+**No heading carries a rule of its own** — spacing separates sections, per Layout & spacing's
+"elevation comes from spacing and the ledger rule, never from drop-shadow".
+
+This was the "varied positions" half of the report, and it turned out not to be a heading
+problem at all. "Visiting authorities" and "Announcements" appeared to have a rule under them
+while "Agenda" and "Ward Business" did not; checking the markup, **no section heading has a
+rule anywhere in the app**. What shows is the `border-t` on the first *content row* — a visitor
+form, an announcement `<li>` — so a section that opens with a bordered list looks ruled and one
+that opens with labelled fields does not. Giving every heading its own hairline would have put
+two lines a few pixels apart in exactly the sections that already looked right.
+
+If ruled section headings are wanted later (they would suit the ledger theme), the work is a
+heading rule *plus* `first:border-t-0` on every list whose first row would otherwise double it —
+a pattern already used elsewhere in this app. Do both or neither.
+
+**Do:**
+- Pick the role first, then the treatment. If two things look the same they should *be* the same
+  kind of thing.
+- Use `display-s` for both a subsection and an item title. They are the same weight in the
+  hierarchy; one just happens to repeat down a list.
+
+**Don't:**
+- Don't let a field label repeat the heading above it. Keep whichever one carries more meaning
+  and drop the other: a "Visiting authority" field inside a "Visiting authorities" section needs
+  no label of its own, and a checkbox under a "Stake Business" legend reads "Include".
+- Don't reach for `font-semibold` to make something look like a heading. That is how all 20
+  off-scale cases happened — it renders at the inherited 16px in the body face and belongs to no
+  step of the scale.
+- Don't give a legend, a subsection or an item title a rule under it. One rule means one thing.
+
 ## Layout & spacing
 
 - Base unit 4px; rhythm in multiples of 8 (8 / 16 / 24 / 32 / 48 / 64).

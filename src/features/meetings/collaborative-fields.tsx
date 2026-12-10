@@ -37,7 +37,7 @@ export function CollaborativeFields({ id, agenda, planning }: {
             save.mutate({ meetingId: id, key, expected: { personId, text, guestName }, value });
           }}>
           <fieldset className="grid gap-2">
-            <legend className="font-semibold">{label}</legend>
+            <legend className="font-body text-mono-label uppercase text-ink-muted">{label}</legend>
             {/* person_role only: a person_and_text element stores its person in
                 meeting_element_notes, which has no guest column (migration 148
                 added one to bishopric_assignments only). */}
@@ -58,7 +58,7 @@ export function CollaborativeFields({ id, agenda, planning }: {
         </form>
       ) : (
         <div key={key}>
-          <h3 className="font-semibold">{label}</h3>
+          <h3 className="font-display text-display-s">{label}</h3>
           {name && <p>{name}</p>}
           {text && <p className="whitespace-pre-wrap">{text}</p>}
         </div>

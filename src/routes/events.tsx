@@ -38,7 +38,7 @@ function ScheduledEvents() {
           <ul className="grid gap-2">
             {data.events.map((event) => (
               <li key={event.key} className="grid gap-1 rounded border border-rule bg-surface p-3">
-                <h2 className="font-semibold">{event.title}</h2>
+                <h2 className="font-display text-display-s">{event.title}</h2>
                 <p>{formatAnnouncementDate(event.date)}{event.time ? ` · ${event.time.slice(0, 5)}` : ""}{search.view === "both" && ` · ${event.kind}`}</p>
                 {event.cancelled ? <p className="text-danger">Cancelled{event.reason ? ` for ${event.reason}` : ""}</p> : event.detail && <p>{event.detail}</p>}
               </li>

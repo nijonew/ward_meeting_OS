@@ -102,7 +102,7 @@ function MeetingDashboard() {
               <ul className="grid gap-2">
                 {data.unassigned.map((item) => (
                   <li key={item.id} className="rounded border border-rule/60 p-3 text-sm">
-                    <h3 className="font-semibold">{item.title}</h3>
+                    <h3 className="font-display text-display-s">{item.title}</h3>
                     {item.body && item.body !== item.title && <p>{item.body}</p>}
                     {item.submitted_by_name && <p className="text-sm text-ink-muted">Submitted by {item.submitted_by_name}</p>}
                     <form className="mt-2 flex flex-wrap items-end gap-3" onSubmit={(event) => {

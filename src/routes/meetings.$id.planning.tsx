@@ -334,7 +334,7 @@ function ReadyPlanningPage({ id, data }: { id: string; data: ReadyPlanningData }
           <PlanningForm key={item.id} id={id} formId={formId} hideActions onStateChange={onStateChange}
             save={(form) => saveMeetingMusic({ data: form })}>
             <input type="hidden" name="slot" value={item.itemKey} />
-            <h3 className="font-semibold">{item.label}</h3>
+            <h3 className="font-display text-display-s">{item.label}</h3>
             {/* Number and title share a row, the number narrow -- same
                 pairing as the Opening/Sacrament/Closing hymn rows. A
                 musical number has no number field, so its title simply

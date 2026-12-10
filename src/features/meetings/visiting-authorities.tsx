@@ -54,7 +54,7 @@ function VisitorForm({ meetingId, row, eligible }: {
           name" box, matching the speakers and Chorister/Organist. It still
           submits the same `person`/`guest` field names, so this form's own
           handler is unchanged. */}
-      <PersonOrGuestField label="Visiting authority" personField="person" guestField="guest"
+      <PersonOrGuestField srOnlyLabel label="Visiting authority" personField="person" guestField="guest"
         personValue={expected.personId ?? ""} guestValue={expected.guestName ?? ""} people={eligible} />
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" disabled={change.isPending} className="rounded border border-rule p-2">

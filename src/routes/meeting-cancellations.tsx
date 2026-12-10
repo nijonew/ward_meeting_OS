@@ -55,7 +55,7 @@ function MeetingCancellations() {
               </div>
               <label className="grid gap-1">Reason <input className={fieldClass} name="reason" required /></label>
               <fieldset className="grid gap-2">
-                <legend>Cancel during this window</legend>
+                <legend className="font-body text-mono-label uppercase text-ink-muted">Cancel during this window</legend>
                 {Object.entries(MEETING_TYPE_LABELS).map(([slug, name]) => (
                   <label key={slug} className="flex items-center gap-2"><input type="checkbox" name="meeting_type_slugs" value={slug} />{name}</label>
                 ))}
@@ -77,7 +77,7 @@ function MeetingCancellations() {
                 ];
                 return (
                   <li key={window.id} className="grid gap-2 rounded border border-rule bg-surface p-3">
-                    <h2 className="font-semibold">{window.reason}</h2>
+                    <h2 className="font-display text-display-s">{window.reason}</h2>
                     <p>{dates.formatRange(new Date(window.start_date), new Date(window.end_date))}</p>
                     <p>{targets.join(", ")}</p>
                     {removeId === window.id ? (

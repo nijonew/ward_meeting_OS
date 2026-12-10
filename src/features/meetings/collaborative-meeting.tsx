@@ -209,7 +209,7 @@ export function CollaborativeMeeting({ id, planning = false }: { id: string; pla
                 const item = items.get(itemId);
                 if (!item) return null;
                 return <AgendaListItem key={item.id} id={item.id} canReorder={canReorder} busy={structure.isPending}>
-                  <h3 className="font-semibold">{item.title}</h3>
+                  <h3 className="font-display text-display-s">{item.title}</h3>
                   {item.body && <p className="whitespace-pre-wrap">{item.body}</p>}
                   {planning && data.canChangeAgendaStatus && (
                     <div className="flex flex-wrap gap-3">
