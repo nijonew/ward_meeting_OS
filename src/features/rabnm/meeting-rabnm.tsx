@@ -148,8 +148,8 @@ export function MeetingRabnm({ id }: { id: string }) {
             meetingId: id, planId: option.planId, side: option.side, personId: option.personId, action: "place",
           });
         }}>
-          <label className="grid gap-1">Planned calling or release
-            <select name="calling_change" defaultValue="" required disabled={changeCalling.isPending} className="rounded border border-rule bg-surface px-2 py-2">
+          <label className="grid min-w-0 flex-1 gap-1">Planned calling or release
+            <select name="calling_change" defaultValue="" required disabled={changeCalling.isPending} className="w-full rounded border border-rule bg-surface px-2 py-2">
               <option value="">Choose an item</option>
               {data.callingPool.map(({ planId, side, person, calling }) => (
                 <option key={`${planId}:${side}`} value={`${planId}:${side}`}>
@@ -169,8 +169,8 @@ export function MeetingRabnm({ id }: { id: string }) {
           const selected = new FormData(event.currentTarget).get("plan");
           if (typeof selected === "string") move.mutate({ action: "place", planId: selected });
         }}>
-          <label className="grid gap-1">Planned recognition or advancement
-            <select name="plan" defaultValue="" required disabled={move.isPending} className="rounded border border-rule bg-surface px-2 py-2">
+          <label className="grid min-w-0 flex-1 gap-1">Planned recognition or advancement
+            <select name="plan" defaultValue="" required disabled={move.isPending} className="w-full rounded border border-rule bg-surface px-2 py-2">
               <option value="">Choose an item</option>
               {RABNM_PLANNING_TYPES.filter(({ value }) => data.pool[value].length).map(({ value, label }) => (
                 <optgroup key={value} label={label}>

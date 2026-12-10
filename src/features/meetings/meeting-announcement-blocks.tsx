@@ -78,8 +78,8 @@ function AnnouncementBlock({ meetingId, row, available, editable }: {
             change.mutate({ action: "add", announcementId }, { onSuccess: () => form.reset() });
           }
         }}>
-          <label className="grid gap-1 text-sm">Announcement
-            <select name="announcement" defaultValue="" required className="rounded border border-rule bg-surface px-2 py-2">
+          <label className="grid min-w-0 flex-1 gap-1 text-sm">Announcement
+            <select name="announcement" defaultValue="" required className="w-full rounded border border-rule bg-surface px-2 py-2">
               <option value="" disabled>Choose an announcement</option>
               {available.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}
             </select>

@@ -69,8 +69,8 @@ export function TemplateEditor({ scope, queryKey, included, available }: {
           const elementId = new FormData(event.currentTarget).get("element");
           if (typeof elementId === "string" && elementId && !edit.isPending) edit.mutate({ action: "add", elementId });
         }}>
-          <label className="grid gap-1">Agenda element
-            <select name="element" required defaultValue="" className="rounded border border-rule bg-surface px-2 py-2">
+          <label className="grid min-w-0 flex-1 gap-1">Agenda element
+            <select name="element" required defaultValue="" className="w-full rounded border border-rule bg-surface px-2 py-2">
               <option value="" disabled>Choose an element</option>
               {choices.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
             </select>
