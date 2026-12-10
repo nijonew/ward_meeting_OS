@@ -33,8 +33,19 @@ import { resolveHymnUrl, type HymnalIndexEntry } from "@/lib/data/hymnal-shared"
  */
 export interface ConductingRow {
   id: string;
-  kind: "section" | "banner" | "field";
+  /** `divider` replaced `section` on 2026-12-10: the four section
+   *  headings were all marked for deletion, but three specific
+   *  horizontal rules were marked to keep, so what survives is the
+   *  rule without the text. */
+  kind: "divider" | "banner" | "field";
+  /** The element's own name. **Not rendered** since 2026-12-10 -- see
+   *  ConductingRowList's comment. Kept because it identifies a row. */
   label: string;
+  /** A title the reader should actually see above the spoken line.
+   *  Only the pulled announcements set this today; everything else
+   *  leaves it unset. Deliberately separate from `label` so a row has
+   *  to ask for a heading rather than the renderer inferring one. */
+  heading?: string | null;
   value: string | null;
   wording: string | null;
   /** The hymn's own official page on churchofjesuschrist.org, when
@@ -422,6 +433,21 @@ export function buildConductingRows({
   const presidingName = personName(roleAssignedId("presiding"), "presiding");
   const conductingName = personName(roleAssignedId("conducting"), "conducting");
 
+  // Both prayers are spoken from their own hymn's line now (2026-12-10,
+  // the user's own note on both: "it can be appended to the line above
+  // announcing the [opening|closing] hymn"), so each has to be resolved
+  // before the loop reaches the hymn -- the prayer element sits *after*
+  // its hymn in every real template.
+  const openingPrayerName = personName(roleAssignedId("opening_prayer"), "opening_prayer");
+  const closingPrayerName = personName(roleAssignedId("closing_prayer"), "closing_prayer");
+
+  // "We have no ward or stake business today." (2026-12-10, the user's
+  // own request). Every category Ward Business can speak, including the
+  // legacy types below -- if any one of them has an item, there is
+  // business, so this stays correct as categories are added.
+  const hasAnyWardBusiness =
+    rabnm.length > 0 || Boolean(planning?.has_stake_business);
+
   for (const el of elements) {
     const key = el.key;
 
@@ -433,7 +459,9 @@ export function buildConductingRows({
         kind: "banner",
         label: el.label,
         value: null,
-        wording: `We would like to thank ${organist} and ${chorister} for helping us with our music today.`,
+        wording: `We would like to thank ${organist} and ${chorister} for helping us with our music today.${
+          hasAnyWardBusiness ? "" : " We have no ward or stake business today."
+        }`,
       });
 
       const newMembers = rabnmByType.get("new_member") ?? [];
@@ -554,7 +582,13 @@ export function buildConductingRows({
         wording: "We would like to draw your attention to a few announcements.",
       });
       for (const item of announcements) {
-        rows.push({ id: `announcement-${item.id}`, kind: "field", label: item.title, value: item.title, wording: announcementWording(item) });
+        // The one row kind that keeps a visible title (2026-12-10) --
+        // the user marked both "Announcements" labels for deletion but
+        // asked for the announcements themselves to stay as they were,
+        // titles included. `value` no longer repeats the title, which
+        // is what made this row render it twice before labels stopped
+        // showing at all.
+        rows.push({ id: `announcement-${item.id}`, kind: "field", label: item.title, heading: item.title, value: null, wording: announcementWording(item) });
       }
       rows.push({
         id: `${el.id}-trailer`,
@@ -586,25 +620,16 @@ export function buildConductingRows({
       continue;
     }
 
+    // Recognize Music renders nothing at all (2026-12-10 -- the user
+    // marked both the label and the "Sister X (Chorister), Sister Y
+    // (Organist)" line for deletion). Ward Business's own opening line
+    // has thanked both by name since 2026-10-31, so this row was
+    // repeating names the script already says a line later.
     if (key === "recognize_music") {
-      const chorister = roleDisplayName("chorister");
-      const organist = roleDisplayName("organist");
-      rows.push({
-        id: el.id,
-        kind: "field",
-        label: el.label,
-        value: `${chorister} (Chorister), ${organist} (Organist)`,
-        // No longer spoken here (2026-10-31) -- Ward Business's own
-        // opening line now thanks both, unconditionally; saying it
-        // twice would be redundant. The value above still shows both
-        // names for quick reference.
-        wording: null,
-      });
       continue;
     }
 
     if (key === "sacrament_hymn") {
-      rows.push({ id: `${el.id}-section`, kind: "section", label: "Administration of the Sacrament", value: null, wording: null });
       rows.push({
         id: el.id,
         kind: "field",
@@ -616,6 +641,19 @@ export function buildConductingRows({
         wording: transitionAlreadyAnnounced ? null : sacramentTransitionSentence || null,
         url: hymnUrl(sacramentHymnItem, hymnalIndex),
       });
+      // The sacrament itself. The one rule the user marked here covers
+      // both of their notes on this spot -- "below this script line is
+      // a good place for a page dividing line" on the hymn, and
+      // "[Sacrament Administered] can be deleted and a page dividing
+      // line entered below it". With that label gone the two describe
+      // the same gap, so it is one rule, not two: the script stops, the
+      // sacrament is administered, the script resumes.
+      //
+      // Emitted whether or not the hymn row above said anything --
+      // Stake Business or a Baby Blessing may have already spoken the
+      // transition sentence, which leaves that row blank, but the pause
+      // in the meeting happens regardless.
+      rows.push({ id: `${el.id}-divider`, kind: "divider", label: "", value: null, wording: null });
       continue;
     }
 
@@ -625,32 +663,49 @@ export function buildConductingRows({
         kind: "banner",
         label: el.label,
         value: null,
-        wording: "Thank you for your reverence during the administration of the sacrament. Thank you to the priesthood holders who administered the sacrament to us.",
+        // Final sentence added 2026-12-10 at the user's request. It
+        // leads into the Teaching Program, which is what follows.
+        wording:
+          "Thank you for your reverence during the administration of the sacrament. Thank you to the priesthood holders who administered the sacrament to us. We are grateful for these speakers being willing to teach us today.",
       });
       continue;
     }
 
     if (key === "closing_hymn") {
-      rows.push({ id: `${el.id}-section`, kind: "section", label: "Closing", value: null, wording: null });
       rows.push({
         id: `${el.id}-thanks`,
         kind: "banner",
         label: "Closing Remarks",
         value: null,
-        wording: "Thank you for your participation in today's meeting. (Share any reminders about the upcoming week as needed.)",
+        // The trailing "(Share any reminders about the upcoming week as
+        // needed.)" came out 2026-12-10 at the user's request -- a
+        // parenthetical stage direction in the middle of lines meant to
+        // be read aloud.
+        wording: "Thank you for your participation in today's meeting.",
       });
     }
 
     switch (el.resolution_kind) {
       case "person_role": {
-        const name = personName(roleAssignedId(key), key);
-        const wording =
-          key === "opening_prayer"
-            ? `We will then have our opening prayer by ${name}.`
-            : key === "closing_prayer"
-              ? `We will then have our closing prayer by ${name}.`
-              : null; // presiding/conducting/anything else: value only
-        rows.push({ id: el.id, kind: "field", label: el.label, value: name, wording });
+        // Presiding and Conducting say nothing of their own (2026-12-10
+        // -- the user marked both the labels and the bare names for
+        // deletion). The Introductions line injected below names both,
+        // so a row here only repeated what the next line says in a
+        // sentence.
+        if (key === "presiding" || key === "conducting") break;
+
+        // Both prayers are spoken from their hymn's line instead, so
+        // neither emits a row. The opening prayer's position is still
+        // where the first page rule goes -- the user marked it "below
+        // this script line", and with the prayer folded upward that
+        // script line is the one immediately above this element.
+        if (key === "opening_prayer") {
+          rows.push({ id: `${el.id}-divider`, kind: "divider", label: "", value: null, wording: null });
+          break;
+        }
+        if (key === "closing_prayer") break;
+
+        rows.push({ id: el.id, kind: "field", label: el.label, value: personName(roleAssignedId(key), key), wording: null });
         break;
       }
 
@@ -671,11 +726,16 @@ export function buildConductingRows({
       case "music": {
         const item = (musicByType.get(key) ?? [])[0];
         const isSingleton = SINGLETON_MUSIC_TYPES.includes(key);
+        // Each hymn carries its own prayer now (2026-12-10) -- "it can
+        // be appended to the line above announcing the hymn". The
+        // prayer elements themselves emit nothing; see person_role.
         const wording =
           isSingleton && item
             ? key === "opening_hymn"
-              ? `We will begin our meeting by singing hymn number ${item.hymn_number ?? "?"}, ${item.piece_name ?? "(title not entered)"}.`
-              : `We will now close by singing hymn number ${item.hymn_number ?? "?"}, ${item.piece_name ?? "(title not entered)"}.`
+              ? `We will begin our meeting by singing hymn number ${item.hymn_number ?? "?"}, ${item.piece_name ?? "(title not entered)"}. We will then have our opening prayer by ${openingPrayerName}.`
+              : key === "closing_hymn"
+                ? `We will now close by singing hymn number ${item.hymn_number ?? "?"}, ${item.piece_name ?? "(title not entered)"}. We will then have our closing prayer by ${closingPrayerName}.`
+                : null
             : null;
         rows.push({ id: el.id, kind: "field", label: el.label, value: hymnValue(item), wording, url: hymnUrl(item, hymnalIndex) });
         break;

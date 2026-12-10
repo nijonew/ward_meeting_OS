@@ -4,12 +4,13 @@ import { readElementNotes } from "./meeting-element-notes-read";
 import { readSacramentPlanningData } from "./sacrament-planning-read";
 import { readActivePeople } from "./people-read";
 import { readSacramentProgramItems } from "./sacrament-program-read";
-import { resolveProgramItems, type ResolvedProgramItem } from "./sacrament-program-shared";
+import { resolveProgramItems } from "./sacrament-program-shared";
+import { teachingProgramRows } from "./conducting-program-rows";
 import { readVisitingAuthorities } from "./visiting-authorities-read";
 import { readAnnouncementsByPlannedElement } from "./sacrament-announcements-read";
 import { buildConductingRows, type ConductingRow } from "./conducting-rows";
 import { readTitlePrefixesForAssignments } from "./person-display-data";
-import { resolveHymnUrl, type HymnalIndexEntry } from "./hymnal-shared";
+import { type HymnalIndexEntry } from "./hymnal-shared";
 
 export interface ConductingScript {
   meetingTitle: string;
@@ -28,70 +29,6 @@ export interface ConductingScript {
  *  wording" the way a hymn intro is, per the user's own scoping of
  *  this redesign); Musical Number/Intermediate Hymn/Testimony/Primary
  *  Program get a suggested line too. */
-function programItemRow(
-  item: ResolvedProgramItem,
-  peopleById: Map<string, string>,
-  hymnalIndex: HymnalIndexEntry[]
-): ConductingRow {
-  switch (item.kind) {
-    case "speaker":
-    case "youth_speaker": {
-      const name = item.personId ? peopleById.get(item.personId) ?? "(not entered)" : item.guestName || "(not entered)";
-      return { id: item.id, kind: "field", label: item.label, value: name, wording: null };
-    }
-    case "musical_number": {
-      const performer = item.performer || "(performer not entered)";
-      return {
-        id: item.id,
-        kind: "field",
-        label: item.label,
-        value: `${item.title || "(title not entered)"} — ${performer}`,
-        wording: `We will now be favored with a musical number, "${item.title || "(title not entered)"}", performed by ${performer}.`,
-      };
-    }
-    case "intermediate_hymn":
-      return {
-        id: item.id,
-        kind: "field",
-        label: item.label,
-        value: `${item.hymnNumber || "?"} ${item.title || "(title not entered)"}`.trim(),
-        wording: `Intermediate hymn number ${item.hymnNumber || "?"}, ${item.title || "(title not entered)"}.`,
-        // 2026-11-28, the user's own request -- same link the public
-        // program and Planning's own live pre-fill already resolve.
-        url: item.hymnNumber ? resolveHymnUrl(item.hymnNumber, hymnalIndex) : null,
-      };
-    case "testimony":
-      return {
-        id: item.id,
-        kind: "banner",
-        label: "Testimonies",
-        value: null,
-        wording: "We now invite members of the ward to bear their testimonies.",
-      };
-    case "primary_program":
-      // Added 2026-10-24 -- a real case, not the old shared default
-      // with testimony: both used to fall into one `case "testimony":
-      // default:` block, which would have wrongly announced "We now
-      // invite members of the ward to bear their testimonies" for a
-      // Primary Program item once this kind existed.
-      return {
-        id: item.id,
-        kind: "banner",
-        label: "Primary Program",
-        value: null,
-        wording: "We now invite the Primary to present their program.",
-      };
-    default:
-      return {
-        id: item.id,
-        kind: "banner",
-        label: item.label,
-        value: null,
-        wording: null,
-      };
-  }
-}
-
 /**
  * The Conducting view's data, rebuilt 2026-09-10 to be template-driven
  * the same way Planning already is -- see lib/data/conducting-rows.ts
@@ -214,16 +151,31 @@ export async function readConductingRows(
     hymnalIndex,
   };
 
-  // Welcome (2026-10-31, the user's own supplied script) -- the long
-  // form (naming the Church by its full name) on the first Sunday of
-  // the month, confirmed directly with the user; every Sacrament
-  // Meeting date is already a Sunday, so day-of-month <= 7 is enough
-  // to detect "first Sunday" without real day-of-week math.
-  const dayOfMonth = Number(meeting.date.slice(8, 10));
-  const isFirstSunday = Number.isFinite(dayOfMonth) && dayOfMonth <= 7;
-  const welcomeWording = isFirstSunday
-    ? `Welcome to the Sacrament Meeting for the ${wardName} Ward of The Church of Jesus Christ of Latter-day Saints.`
-    : `Welcome to the Sacrament Meeting for the ${wardName} Ward.`;
+  // Welcome (2026-10-31, the user's own supplied script; **one form
+  // since 2026-12-10**). This used to have a long form naming the
+  // Church in full on the first Sunday of the month and a short form
+  // otherwise. The user then annotated a non-first-Sunday script with
+  // "add 'of the Church of Jesus Christ of Latter Day Saints'" --
+  // which is exactly what the long form already said, so the two forms
+  // collapsed into one and the first-Sunday branch went with them.
+  // Flagged to the user rather than silently dropped, since the
+  // distinction had been their own explicit choice six weeks earlier.
+  const welcomeWording = `Welcome to the Sacrament Meeting for the ${wardName} Ward of The Church of Jesus Christ of Latter-day Saints.`;
+
+  // The four section headings (Opening, Administration of the
+  // Sacrament, Teaching Program, Closing) are gone as of 2026-12-10 --
+  // every one marked "this can be deleted". The rules the user did
+  // want are emitted as `divider` rows from where they belong in the
+  // script: after the opening prayer and around the administration of
+  // the sacrament (both in buildConductingRows), and after the last
+  // speaker (here, since only this function knows where the Teaching
+  // Program ends).
+  const resolvedProgramItems = resolveProgramItems(
+    programItems,
+    data.music,
+    data.speakersAdults,
+    data.speakersYouth
+  );
 
   const rows: ConductingRow[] = [
     {
@@ -233,12 +185,8 @@ export async function readConductingRows(
       value: null,
       wording: welcomeWording,
     },
-    { id: "opening-section", kind: "section", label: "Opening", value: null, wording: null },
     ...buildConductingRows({ elements: openingElements, ...rowInputs }),
-    { id: "teaching-program-section", kind: "section", label: "Teaching Program", value: null, wording: null },
-    ...resolveProgramItems(programItems, data.music, data.speakersAdults, data.speakersYouth).map((item) =>
-      programItemRow(item, peopleById, hymnalIndex)
-    ),
+    ...teachingProgramRows(resolvedProgramItems, peopleById, hymnalIndex),
     ...buildConductingRows({ elements: closingElements, ...rowInputs }),
   ];
 
