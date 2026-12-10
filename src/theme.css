@@ -38,9 +38,11 @@
    * utility)" table -- size, line-height and weight travel together in
    * one token, so a heading can't drift to the wrong weight the way
    * every `<h1>` in the app had (all 41 were `font-display` + the old
-   * `text-3xl`: 30px at weight 400, where the spec says 24px at 700 -- and weight
-   * 400 isn't even a loaded Space Grotesk face, only 600/700 are, so
-   * they silently rendered at 600).
+   * `text-3xl`: 30px at weight 400, where the spec says 24px at 700 --
+   * and 400 isn't a loaded display face at all, only 600/700 are, so
+   * they silently rendered at 600). That was true of Space Grotesk then
+   * and is true of Libre Baskerville now: only the weights styles.css
+   * imports exist, and asking for any other gets the nearest one.
    *
    * These set font-size/line-height/weight only. Pair them with
    * `font-display`, `font-body` or `font-mono` for the face -- the

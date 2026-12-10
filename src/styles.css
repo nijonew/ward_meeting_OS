@@ -1,25 +1,34 @@
 /*
  * Static, per-weight builds -- not @fontsource-variable -- to match
  * design.md's named weights (display 600/700, body 400/500/600,
- * JetBrains Mono 400/500). Space Grotesk's static build tops out at 700
- * (no 800), and Figtree's starts at 400 -- both confirmed to cover
- * every weight the app actually sets via a Tailwind class, so neither
- * is a real loss. All self-hosted via npm (no network fetch to Google
- * at build or runtime, unlike the old next/font/google) -- this only
- * changes which of the two Fontsource builds (variable vs. static)
- * renders.
+ * JetBrains Mono 400/500). All self-hosted via npm (no network fetch to
+ * Google at build or runtime).
+ *
+ * Libre Baskerville + Open Sans, chosen by the user 2026-12-10,
+ * replacing Space Grotesk + Figtree.
+ *
+ * Worth knowing if these are ever revisited: Google Fonts' own specimen
+ * for Libre Baskerville offers only 400 and 700, which would have left
+ * the scale's 600 steps (section and subsection headings) synthesizing
+ * to 700 and flattening the hierarchy to size alone. Fontsource ships
+ * real, distinct 500 and 600 files, so 600 survives the swap. Checked
+ * rather than assumed -- the four weights are four different files of
+ * four different sizes, not aliases.
+ *
+ * Only the weights the app actually sets are imported. Libre Baskerville
+ * 400 is deliberately absent: no display step uses it.
  */
-@import "@fontsource/space-grotesk/600.css";
-@import "@fontsource/space-grotesk/700.css";
-@import "@fontsource/figtree/400.css";
-@import "@fontsource/figtree/500.css";
-@import "@fontsource/figtree/600.css";
+@import "@fontsource/libre-baskerville/600.css";
+@import "@fontsource/libre-baskerville/700.css";
+@import "@fontsource/open-sans/400.css";
+@import "@fontsource/open-sans/500.css";
+@import "@fontsource/open-sans/600.css";
 @import "@fontsource/jetbrains-mono/400.css";
 @import "@fontsource/jetbrains-mono/500.css";
 @import "./theme.css";
 
 :root {
-  --font-display-face: "Space Grotesk";
-  --font-body-face: "Figtree";
+  --font-display-face: "Libre Baskerville";
+  --font-body-face: "Open Sans";
   --font-jetbrains-mono: "JetBrains Mono";
 }

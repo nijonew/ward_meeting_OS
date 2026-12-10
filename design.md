@@ -80,8 +80,8 @@ direction is deliberately cool and architectural; a warm cast reads as the old c
 
 | Role | Face | Weights | Use |
 |---|---|---|---|
-| Display | **Space Grotesk** | 600, 700 | Page titles, meeting names, section headings, card titles. Sentence case always. |
-| Body | **Figtree** | 400, 500, 600 | All running copy, labels, form text, descriptions. |
+| Display | **Libre Baskerville** | 600, 700 | Page titles, meeting names, section headings, card titles. Sentence case always. |
+| Body | **Open Sans** | 400, 500, 600 | All running copy, labels, form text, descriptions. |
 | Utility | **JetBrains Mono** | 400, 500 | Dates, stage/status text, counts, the ledger-index numerals. Real data only. |
 
 **Scale:**
@@ -106,16 +106,30 @@ flattened a hierarchy that works, so the step was added rather than the app bent
 `display-m` (the card/tile title, 1.125rem) is `display-s`. 20px and 18px are deliberately
 close — they are the sizes the app already rendered, codified, not a new hierarchy.
 
+**On the faces (changed 2026-12-10).** Display was Space Grotesk and body was Figtree; the
+user replaced both with Libre Baskerville and Open Sans. Two things are worth knowing before
+anyone reaches for the old pairing again. Google Fonts' own specimen for Libre Baskerville
+publishes only 400 and 700, which would have left the two 600 steps above synthesizing up to
+700 and flattening the heading hierarchy to size alone — Fontsource ships real, distinct 500
+and 600 files, so 600 survives, and only `@fontsource/libre-baskerville` is safe to assume
+that of. And Libre Baskerville is a wide face with a large x-height: it was drawn for body
+text at small sizes, so it sets noticeably larger and wider than a geometric sans at the same
+pixel size. Long titles wrap sooner. The sizes above were not reduced to compensate; if
+wrapping becomes a problem the honest fix is a shorter title, not a smaller step.
+
 **Do:**
-- Use Space Grotesk for anything that names a meeting, a page, or a section.
+- Use Libre Baskerville for anything that names a meeting, a page, or a section.
 - Reserve JetBrains Mono for real data (a date, a count, a stage) — never as decoration.
 - Keep body copy at 15px minimum even inside dense grids; a rotation grid is still something a
   volunteer reads at the end of a long day.
 
 **Don't:**
-- Don't set Space Grotesk in full caps beyond a two-word label — at display weight it turns shouty.
+- Don't set the display face in full caps beyond a two-word label — at display weight it turns
+  shouty, and a serif in caps loses the letterform contrast that makes it worth having.
 - Don't use mono for headings, body copy, or anything longer than a short data value.
-- Don't add a second display face (no serif, no italic-as-flourish, no script).
+- Don't add a *second* display face, and don't use Libre Baskerville's italic as a flourish.
+  This line used to read "no serif" outright, which the 2026-12-10 swap made self-contradictory
+  — the rule was always about keeping to one display voice, not about which voice it is.
 - Don't use letter-spacing wider than `0.06em` on mono labels — the current app's very wide
   tracking is part of what it's evolving away from.
 
@@ -294,7 +308,9 @@ Global bans, restated for this app:
 - No identical card grids pretending every tile is equally important — vary emphasis by what
   the tile actually is (a live "This week" program is not the same weight as a Table Admin link).
 - No generic AI-SaaS look: no Inter body, no near-black-plus-neon-accent, no cream-serif-brass
-  (the app's own starting point — this direction exists specifically to move past it).
+  (the app's own starting point — this direction exists specifically to move past it). To be
+  clear after the 2026-12-10 face swap: what that rules out is the *combination*, not the
+  serif. A serif on cool grey with a brick accent is not the thing being moved away from.
 - No broadsheet hairlines used as decoration. `rule` exists for quiet, incidental separation;
   `rule-strong` exists for the one deliberate ledger structure. If every row on a page has a
   hairline under it "just because," that's the old pattern creeping back in.
