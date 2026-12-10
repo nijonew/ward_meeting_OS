@@ -29,7 +29,7 @@ export function WeeklyActivityTypesForm({ ym, yw, save }: { ym: WeeklyActivityTy
       <div className="mt-4 overflow-x-auto">
         <table className="w-full text-body">
           <thead>
-            <tr className="border-b border-rule text-left font-mono text-[11px] uppercase tracking-wider text-ink-muted">
+            <tr className="border-b border-rule text-left font-mono text-mono-label uppercase text-ink-muted">
               <th className="py-2 pr-3">Week</th>
               <th className="py-2 pr-3">Young Men</th>
               <th className="py-2">Young Women</th>

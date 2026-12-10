@@ -124,7 +124,7 @@ export function RabnmPlanningCategorySection({
       {items.length > 0 ? (
         <table className="mt-3 w-full text-body">
           <thead>
-            <tr className="text-left font-mono text-[11px] uppercase tracking-wider text-ink-muted/70">
+            <tr className="text-left font-mono text-mono-label uppercase text-ink-muted/70">
               {fields.showBabyName && <th className="pb-1.5 pr-3">Baby&rsquo;s Name</th>}
               <th className="pb-1.5 pr-3">{fields.personsLabel}</th>
               <th className="pb-1.5 pr-3">{fields.detailLabel}</th>
@@ -148,13 +148,13 @@ export function RabnmPlanningCategorySection({
 
         {fields.showBabyName && (
           <div className="flex flex-col gap-1">
-            <label className="font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">Baby&rsquo;s Name</label>
+            <label className="font-mono text-mono-label uppercase text-ink-muted/70">Baby&rsquo;s Name</label>
             <input name="baby_name" type="text" className={INPUT} />
           </div>
         )}
 
         <div className="flex flex-col gap-1">
-          <label className="font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">{fields.personsLabel}</label>
+          <label className="font-mono text-mono-label uppercase text-ink-muted/70">{fields.personsLabel}</label>
           {fields.personsMulti ? (
             <MultiPersonSelect name="person_ids" people={people} value={[]} onDirty={() => undefined} />
           ) : (
@@ -170,17 +170,17 @@ export function RabnmPlanningCategorySection({
         </div>
 
         <div className="flex flex-col gap-1">
-          <label className="font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">{fields.detailLabel}</label>
+          <label className="font-mono text-mono-label uppercase text-ink-muted/70">{fields.detailLabel}</label>
           <input name="detail" type="text" className={INPUT} />
         </div>
 
         <div className="flex flex-col gap-1">
-          <label className="font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">{fields.eventDateLabel}</label>
+          <label className="font-mono text-mono-label uppercase text-ink-muted/70">{fields.eventDateLabel}</label>
           <input name="event_date" type="date" className={INPUT} />
         </div>
 
         <div className="flex flex-col gap-1">
-          <label className="font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">Planned For</label>
+          <label className="font-mono text-mono-label uppercase text-ink-muted/70">Planned For</label>
           <input name="planned_meeting_date" type="date" className={INPUT} />
         </div>
 

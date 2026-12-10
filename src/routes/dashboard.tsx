@@ -11,7 +11,7 @@ const dateFormatter = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", ti
 const dashboardTitle = (search: ReturnType<typeof dashboardSearch>) => search.type
   ? `${MEETING_TYPE_LABELS[search.type]} Planning Dashboard`
   : "Meeting Dashboard";
-const columnHeadClass = "px-2 py-2 text-left font-body text-[10px] uppercase tracking-wider text-ink-muted/70";
+const columnHeadClass = "px-2 py-2 text-left font-body text-mono-label uppercase text-ink-muted/70";
 
 function dashboardQuery(search: ReturnType<typeof dashboardSearch>) {
   return queryOptions({
@@ -196,12 +196,12 @@ function MeetingDashboard() {
                           <td className="px-2 py-2 align-top">
                             <div className="flex flex-wrap items-center gap-2">
                               {meeting.cancelled && (
-                                <span className="whitespace-nowrap font-body text-[10px] uppercase tracking-wider text-danger">
+                                <span className="whitespace-nowrap font-body text-mono-label uppercase text-danger">
                                   Cancelled{meeting.cancellationNote ? ` for ${meeting.cancellationNote}` : ""}
                                 </span>
                               )}
                               {meeting.noActivity && !meeting.cancelled && (
-                                <span className="whitespace-nowrap font-body text-[10px] uppercase tracking-wider text-ink-muted/50">
+                                <span className="whitespace-nowrap font-body text-mono-label uppercase text-ink-muted/50">
                                   No Activity
                                 </span>
                               )}

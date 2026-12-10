@@ -780,7 +780,7 @@ export function AdminTableEditor({
           <col style={{ width: ACTION_COLUMN_WIDTH }} />
         </colgroup>
         <thead>
-          <tr className="border-b border-rule text-left font-body text-[10px] uppercase tracking-wider text-ink-muted/70">
+          <tr className="border-b border-rule text-left font-body text-mono-label uppercase text-ink-muted/70">
             {columns.map((c) => (
               <th key={c.column} className="relative pb-2 pr-4">
                 <div className="flex items-center">
@@ -936,7 +936,9 @@ export function AdminTableEditor({
         {/* Painted into the sticky header so it stays reachable part-way down
             a long table. Safe to portal because the save is an onClick, not a
             form submit -- a submit button loses its form association once it
-            leaves the <form>. The status messages below stay in place. */}
+            leaves the <form>. The save's own result travels with it: shown
+            down here it would sit below the fold exactly when someone saved
+            from a scrolled position, which is the case the header is for. */}
         <HeaderActions>
           <button
             type="button"
@@ -946,10 +948,12 @@ export function AdminTableEditor({
           >
             {pending ? "Saving..." : "Save All Changes"}
           </button>
+          {error && <p role="alert" className="text-caption text-danger">{error}</p>}
+          {!pending && !anyDirty && justSaved && !error && <p role="status" className="text-caption text-success">Saved.</p>}
         </HeaderActions>
-        {error && <p className="text-body text-danger">{error}</p>}
+        {/* Stays in place: a duplicate notice is the result of clicking Add on
+            the row below, not of saving, so it belongs next to that row. */}
         {duplicateNotice && !error && <p className="text-body text-ink">{duplicateNotice}</p>}
-        {!pending && !anyDirty && justSaved && !error && <p className="text-body text-success">Saved.</p>}
         {isFetching && !pending && <p className="text-caption text-ink-muted">Refreshing&hellip;</p>}
       </div>
     </div>

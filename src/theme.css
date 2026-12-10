@@ -149,9 +149,20 @@
 /*
  * Structural motion (Phase 2, "Calm"): content rises into place on load
  * -- 8-12px translate plus a fade, ~250ms, ease-out, no pinning or
- * scroll-scrubbing (design.md's Motion section). This is a deliberate
- * CSS stand-in; Phase 5 replaces it with real Lenis/GSAP wiring per the
- * redesign process, so keep this block easy to delete wholesale later.
+ * scroll-scrubbing (design.md's Motion section).
+ *
+ * This used to say Phase 5 would replace it with "real Lenis/GSAP
+ * wiring". That line is gone, deliberately (2026-12-10). Lenis is
+ * smooth-scroll hijacking, and this app's grids are driven by
+ * useWindowVirtualizer reading real scroll position -- the session notes
+ * already record a day spent root-causing a virtualizer that could not
+ * recompute because scroll events weren't arriving. Putting a
+ * scroll-hijacker in front of that invites exactly that class of bug
+ * back, and GSAP is ~50kB for effects design.md's own Restraint rule
+ * would cut first. It also contradicted the Motion section it cites,
+ * which says no pinning, no scroll-scrubbing, no scroll-jacking.
+ *
+ * Transform and opacity, in CSS, are the whole budget here.
  *
  * Reduced-motion is respected by construction: .rise-in only gets an
  * animation inside the no-preference media query, so a

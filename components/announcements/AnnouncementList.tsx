@@ -77,7 +77,7 @@ export function AnnouncementList({ announcements }: { announcements: PublicAnnou
                     <LinkedText href={a.link_url}>{a.title}</LinkedText>
                   </span>
                   {schedule && (
-                    <span className="font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">
+                    <span className="font-mono text-mono-label uppercase text-ink-muted/70">
                       {schedule}
                     </span>
                   )}
@@ -98,7 +98,7 @@ export function AnnouncementList({ announcements }: { announcements: PublicAnnou
                   return (
                     <li key={a.id} className="pt-3 first:pt-0">
                       {schedule && (
-                        <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">{schedule}</p>
+                        <p className="font-mono text-mono-label uppercase text-ink-muted/70">{schedule}</p>
                       )}
                       <AnnouncementBody a={a} />
                     </li>

@@ -187,6 +187,13 @@ a pattern already used elsewhere in this app. Do both or neither.
   card."
 - Cards/tiles: 1px `rule` border, 4px radius, `surface` background, no shadow. Elevation comes
   from spacing and the ledger rule, never from drop-shadow.
+- **The one exception, and it is only this: a panel that floats above the page** — a dropdown,
+  the nav drawer, a date picker, the feedback widget — takes `shadow-lg`, because it genuinely
+  sits on another layer and a border alone does not separate it from the content it covers.
+  Noted 2026-12-10 after an audit found eight such usages: every one was on an overlay, none on
+  a card or a table row, so the code's instinct was right and this rule was the thing out of
+  date. A shadow on anything in the normal flow is still wrong, and on a table row it is also a
+  per-row paint cost in grids that mount hundreds of rows.
 - Tables/grids: keep the existing dense grid interaction pattern and column set exactly as is
   — reskin with `rule-strong` row dividers only. Do not add or remove columns.
 

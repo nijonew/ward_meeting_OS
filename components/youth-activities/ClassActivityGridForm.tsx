@@ -235,7 +235,7 @@ export function ClassActivityGridForm({
           <thead>
             <tr>
               {COLUMNS.map((c) => (
-                <th key={c.key} className="relative py-2 pl-2 pr-4 text-left font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">
+                <th key={c.key} className="relative py-2 pl-2 pr-4 text-left font-mono text-mono-label uppercase text-ink-muted/70">
                   {c.label}
                   <ColumnResizeHandle
                     onResize={(deltaX) => resizeColumn(c.key, deltaX, MIN_COLUMN_WIDTH)}
@@ -243,7 +243,7 @@ export function ClassActivityGridForm({
                   />
                 </th>
               ))}
-              <th className="px-2 py-2 text-left font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">Delete</th>
+              <th className="px-2 py-2 text-left font-mono text-mono-label uppercase text-ink-muted/70">Delete</th>
             </tr>
           </thead>
           <tbody>

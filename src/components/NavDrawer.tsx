@@ -96,7 +96,7 @@ export function NavDrawer({ thisWeekSection }: { thisWeekSection: NavSection }) 
             <div className="mt-6 flex flex-col gap-6">
               {sections.map((section) => (
                 <div key={section.title}>
-                  <p className="font-body text-[11px] uppercase tracking-wider text-ink-muted/70">{section.title}</p>
+                  <p className="font-body text-mono-label uppercase text-ink-muted/70">{section.title}</p>
                   <ul className="mt-2 flex flex-col gap-1">
                     {section.links.map((link) => (
                       <li key={link.title}>

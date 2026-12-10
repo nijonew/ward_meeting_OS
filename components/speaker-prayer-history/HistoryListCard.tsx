@@ -78,7 +78,7 @@ export function HistoryListCard({
   return (
     <div className="rounded border border-rule bg-surface p-6">
       <div className="rounded border border-accent/30 bg-accent/5 p-3">
-        <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">Due</p>
+        <p className="font-mono text-mono-label uppercase text-ink-muted/70">Due</p>
         {duePeople.length === 0 ? (
           <p className="mt-1 text-caption text-ink-muted">Check someone below to add them here.</p>
         ) : (
@@ -110,7 +110,7 @@ export function HistoryListCard({
                   <span className="inline-block w-3.5" />
                 )}
                 <span>
-                  <span className="font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">{e.role}</span>{" "}
+                  <span className="font-mono text-mono-label uppercase text-ink-muted/70">{e.role}</span>{" "}
                   <span className="text-ink">{e.person_name}</span>
                   {e.topic && <span className="text-ink-muted"> &middot; {e.topic}</span>}
                   {e.person_id && notesByPerson.get(e.person_id)?.[noteKey] && (

@@ -54,7 +54,7 @@ export function ConductingRowList({ rows }: { rows: ConductingRow[] }) {
           return (
             <p
               key={row.id}
-              className="mt-2 border-t-2 border-rule pt-4 font-mono text-[11px] uppercase tracking-wider text-ink-muted/70 first:mt-0 first:border-t-0 first:pt-0"
+              className="mt-2 border-t-2 border-rule pt-4 font-mono text-mono-label uppercase text-ink-muted/70 first:mt-0 first:border-t-0 first:pt-0"
             >
               {row.label}
             </p>
@@ -65,7 +65,7 @@ export function ConductingRowList({ rows }: { rows: ConductingRow[] }) {
 
         return (
           <div key={row.id}>
-            <p className="font-mono text-[11px] uppercase tracking-wider text-ink-muted/70">{row.label}</p>
+            <p className="font-mono text-mono-label uppercase text-ink-muted/70">{row.label}</p>
             {text &&
               (row.url ? (
                 <a

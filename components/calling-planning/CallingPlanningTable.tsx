@@ -865,7 +865,7 @@ export function CallingPlanningTable({
               {COLUMNS.map((c) => (
                 <th
                   key={c.key}
-                  className="relative py-2 pl-2 pr-4 text-left font-mono text-[10px] uppercase tracking-wider text-ink-muted/70"
+                  className="relative py-2 pl-2 pr-4 text-left font-mono text-mono-label uppercase text-ink-muted/70"
                 >
                   <div className="flex items-center">
                     <button
@@ -1062,20 +1062,25 @@ export function CallingPlanningTable({
           >
             {save.isPending ? "Saving..." : "Save All Changes"}
           </button>
+          {/* The save's result travels with the button: left down here it would
+              sit below the fold exactly when someone saved from a scrolled
+              position. Width-capped because this line can run long ("Saved 3 of
+              7 changed row(s). 2 failed: ...") and the header should wrap it,
+              not be stretched by it.
+
+              One combined line -- see describeSaveOutcome's own comment for how
+              it folds the existing-row result together with whatever happened
+              to any duplicate rows this round. A stale "Saved." is suppressed
+              the instant a new save starts (matching the original behavior); a
+              stale caution/danger message is deliberately left showing through
+              a retry rather than flashing away. */}
+          {status && (!save.isPending || status.tone !== "success") && (
+            <p className={`max-w-[28ch] text-caption ${status.tone === "danger" ? "text-danger" : status.tone === "caution" ? "text-ink" : "text-success"}`}>
+              {status.text}
+            </p>
+          )}
+          {save.isError && <p role="alert" className="max-w-[28ch] text-caption text-danger">{save.error.message}</p>}
         </HeaderActions>
-        {/* One combined line now -- see describeSaveOutcome's own
-            comment for how it folds the existing-row result together
-            with whatever happened to any duplicate rows this round.
-            A stale "Saved." is suppressed the instant a new save
-            starts (matching the original behavior); a stale caution/
-            danger message is deliberately left showing through a retry
-            rather than flashing away. */}
-        {status && (!save.isPending || status.tone !== "success") && (
-          <p className={`text-body ${status.tone === "danger" ? "text-danger" : status.tone === "caution" ? "text-ink" : "text-success"}`}>
-            {status.text}
-          </p>
-        )}
-        {save.isError && <p role="alert" className="text-danger">{save.error.message}</p>}
         {remove.isError && <p role="alert" className="text-danger">{remove.error.message}</p>}
         {isFetching && !save.isPending && <p className="text-caption text-ink-muted">Refreshing&hellip;</p>}
       </div>

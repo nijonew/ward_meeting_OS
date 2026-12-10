@@ -206,7 +206,7 @@ export function TeachingGridForm({
                 {COLUMNS.map((c) => (
                   <th
                     key={c.key}
-                    className={`relative py-2 pl-2 pr-4 font-mono text-[10px] uppercase tracking-wider text-ink-muted/70 ${
+                    className={`relative py-2 pl-2 pr-4 font-mono text-mono-label uppercase text-ink-muted/70 ${
                       c.key === "cancelled" ? "text-center" : "text-left"
                     }`}
                   >
@@ -225,7 +225,7 @@ export function TeachingGridForm({
                   <td className="px-2 py-2 align-top text-caption text-ink">
                     {formatDate(row.classDate)}
                     {row.cancelled && (
-                      <div className="font-mono text-[10px] uppercase tracking-wider text-danger">Cancelled</div>
+                      <div className="font-mono text-mono-label uppercase text-danger">Cancelled</div>
                     )}
                   </td>
                   <td className="px-2 py-1.5 align-top">

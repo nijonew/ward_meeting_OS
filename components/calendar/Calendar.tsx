@@ -74,7 +74,7 @@ export function Calendar({ calendar, items, isVerified, monthLink, itemLink }: C
             {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((label) => (
               <div
                 key={label}
-                className="px-2 py-1 text-center font-mono text-[10px] uppercase tracking-wider text-ink-muted"
+                className="px-2 py-1 text-center font-mono text-mono-label uppercase text-ink-muted"
               >
                 {label}
               </div>

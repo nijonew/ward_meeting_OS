@@ -939,7 +939,7 @@ export function ActivitiesTable({
         <thead>
           <tr>
             {columns.map((c) => (
-              <th key={c.key} className="relative py-2 pl-2 pr-4 text-left font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">
+              <th key={c.key} className="relative py-2 pl-2 pr-4 text-left font-mono text-mono-label uppercase text-ink-muted/70">
                 <div className="flex items-center">
                   <button
                     type="button"
@@ -965,7 +965,7 @@ export function ActivitiesTable({
               </th>
             ))}
             {editable && (
-              <th className="relative py-2 pl-2 pr-4 text-left font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">
+              <th className="relative py-2 pl-2 pr-4 text-left font-mono text-mono-label uppercase text-ink-muted/70">
                 Confirmed
                 <ColumnResizeHandle
                   onResize={(deltaX) => resizeColumn("confirmed", deltaX, MIN_COLUMN_WIDTH)}
@@ -974,7 +974,7 @@ export function ActivitiesTable({
               </th>
             )}
             {showOverwriteColumn && (
-              <th className="relative py-2 pl-2 pr-4 text-left font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">
+              <th className="relative py-2 pl-2 pr-4 text-left font-mono text-mono-label uppercase text-ink-muted/70">
                 Overwrite
                 <ColumnResizeHandle
                   onResize={(deltaX) => resizeColumn("overwrite", deltaX, MIN_COLUMN_WIDTH)}
@@ -983,7 +983,7 @@ export function ActivitiesTable({
               </th>
             )}
             {showDeleteColumn && (
-              <th className="sticky right-0 z-10 border-l border-rule/60 bg-surface px-2 py-2 text-left font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">
+              <th className="sticky right-0 z-10 border-l border-rule/60 bg-surface px-2 py-2 text-left font-mono text-mono-label uppercase text-ink-muted/70">
                 Delete
               </th>
             )}
@@ -1047,10 +1047,10 @@ export function ActivitiesTable({
                     row.title
                   )}
                   {row.cancelled && (
-                    <span className="ml-2 font-mono text-[10px] uppercase tracking-wider text-danger">Cancelled</span>
+                    <span className="ml-2 font-mono text-mono-label uppercase text-danger">Cancelled</span>
                   )}
                   {isPendingRow && (
-                    <span className="ml-2 font-mono text-[10px] uppercase tracking-wider text-accent">
+                    <span className="ml-2 font-mono text-mono-label uppercase text-accent">
                       New -- not yet saved
                     </span>
                   )}

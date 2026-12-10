@@ -136,7 +136,7 @@ export function YouthActivityScheduleManager({
       {rules.length > 0 && (
         <table className="mt-4 w-full min-w-[640px] text-body">
           <thead>
-            <tr className="border-b border-rule text-left font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">
+            <tr className="border-b border-rule text-left font-mono text-mono-label uppercase text-ink-muted/70">
               <th className="pb-2 pr-3">Title</th>
               <th className="pb-2 pr-3">Group</th>
               <th className="pb-2 pr-3">Schedule</th>
@@ -155,7 +155,7 @@ export function YouthActivityScheduleManager({
                     type="button"
                     onClick={() => onToggle(r.id, r.active)}
                     className={[
-                      "font-mono text-[10px] uppercase tracking-wider",
+                      "font-mono text-mono-label uppercase",
                       r.active ? "text-success" : "text-ink-muted/50",
                     ].join(" ")}
                   >

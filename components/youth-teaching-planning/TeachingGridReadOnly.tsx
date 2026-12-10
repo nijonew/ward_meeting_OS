@@ -68,19 +68,19 @@ export function TeachingGridReadOnly({
         <table className="w-full border-collapse text-body">
           <thead>
             <tr>
-              <th className="px-2 py-2 text-left font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">
+              <th className="px-2 py-2 text-left font-mono text-mono-label uppercase text-ink-muted/70">
                 Sunday
               </th>
-              <th className="px-2 py-2 text-left font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">
+              <th className="px-2 py-2 text-left font-mono text-mono-label uppercase text-ink-muted/70">
                 Topic
               </th>
               {showTeacher && (
-                <th className="px-2 py-2 text-left font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">
+                <th className="px-2 py-2 text-left font-mono text-mono-label uppercase text-ink-muted/70">
                   Teacher
                 </th>
               )}
               {showNotes && (
-                <th className="px-2 py-2 text-left font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">
+                <th className="px-2 py-2 text-left font-mono text-mono-label uppercase text-ink-muted/70">
                   Notes
                 </th>
               )}
@@ -92,7 +92,7 @@ export function TeachingGridReadOnly({
                 <td className="whitespace-nowrap px-2 py-2 align-top text-caption text-ink">{formatDate(row.classDate)}</td>
                 <td className="px-2 py-2 align-top text-caption text-ink">
                   {row.cancelled ? (
-                    <span className="font-mono text-[10px] uppercase tracking-wider text-danger">Cancelled</span>
+                    <span className="font-mono text-mono-label uppercase text-danger">Cancelled</span>
                   ) : (
                     row.topic || "—"
                   )}
