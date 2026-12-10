@@ -2,6 +2,7 @@ import { useMutation, useQuery, useSuspenseQuery, type QueryClient } from "@tans
 import { HeadContent, Link, Outlet, Scripts, useRouter, createRootRouteWithContext } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { FeedbackWidget } from "../features/feedback/feedback-widget";
+import { HeaderActionsProvider } from "@/src/components/HeaderActions";
 import { NavDrawer } from "../components/NavDrawer";
 import type { NavSection } from "../features/meetings/home-nav-sections";
 import styles from "../styles.css?url";
@@ -75,8 +76,10 @@ function SiteLayout() {
   };
 
   return (
+    <HeaderActionsProvider>
+      {(headerActionSlot) => (
     <main className="mx-auto flex min-h-screen max-w-3xl flex-col px-6 py-12 sm:px-8">
-      <header className="sticky top-0 z-20 flex flex-col gap-2 border-b border-rule bg-paper pb-6 sm:flex-row sm:items-baseline sm:justify-between">
+      <header className="sticky top-0 z-20 flex flex-col gap-2 border-b-2 border-accent bg-paper pb-6 sm:flex-row sm:items-baseline sm:justify-between">
         <div className="flex items-center gap-3">
           <NavDrawer thisWeekSection={thisWeekSection} />
           {/* Deliberately off the content type scale. The wordmark is chrome,
@@ -84,11 +87,16 @@ function SiteLayout() {
               shouldn't follow display-m if section headings are ever retuned.
               design.md's scale has no wordmark step; leave this as a raw size
               rather than borrowing a content token for it. */}
-          <Link to="/" className="font-display text-xl tracking-tight text-ink transition-colors hover:text-ink-muted">
+          <Link to="/" className="font-display text-xl tracking-tight text-accent transition-colors hover:text-accent-deep">
             {wardName}
           </Link>
         </div>
         <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+          {/* A page's save button is painted in here, so it stays on screen
+              however far down a long grid you've scrolled. First in the
+              cluster, so it reads as the primary action rather than trailing
+              behind "Sign out". */}
+          {headerActionSlot}
           {whoAmI && (
             <span className="text-xs text-ink-muted" title={`Features: ${featureList}`}>
               {whoAmI}
@@ -126,5 +134,7 @@ function SiteLayout() {
       <Outlet />
       {signedIn && <FeedbackWidget />}
     </main>
+      )}
+    </HeaderActionsProvider>
   );
 }

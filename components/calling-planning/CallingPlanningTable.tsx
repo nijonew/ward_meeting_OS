@@ -1,3 +1,4 @@
+import { HeaderActions } from "@/src/components/HeaderActions";
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -1049,14 +1050,19 @@ export function CallingPlanningTable({
       {visibleRows.length === 0 && <p className="mt-3 text-sm text-ink-muted">No rows match the current filters.</p>}
 
       <div className="mt-4 flex items-center gap-3">
-        <button
-          type="button"
-          disabled={!dirty || save.isPending}
-          onClick={() => save.mutate(drafts)}
-          className="rounded bg-accent px-4 py-2 text-sm font-medium text-paper transition-colors hover:bg-accent-deep disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          {save.isPending ? "Saving..." : "Save All Changes"}
-        </button>
+        {/* In the sticky header -- this grid is long enough that the button
+            was routinely off screen. An onClick save, so portalling it does
+            not break any form association. */}
+        <HeaderActions>
+          <button
+            type="button"
+            disabled={!dirty || save.isPending}
+            onClick={() => save.mutate(drafts)}
+            className="rounded bg-accent px-4 py-2 text-sm font-medium text-paper transition-colors hover:bg-accent-deep disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            {save.isPending ? "Saving..." : "Save All Changes"}
+          </button>
+        </HeaderActions>
         {/* One combined line now -- see describeSaveOutcome's own
             comment for how it folds the existing-row result together
             with whatever happened to any duplicate rows this round.

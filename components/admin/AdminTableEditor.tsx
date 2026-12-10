@@ -1,3 +1,4 @@
+import { HeaderActions } from "@/src/components/HeaderActions";
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getCoreRowModel, getSortedRowModel, useReactTable, type ColumnDef, type SortingState } from "@tanstack/react-table";
@@ -932,14 +933,20 @@ export function AdminTableEditor({
       )}
 
       <div className="mt-4 flex items-center gap-3">
-        <button
-          type="button"
-          disabled={!anyDirty || pending}
-          onClick={saveAll}
-          className="rounded bg-accent px-4 py-2 text-sm font-medium text-paper transition-colors hover:bg-accent-deep disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          {pending ? "Saving..." : "Save All Changes"}
-        </button>
+        {/* Painted into the sticky header so it stays reachable part-way down
+            a long table. Safe to portal because the save is an onClick, not a
+            form submit -- a submit button loses its form association once it
+            leaves the <form>. The status messages below stay in place. */}
+        <HeaderActions>
+          <button
+            type="button"
+            disabled={!anyDirty || pending}
+            onClick={saveAll}
+            className="rounded bg-accent px-4 py-2 text-sm font-medium text-paper transition-colors hover:bg-accent-deep disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            {pending ? "Saving..." : "Save All Changes"}
+          </button>
+        </HeaderActions>
         {error && <p className="text-sm text-danger">{error}</p>}
         {duplicateNotice && !error && <p className="text-sm text-ink">{duplicateNotice}</p>}
         {!pending && !anyDirty && justSaved && !error && <p className="text-sm text-success">Saved.</p>}

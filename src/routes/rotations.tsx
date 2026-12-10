@@ -1,3 +1,4 @@
+import { HeaderActions } from "@/src/components/HeaderActions";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useState } from "react";
@@ -126,7 +127,11 @@ function AssignmentGrid({ data, type, userId }: { data: GridData; type: MeetingT
   }
 
   return (
-    <form className="grid gap-2" onSubmit={(event) => {
+    /* id + the button's matching `form="..."` below: this is the one save
+       button here that really is a form submit, and a portal into the header
+       takes it out of the <form>. The HTML form attribute re-associates them
+       across the tree, which is exactly what it is for. */
+    <form id="assignment-grid" className="grid gap-2" onSubmit={(event) => {
       event.preventDefault();
       if (save.isPending || !Object.keys(edits).length) return;
       save.mutate({ action: "save", type, edits: Object.values(edits) }, { onSuccess: () => setEdits({}) });
@@ -174,10 +179,12 @@ function AssignmentGrid({ data, type, userId }: { data: GridData; type: MeetingT
           </tbody>
         </table>
       </DualScrollbar>
-      <button type="submit" disabled={save.isPending || !Object.keys(edits).length}
-        className="w-fit rounded bg-accent px-4 py-2 text-paper disabled:opacity-50">
-        {save.isPending ? "Saving…" : "Save changes"}
-      </button>
+      <HeaderActions>
+        <button type="submit" form="assignment-grid" disabled={save.isPending || !Object.keys(edits).length}
+          className="w-fit rounded bg-accent px-4 py-2 text-paper disabled:opacity-50">
+          {save.isPending ? "Saving…" : "Save changes"}
+        </button>
+      </HeaderActions>
       {save.isError && <p role="alert" className="text-danger">{save.error.message}</p>}
       {save.isSuccess && !Object.keys(edits).length && <p role="status">
         {save.data.clearedVacant ? `Saved. Vacant callings left ${save.data.clearedVacant} assignments empty.` : "Saved."}

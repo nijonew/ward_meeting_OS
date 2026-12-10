@@ -1,3 +1,4 @@
+import { HeaderActions } from "@/src/components/HeaderActions";
 import { MeetingAnnouncementBlocks } from "@/src/features/meetings/meeting-announcement-blocks";
 import { VisitingAuthorities } from "@/src/features/meetings/visiting-authorities";
 import { MeetingRabnm } from "@/src/features/rabnm/meeting-rabnm";
@@ -238,10 +239,16 @@ function PlanningPage() {
 function CombinedSaveBar({ save }: { save: ReturnType<typeof useCombinedSave> }) {
   return (
     <div className="flex items-center gap-3 border-y border-rule py-3">
-      <button type="button" onClick={save.submit} disabled={save.isPending}
-        className="rounded bg-accent px-4 py-2 font-medium text-paper">
-        {save.isPending ? "Saving…" : "Save All Changes"}
-      </button>
+      {/* In the sticky header: the agenda runs well past a screen, so the
+          save was usually scrolled away. Still safe to portal even though
+          this drives real <form>s -- useCombinedSave calls requestSubmit()
+          on them by id, so the button never relied on being inside one. */}
+      <HeaderActions>
+        <button type="button" onClick={save.submit} disabled={save.isPending}
+          className="rounded bg-accent px-4 py-2 font-medium text-paper">
+          {save.isPending ? "Saving…" : "Save All Changes"}
+        </button>
+      </HeaderActions>
       {save.error && <p role="alert" className="text-sm text-danger">{save.error}</p>}
       {save.isSuccess && <p role="status" className="text-sm">Saved</p>}
     </div>
