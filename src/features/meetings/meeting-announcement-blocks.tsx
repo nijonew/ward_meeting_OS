@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { DragHandle } from "@/components/drag-reorder/DragHandle";
 import { DragReorderGroup } from "@/components/drag-reorder/DragReorderGroup";
 import { useSortableRow } from "@/lib/hooks/use-sortable-row";
-import type { AgendaRow } from "@/lib/data/agenda-rows";
+import type { AgendaRow, AgendaSegment } from "@/lib/data/agenda-rows";
 import type { PulledAnnouncement } from "@/lib/data/sacrament-announcements";
 import { meetingKey, planningQuery } from "./meeting.queries";
 import { changeMeetingAnnouncement } from "./meeting-announcements.functions";
@@ -31,11 +31,15 @@ function AnnouncementBlock({ meetingId, row, available, editable }: {
       await client.cancelQueries({ queryKey: query.queryKey, exact: true });
       const previous = client.getQueryData(query.queryKey);
       if (previous?.status !== "ready") return;
-      const update = (item: AgendaRow) => item.kind === "announcements" && item.id === row.id
-        ? { ...item, items: reorderProgram(item.items, edit.order) } : item;
+      const update = (segment: AgendaSegment) => segment.type === "announcements" && segment.row.id === row.id
+        ? { ...segment, row: { ...segment.row, items: reorderProgram(segment.row.items, edit.order) } } : segment;
       const updated = client.setQueryData<typeof previous>(query.queryKey, {
         ...previous,
-        agenda: { ...previous.agenda, opening: previous.agenda.opening.map(update), closing: previous.agenda.closing.map(update) },
+        agenda: {
+          ...previous.agenda,
+          openingSegments: previous.agenda.openingSegments.map(update),
+          closingSegments: previous.agenda.closingSegments.map(update),
+        },
       });
       return { previous, updated };
     },
@@ -50,7 +54,7 @@ function AnnouncementBlock({ meetingId, row, available, editable }: {
   const ids = row.items.map(({ id }) => id);
   return (
     <section className="grid gap-3">
-      <h2 className="font-display text-xl">{row.label}</h2>
+      <h2 className="font-display text-display-m">{row.label}</h2>
       {ids.length ? (
         <DragReorderGroup ids={ids} optimistic={false} onReorder={(order) => {
           if (editable && !change.isPending) change.mutate({ action: "reorder", expected: ids, order });

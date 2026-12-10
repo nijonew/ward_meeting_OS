@@ -244,7 +244,9 @@ export const saveMeetingAgenda = createServerFn({ method: "POST" })
     const { supabase, userId, meetingTypeId } = context;
     const [planning, people] = await Promise.all([readSacramentPlanningData(supabase, id), readActivePeople(supabase)]);
     const agenda = await readSacramentAgenda(supabase, id, meetingTypeId, planning, people);
-    const current = new Map([...agenda.opening, ...agenda.closing].flatMap(agendaFieldGroups).flatMap(Object.entries));
+    const gridRows = [...agenda.openingSegments, ...agenda.closingSegments]
+      .flatMap((segment) => segment.type === "grid" ? segment.rows : []);
+    const current = new Map(gridRows.flatMap(agendaFieldGroups).flatMap(Object.entries));
     const baseline = parseAgendaBaseline(form.get("agenda_baseline"));
     if (form.has("agenda_baseline") && !baseline) return { error: "The agenda changed. Reload it and try again." };
     const patch = new FormData();

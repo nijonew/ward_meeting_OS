@@ -10,7 +10,8 @@ import { DragReorderGroup } from "@/components/drag-reorder/DragReorderGroup";
 import { useSortableRow } from "@/lib/hooks/use-sortable-row";
 import { useCombinedSave } from "@/lib/hooks/use-combined-save";
 import { StartAgendaFields } from "@/components/planning/StartAgendaFields";
-import type { AgendaRow } from "@/lib/data/agenda-rows";
+import { PersonOrGuestField } from "@/components/planning/PersonOrGuestField";
+import type { AgendaRow, AgendaSegment } from "@/lib/data/agenda-rows";
 import type { PersonOption } from "@/lib/data/people";
 import { agendaFieldGroups, buildAgendaPatch, editableAgendaFields } from "@/lib/data/agenda-form-fields";
 import { allProgramItemOptions } from "@/lib/data/sacrament-program-shared";
@@ -60,6 +61,64 @@ function AgendaPlanningForm({ id, formId, rows, people, hideActions, onStateChan
       <StartAgendaFields key={JSON.stringify(groups)} rows={displayed} people={people} />
     </PlanningForm>
   );
+}
+
+/** Every grid segment's own formId, but only when it actually has a
+ *  field to save -- same "don't register an empty form" rule the old
+ *  single opening/closing forms already followed, just checked per
+ *  chunk now that a half can hold more than one. */
+function gridFormIds(segments: AgendaSegment[]): string[] {
+  const ids: string[] = [];
+  for (const segment of segments) {
+    if (segment.type === "grid" && segment.rows.some((row) => editableAgendaFields(row).length > 0)) ids.push(segment.id);
+  }
+  return ids;
+}
+
+/**
+ * Renders one half's own segments (see segmentAgendaRows, lib/data/
+ * agenda-rows.ts) in the exact order they're actually in -- a grid
+ * chunk for a run of ordinary fields, or Visiting Authorities/Ward
+ * Business/an Announcements block right where that element really
+ * falls, rather than always after the whole grid regardless of its
+ * own position (2026-12-10 fix). `heading` shows once, above the
+ * first grid chunk this half actually has something to save in --
+ * every special section still carries its own heading, same as
+ * before.
+ */
+function AgendaSegments({ id, segments, heading, data, save }: {
+  id: string;
+  segments: AgendaSegment[];
+  heading: string;
+  data: ReadyPlanningData;
+  save: ReturnType<typeof useCombinedSave>;
+}) {
+  let shownHeading = false;
+  return <>{segments.map((segment) => {
+    if (segment.type === "visiting_authorities") {
+      return data.agenda.visitors && <VisitingAuthorities key="visiting_authorities" meetingId={id} {...data.agenda.visitors} />;
+    }
+    if (segment.type === "ward_business") {
+      return data.canManageRabnm && <MeetingRabnm key="ward_business" id={id} />;
+    }
+    if (segment.type === "announcements") {
+      return (
+        <MeetingAnnouncementBlocks key={segment.row.id} id={id} rows={[segment.row]}
+          blockIds={data.agenda.blockIds} pullable={data.agenda.pullableAnnouncements} />
+      );
+    }
+    if (!segment.rows.some((row) => editableAgendaFields(row).length > 0)) return null;
+    const node = (
+      <section key={segment.id} className="flex flex-col gap-3">
+        {!shownHeading && <h2 className="font-display text-display-m">{heading}</h2>}
+        <AgendaPlanningForm id={id} formId={segment.id} hideActions
+          onStateChange={(s) => save.report(segment.id, s)}
+          rows={segment.rows} people={data.people} />
+      </section>
+    );
+    shownHeading = true;
+    return node;
+  })}</>;
 }
 
 function ProgramOrder({ id, itemIds, children }: {
@@ -196,14 +255,11 @@ function ReadyPlanningPage({ id, data }: { id: string; data: ReadyPlanningData }
   const editableProgramItems = data.program.filter(
     (item) => item.kind === "speaker" || item.kind === "youth_speaker" || item.kind === "musical_number" || item.kind === "intermediate_hymn"
   );
-  const hasOpeningAgenda = data.agenda.opening.some((row) => editableAgendaFields(row).length > 0);
-  const hasClosingAgenda = data.agenda.closing.some((row) => editableAgendaFields(row).length > 0);
-
   const formIds = [
     "format",
-    ...(hasOpeningAgenda ? ["agenda-opening"] : []),
+    ...gridFormIds(data.agenda.openingSegments),
     ...editableProgramItems.map((item) => `program-${item.id}`),
-    ...(hasClosingAgenda ? ["agenda-closing"] : []),
+    ...gridFormIds(data.agenda.closingSegments),
   ];
   const save = useCombinedSave(formIds);
 
@@ -223,20 +279,11 @@ function ReadyPlanningPage({ id, data }: { id: string; data: ReadyPlanningData }
         save: (form) => saveSacramentMeetingFormat({ data: form }),
       }} />
 
-      {hasOpeningAgenda && (
-        <section className="flex flex-col gap-3">
-          <h2 className="font-display text-xl">Agenda</h2>
-          <AgendaPlanningForm id={id} formId="agenda-opening" hideActions
-            onStateChange={(s) => save.report("agenda-opening", s)}
-            rows={data.agenda.opening} people={data.people} />
-        </section>
-      )}
-      {data.agenda.visitors && <VisitingAuthorities meetingId={id} {...data.agenda.visitors} />}
-      {data.canManageRabnm && <MeetingRabnm id={id} />}
-      <MeetingAnnouncementBlocks id={id} rows={data.agenda.opening} blockIds={data.agenda.blockIds} pullable={data.agenda.pullableAnnouncements} />
+      <AgendaSegments id={id} segments={data.agenda.openingSegments} heading="Agenda" data={data} save={save} />
+      {!data.agenda.hasWardBusinessElement && data.canManageRabnm && <MeetingRabnm id={id} />}
 
       <section className="flex flex-col gap-3">
-        <h2 className="font-display text-xl">Teaching program</h2>
+        <h2 className="font-display text-display-m">Teaching program</h2>
         <PlanningForm id={id} save={(form) => addMeetingProgramItem({ data: form })} submitLabel="Add item">
           <label className="flex w-full flex-col gap-1">
             Program item
@@ -259,19 +306,8 @@ function ReadyPlanningPage({ id, data }: { id: string; data: ReadyPlanningData }
           <PlanningForm key={item.id} id={id} formId={formId} hideActions onStateChange={onStateChange}
             save={(form) => saveMeetingSpeaker({ data: form })}>
             <input type="hidden" name="slot" value={item.itemKey} />
-            <label className="flex w-full flex-col gap-1">
-              {item.label}
-              <select name="person_id" defaultValue={item.personId} className="rounded border border-rule px-2 py-1">
-                <option value="">Choose a person or enter a guest</option>
-                {data.people.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
-                {item.personId && !data.people.some((person) => person.id === item.personId) &&
-                  <option value={item.personId}>Current assignment</option>}
-              </select>
-            </label>
-            <label className="flex w-full flex-col gap-1">
-              Guest name
-              <input name="guest_name" defaultValue={item.guestName} maxLength={200} className="rounded border border-rule px-2 py-1" />
-            </label>
+            <PersonOrGuestField label={item.label} personField="person_id" guestField="guest_name"
+              personValue={item.personId} guestValue={item.guestName} people={data.people} />
           </PlanningForm>
         ) : item.kind === "musical_number" || item.kind === "intermediate_hymn" ? (
           <PlanningForm key={item.id} id={id} formId={formId} hideActions onStateChange={onStateChange}
@@ -310,15 +346,7 @@ function ReadyPlanningPage({ id, data }: { id: string; data: ReadyPlanningData }
           }}
         </ProgramOrder>
       </section>
-      <MeetingAnnouncementBlocks id={id} rows={data.agenda.closing} blockIds={data.agenda.blockIds} pullable={data.agenda.pullableAnnouncements} />
-      {hasClosingAgenda && (
-        <section className="flex flex-col gap-3">
-          <h2 className="font-display text-xl">Closing agenda</h2>
-          <AgendaPlanningForm id={id} formId="agenda-closing" hideActions
-            onStateChange={(s) => save.report("agenda-closing", s)}
-            rows={data.agenda.closing} people={data.people} />
-        </section>
-      )}
+      <AgendaSegments id={id} segments={data.agenda.closingSegments} heading="Closing agenda" data={data} save={save} />
 
       <CombinedSaveBar save={save} />
     </section>

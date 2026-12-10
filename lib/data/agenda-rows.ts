@@ -629,6 +629,66 @@ export function buildAgendaRows({
 }
 
 /**
+ * Groups a flat, already-ordered AgendaRow list into renderable chunks
+ * for Sacrament Meeting's own Planning page (2026-12-10, fixing a real
+ * report: "The elements of sacrament meeting are pulling into the
+ * planning view out of order from the order in the element order
+ * view"). Three row kinds -- `visiting_authorities`, `ward_business`,
+ * `announcements` -- have always needed their own real `<form>`(s)
+ * (add/remove/reorder actions with their own submit), which can't
+ * nest inside the single big agenda-grid `<form>` HTML forbids
+ * nesting forms in. The Planning page used to render all of them in
+ * one hardcoded order, right after the ENTIRE opening-half grid,
+ * regardless of where each one's own `sort_order` actually placed it
+ * among the ordinary elements -- so dragging Visiting Authorities (or
+ * Ward Business, or Announcements) around in the "Element Order"
+ * editor had no visible effect on where it actually showed up here.
+ *
+ * This walks the row list once and cuts a new "grid" segment every
+ * time one of those three kinds is hit, so the caller can render each
+ * special row's own dedicated component -- and resume a fresh grid
+ * chunk right where the flow left off -- in the exact sequence the
+ * elements are actually ordered in. `ward_business`/`visiting_authorities`
+ * can only ever appear once each (every other element key, besides
+ * `announcements`, is limited to one instance by `edit_meeting_template`'s
+ * own `add` action); `announcements` can repeat, each becoming its own
+ * segment carrying that one row.
+ */
+export type AgendaSegment =
+  | { type: "grid"; id: string; rows: AgendaRow[] }
+  | { type: "visiting_authorities" }
+  | { type: "ward_business" }
+  | { type: "announcements"; row: Extract<AgendaRow, { kind: "announcements" }> };
+
+export function segmentAgendaRows(rows: AgendaRow[], idPrefix: string): AgendaSegment[] {
+  const segments: AgendaSegment[] = [];
+  let current: AgendaRow[] = [];
+  let gridCount = 0;
+  const flushGrid = () => {
+    if (current.length > 0) {
+      segments.push({ type: "grid", id: `${idPrefix}-${gridCount++}`, rows: current });
+      current = [];
+    }
+  };
+  for (const row of rows) {
+    if (row.kind === "visiting_authorities") {
+      flushGrid();
+      segments.push({ type: "visiting_authorities" });
+    } else if (row.kind === "ward_business") {
+      flushGrid();
+      segments.push({ type: "ward_business" });
+    } else if (row.kind === "announcements") {
+      flushGrid();
+      segments.push({ type: "announcements", row });
+    } else {
+      current.push(row);
+    }
+  }
+  flushGrid();
+  return segments;
+}
+
+/**
  * Splits an ordered element list into named sections at every
  * `resolution_kind === 'section'` divider (2026-10-19) -- the generic
  * version of the single before/after split
