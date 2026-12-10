@@ -195,7 +195,7 @@ export function TeachingGridForm({
       <fieldset disabled={pending}>
       <div className="mt-4">
         <DualScrollbar>
-          <table className="border-collapse text-sm" style={{ tableLayout: "fixed", width: totalTableWidth }}>
+          <table className="border-collapse text-body" style={{ tableLayout: "fixed", width: totalTableWidth }}>
             <colgroup>
               {COLUMNS.map((c) => (
                 <col key={c.key} style={{ width: widths[c.key] }} />
@@ -222,7 +222,7 @@ export function TeachingGridForm({
             <tbody>
               {rows.map((row) => (
                 <tr key={JSON.stringify(row)} className="border-t border-rule-strong/40 even:bg-accent-soft hover:bg-accent/15">
-                  <td className="px-2 py-2 align-top text-xs text-ink">
+                  <td className="px-2 py-2 align-top text-caption text-ink">
                     {formatDate(row.classDate)}
                     {row.cancelled && (
                       <div className="font-mono text-[10px] uppercase tracking-wider text-danger">Cancelled</div>
@@ -234,7 +234,7 @@ export function TeachingGridForm({
                       name={`${row.classDate}::teacher`}
                       defaultValue={row.teacher}
                       placeholder="One name, or several separated by commas"
-                      className="w-full rounded border border-rule bg-paper px-2 py-1.5 text-xs text-ink"
+                      className="w-full rounded border border-rule bg-paper px-2 py-1.5 text-caption text-ink"
                     />
                   </td>
                   <td className="px-2 py-1.5 align-top">
@@ -242,10 +242,10 @@ export function TeachingGridForm({
                       type="text"
                       name={`${row.classDate}::topic`}
                       defaultValue={row.topic}
-                      className="w-full rounded border border-rule bg-paper px-2 py-1.5 text-xs text-ink"
+                      className="w-full rounded border border-rule bg-paper px-2 py-1.5 text-caption text-ink"
                     />
                     {row.cancelled && row.cancellationNote && (
-                      <div className="mt-1 text-xs text-danger">Cancelled: {row.cancellationNote}</div>
+                      <div className="mt-1 text-caption text-danger">Cancelled: {row.cancellationNote}</div>
                     )}
                   </td>
                   <td className="px-2 py-1.5 align-top">
@@ -253,7 +253,7 @@ export function TeachingGridForm({
                       type="text"
                       name={`${row.classDate}::notes`}
                       defaultValue={row.notes ?? ""}
-                      className="w-full rounded border border-rule bg-paper px-2 py-1.5 text-xs text-ink"
+                      className="w-full rounded border border-rule bg-paper px-2 py-1.5 text-caption text-ink"
                     />
                   </td>
                   <td className="px-2 py-1.5 text-center align-top">
@@ -277,13 +277,13 @@ export function TeachingGridForm({
         <button
           type="submit"
           disabled={!dirty || pending}
-          className="rounded bg-accent px-4 py-2 text-sm font-medium text-paper transition-colors hover:bg-accent-deep disabled:cursor-not-allowed disabled:opacity-40"
+          className="rounded bg-accent px-4 py-2 text-body font-medium text-paper transition-colors hover:bg-accent-deep disabled:cursor-not-allowed disabled:opacity-40"
         >
           {pending ? "Saving..." : "Save All Changes"}
         </button>
-        {(state.error || save.isError) && <p role="alert" className="text-sm text-danger">{state.error ?? "Could not save the teaching schedule."}</p>}
-        {!pending && !dirty && state.success && !state.error && <p className="text-sm text-success">Saved.</p>}
-        {isFetching && !pending && <p className="text-xs text-ink-muted">Refreshing&hellip;</p>}
+        {(state.error || save.isError) && <p role="alert" className="text-body text-danger">{state.error ?? "Could not save the teaching schedule."}</p>}
+        {!pending && !dirty && state.success && !state.error && <p className="text-body text-success">Saved.</p>}
+        {isFetching && !pending && <p className="text-caption text-ink-muted">Refreshing&hellip;</p>}
       </div>
       </fieldset>
     </form>

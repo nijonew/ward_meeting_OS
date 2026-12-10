@@ -41,7 +41,7 @@ function PublicMeetingPage() {
     <section className="flex flex-col gap-4">
       <div>
         <h1 className="font-display text-display-l">{title}</h1>
-        <p className="text-sm text-ink-muted">{formatAnnouncementDate(date)}</p>
+        <p className="text-body text-ink-muted">{formatAnnouncementDate(date)}</p>
       </div>
       {program.status === "ready" ? <PublicProgram view={program.view} /> : (
         <p className="text-ink-muted">

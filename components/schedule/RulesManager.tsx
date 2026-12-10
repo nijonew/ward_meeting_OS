@@ -41,7 +41,7 @@ export function RulesManager({
       <h2 className="font-display text-display-m">Cadence</h2>
 
       {rules.length > 0 && (
-        <table className="mt-4 w-full min-w-[640px] text-sm">
+        <table className="mt-4 w-full min-w-[640px] text-body">
           <thead>
             <tr className="border-b border-rule text-left font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">
               <th className="pb-2 pr-3">Meeting Type</th>
@@ -79,7 +79,7 @@ export function RulesManager({
                         setMode({ kind: "edit", rule: r });
                         setFormKey((k) => k + 1);
                       }}
-                      className="text-xs text-ink-muted hover:text-ink"
+                      className="text-caption text-ink-muted hover:text-ink"
                     >
                       Edit
                     </button>
@@ -89,11 +89,11 @@ export function RulesManager({
                         setMode({ kind: "copy", rule: r });
                         setFormKey((k) => k + 1);
                       }}
-                      className="text-xs text-ink-muted hover:text-ink"
+                      className="text-caption text-ink-muted hover:text-ink"
                     >
                       Copy
                     </button>
-                    <button type="button" onClick={() => onDelete(r.id)} className="text-xs text-danger/70 hover:text-danger">
+                    <button type="button" onClick={() => onDelete(r.id)} className="text-caption text-danger/70 hover:text-danger">
                       Delete
                     </button>
                   </span>

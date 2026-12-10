@@ -9,7 +9,7 @@ const optionsQuery = queryOptions({
   queryKey: ["meeting-creation-options"],
   queryFn: () => getMeetingCreationOptions(),
 });
-const fieldClass = "rounded border border-rule bg-paper px-3 py-2 text-base";
+const fieldClass = "rounded border border-rule bg-paper px-3 py-2 text-body";
 
 export const Route = createFileRoute("/meetings/new")({
   loader: async ({ location, context }) => {

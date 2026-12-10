@@ -85,7 +85,7 @@ export function TemplateEditor({ scope, queryKey, included, available }: {
               edit.mutate({ action: "publish" });
             }
           }}>Save as default template</button>
-          {!hasChanged && <p className="text-sm text-ink-muted">No changes to save yet.</p>}
+          {!hasChanged && <p className="text-body text-ink-muted">No changes to save yet.</p>}
         </div>
       )}
       {edit.isError && <p role="alert" className="text-danger">{edit.error.message}</p>}
@@ -106,14 +106,14 @@ function TemplateRow({ item, busy, onEdit }: { item: TemplateElementRow; busy: b
           const count = Number(new FormData(event.currentTarget).get("slots"));
           if (!busy) onEdit({ action: "slots", rowId: item.id, count });
         }}>
-          <label className="flex items-center gap-1 text-sm">Slots
+          <label className="flex items-center gap-1 text-body">Slots
             <input type="number" name="slots" min={1} max={item.max_slots ?? 10} defaultValue={item.slot_count ?? 1}
               required className="w-16 rounded border border-rule bg-surface px-2 py-2" />
           </label>
-          <button type="submit" disabled={busy} className="text-sm underline">Save slots</button>
+          <button type="submit" disabled={busy} className="text-body underline">Save slots</button>
         </form>
       )}
-      <button type="button" disabled={busy} className="text-sm text-danger underline"
+      <button type="button" disabled={busy} className="text-body text-danger underline"
         onClick={() => onEdit({ action: "remove", rowId: item.id })}>Remove</button>
     </li>
   );

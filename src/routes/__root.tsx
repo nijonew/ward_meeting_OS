@@ -98,7 +98,7 @@ function SiteLayout() {
               behind "Sign out". */}
           {headerActionSlot}
           {whoAmI && (
-            <span className="text-xs text-ink-muted" title={`Features: ${featureList}`}>
+            <span className="text-caption text-ink-muted" title={`Features: ${featureList}`}>
               {whoAmI}
             </span>
           )}
@@ -130,7 +130,7 @@ function SiteLayout() {
           )}
         </div>
       </header>
-      {logout.isError && <p role="alert" className="mt-4 text-sm text-danger">Could not sign out. Try again.</p>}
+      {logout.isError && <p role="alert" className="mt-4 text-body text-danger">Could not sign out. Try again.</p>}
       <Outlet />
       {signedIn && <FeedbackWidget />}
     </main>

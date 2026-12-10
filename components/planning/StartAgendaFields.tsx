@@ -7,7 +7,7 @@ import { SuggestField } from "@/components/planning/SuggestField";
 const inputClass = "w-full rounded border border-rule bg-surface px-2 py-2";
 
 function Field({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
-  return <label className={`flex flex-col gap-1 text-sm ${className ?? ""}`}>{label}{children}</label>;
+  return <label className={`flex flex-col gap-1 text-body ${className ?? ""}`}>{label}{children}</label>;
 }
 
 function TextField({ label, name, value, className }: {
@@ -100,7 +100,7 @@ function AgendaField({ row, people }: { row: AgendaRow; people: PersonOption[] }
           {/* pb-2 lifts the box off the row's baseline so it lines up with
               the middle of the announcer input beside it rather than
               sitting level with that input's bottom edge. */}
-          <label className="inline-flex shrink-0 items-center gap-2 pb-2 text-sm">
+          <label className="inline-flex shrink-0 items-center gap-2 pb-2 text-body">
             <input type="checkbox" className="h-4 w-4 flex-shrink-0 rounded border-rule"
               name={row.toggleField} defaultChecked={row.hasStakeBusiness} />
             {/* Not "Include stake business" -- the legend directly above already
@@ -114,7 +114,7 @@ function AgendaField({ row, people }: { row: AgendaRow; people: PersonOption[] }
               pre-save text after a save revalidated. Same fix already applied
               to the speaker/music fields for this exact reason. */}
           <SuggestField key={row.announcerValue} label="Announcer" name={row.announcerField} value={row.announcerValue}
-            options={row.announcerOptions} className="flex min-w-0 flex-1 flex-col gap-1 text-sm"
+            options={row.announcerOptions} className="flex min-w-0 flex-1 flex-col gap-1 text-body"
             placeholder="Choose a visiting authority or type a name" />
         </div>
       </fieldset>;

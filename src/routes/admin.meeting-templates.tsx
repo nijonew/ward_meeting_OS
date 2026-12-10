@@ -34,7 +34,7 @@ function MeetingTemplates() {
             <nav aria-label="Meeting format" className="flex flex-wrap gap-2">
               {SPECIAL_FORMATS.map(({ value, label }) => (
                 <Link key={value} to="/admin/meeting-templates" search={{ type: data.selected.slug, format: value }}
-                  aria-current={value === data.format ? "page" : undefined} className="rounded border border-rule p-2 text-sm">{label}</Link>
+                  aria-current={value === data.format ? "page" : undefined} className="rounded border border-rule p-2 text-body">{label}</Link>
               ))}
             </nav>
           )}

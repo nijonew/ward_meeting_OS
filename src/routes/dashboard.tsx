@@ -95,16 +95,16 @@ function MeetingDashboard() {
           {data.unassigned.length > 0 && destinations.length > 0 && (
             <section className="grid gap-2 rounded border border-rule bg-surface p-4">
               <h2 className="font-display text-display-m">Unassigned agenda items</h2>
-              <p className="text-xs text-ink-muted">
+              <p className="text-caption text-ink-muted">
                 Submitted through the public form without a specific meeting. Assign each one to a
                 meeting to bring it into that meeting&rsquo;s Agenda Items for review.
               </p>
               <ul className="grid gap-2">
                 {data.unassigned.map((item) => (
-                  <li key={item.id} className="rounded border border-rule/60 p-3 text-sm">
+                  <li key={item.id} className="rounded border border-rule/60 p-3 text-body">
                     <h3 className="font-display text-display-s">{item.title}</h3>
                     {item.body && item.body !== item.title && <p>{item.body}</p>}
-                    {item.submitted_by_name && <p className="text-sm text-ink-muted">Submitted by {item.submitted_by_name}</p>}
+                    {item.submitted_by_name && <p className="text-body text-ink-muted">Submitted by {item.submitted_by_name}</p>}
                     <form className="mt-2 flex flex-wrap items-end gap-3" onSubmit={(event) => {
                       event.preventDefault();
                       const meetingId = new FormData(event.currentTarget).get("meeting_id");
@@ -121,7 +121,7 @@ function MeetingDashboard() {
                           ))}
                         </select>
                       </label>
-                      <button className="rounded bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep" disabled={assign.isPending}>Assign</button>
+                      <button className="rounded bg-accent px-3 py-1.5 text-caption font-medium text-paper hover:bg-accent-deep" disabled={assign.isPending}>Assign</button>
                     </form>
                     {assign.variables?.itemId === item.id && (assign.isError || assign.data?.error) &&
                       <p role="alert">{assign.data?.error ?? "Could not assign the agenda item."}</p>}
@@ -132,7 +132,7 @@ function MeetingDashboard() {
           )}
 
           <div className="flex items-center justify-between">
-            <p className="font-body text-xs uppercase tracking-wider text-ink-muted">
+            <p className="font-body text-caption uppercase tracking-wider text-ink-muted">
               {search.type ? (
                 <Link to="/dashboard" search={{ ...search, type: undefined }} className="normal-case tracking-normal text-ink-muted/70 hover:text-ink">
                   Show all types
@@ -144,8 +144,8 @@ function MeetingDashboard() {
             </p>
             {data.canCreate && (
               <span className="flex items-center gap-3">
-                <Link to="/meeting-schedule" className="text-xs text-ink-muted hover:text-ink">Meeting Schedule</Link>
-                <Link to="/meetings/new" className="rounded bg-accent px-3 py-1.5 text-xs font-medium text-paper transition-colors hover:bg-accent-deep">
+                <Link to="/meeting-schedule" className="text-caption text-ink-muted hover:text-ink">Meeting Schedule</Link>
+                <Link to="/meetings/new" className="rounded bg-accent px-3 py-1.5 text-caption font-medium text-paper transition-colors hover:bg-accent-deep">
                   + New Meeting
                 </Link>
               </span>
@@ -153,7 +153,7 @@ function MeetingDashboard() {
           </div>
 
           {data.canCreate && data.meetings.length > 0 && (
-            <p className="-mt-2 text-xs text-ink-muted">
+            <p className="-mt-2 text-caption text-ink-muted">
               Cancel marks a meeting as not happening -- it stays visible, with a reason, so anyone
               checking normal meeting times sees it&rsquo;s superseded. Delete removes a meeting
               record outright, for a genuine mistake like an accidental duplicate -- it only ever
@@ -163,7 +163,7 @@ function MeetingDashboard() {
 
           {data.meetings.length === 0 ? <p className="text-ink-muted">No meetings scheduled yet.</p> : (
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-sm">
+              <table className="w-full border-collapse text-body">
                 <thead>
                   <tr>
                     <th className={columnHeadClass}>Date</th>
@@ -185,14 +185,14 @@ function MeetingDashboard() {
                           <td className="px-2 py-2 align-top">
                             <Link
                               preload={false}
-                              className="inline-flex items-center whitespace-nowrap rounded bg-accent px-4 py-2 text-sm font-medium text-paper transition-colors hover:bg-accent-deep"
+                              className="inline-flex items-center whitespace-nowrap rounded bg-accent px-4 py-2 text-body font-medium text-paper transition-colors hover:bg-accent-deep"
                               to={meeting.canManage ? "/meetings/$id/planning" : nonAdminHref}
                               params={{ id: meeting.id }}
                             >
                               {dateFormatter.format(new Date(`${meeting.date}T00:00:00Z`))}
                             </Link>
                           </td>
-                          {showType && <td className="px-2 py-2 align-top text-sm text-ink-muted">{meeting.title}</td>}
+                          {showType && <td className="px-2 py-2 align-top text-body text-ink-muted">{meeting.title}</td>}
                           <td className="px-2 py-2 align-top">
                             <div className="flex flex-wrap items-center gap-2">
                               {meeting.cancelled && (
@@ -234,17 +234,17 @@ function MeetingDashboard() {
                                   : { id: meeting.id, action: "delete" });
                               }}>
                                 {confirm.action === "cancel" ? (
-                                  <label className="grid gap-1 text-sm">Reason
+                                  <label className="grid gap-1 text-body">Reason
                                     <input name="reason" className="rounded border border-rule bg-paper px-2 py-1" />
                                   </label>
-                                ) : <p className="text-sm">Delete this meeting and all its agenda, assignments, and notes?</p>}
-                                <button className="rounded bg-danger px-3 py-1.5 text-xs font-medium text-paper hover:opacity-90" disabled={update.isPending}>
+                                ) : <p className="text-body">Delete this meeting and all its agenda, assignments, and notes?</p>}
+                                <button className="rounded bg-danger px-3 py-1.5 text-caption font-medium text-paper hover:opacity-90" disabled={update.isPending}>
                                   {confirm.action === "cancel" ? "Confirm cancellation" : "Permanently delete"}
                                 </button>
-                                <button className="text-xs underline" type="button" disabled={update.isPending} onClick={() => setConfirm(null)}>Go back</button>
+                                <button className="text-caption underline" type="button" disabled={update.isPending} onClick={() => setConfirm(null)}>Go back</button>
                               </form>
                               {update.variables?.id === meeting.id && (update.isError || update.data?.error) &&
-                                <p role="alert" className="mt-1 text-sm text-danger">{update.data?.error ?? "Could not update the meeting."}</p>}
+                                <p role="alert" className="mt-1 text-body text-danger">{update.data?.error ?? "Could not update the meeting."}</p>}
                             </td>
                           </tr>
                         )}

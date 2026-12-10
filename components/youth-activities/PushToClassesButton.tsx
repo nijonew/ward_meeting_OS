@@ -41,7 +41,7 @@ export function PushToClassesButton({ activityId, label, push }: { activityId: s
         type="button"
         onClick={onClick}
         disabled={pending}
-        className="text-xs text-ink-muted hover:text-ink disabled:opacity-50"
+        className="text-caption text-ink-muted hover:text-ink disabled:opacity-50"
         title={`Overwrite ${label}'s own activity on this date with this one`}
       >
         {pending ? "Overwriting..." : `Overwrite ${label}`}

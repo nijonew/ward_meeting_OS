@@ -45,7 +45,7 @@ export function ImageUploadField({
   const [fileName, setFileName] = useState<string | null>(null);
 
   return (
-    <label className="flex flex-col gap-1.5 text-xs text-ink-muted">
+    <label className="flex flex-col gap-1.5 text-caption text-ink-muted">
       {label}
       {existingUrl && !fileName && (
         <a href={existingUrl} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">
@@ -53,10 +53,10 @@ export function ImageUploadField({
         </a>
       )}
       <span className="flex items-center gap-2">
-        <span className="w-fit rounded border border-rule px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:bg-ink/5">
+        <span className="w-fit rounded border border-rule px-3 py-1.5 text-caption font-medium text-ink transition-colors hover:bg-ink/5">
           {fileName ? "Change Image" : existingUrl ? "Replace Image" : "Choose Image"}
         </span>
-        <span className="truncate text-xs text-ink-muted">{fileName ?? "No file chosen"}</span>
+        <span className="truncate text-caption text-ink-muted">{fileName ?? "No file chosen"}</span>
       </span>
       {/* sr-only, not hidden -- stays focusable/reachable by Tab and a
           screen reader; `display:none` would drop it from the tab

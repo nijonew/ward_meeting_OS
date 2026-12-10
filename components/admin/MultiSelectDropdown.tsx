@@ -92,7 +92,7 @@ export function MultiSelectDropdown({
         type="button"
         onClick={() => setOpen((o) => !o)}
         title={summary}
-        className="block w-full min-w-[6rem] max-w-[16rem] truncate rounded border border-rule bg-paper px-2 py-1 text-left text-xs text-ink"
+        className="block w-full min-w-[6rem] max-w-[16rem] truncate rounded border border-rule bg-paper px-2 py-1 text-left text-caption text-ink"
       >
         {summary}
       </button>
@@ -102,7 +102,7 @@ export function MultiSelectDropdown({
           <div
             ref={panelRef}
             style={{ position: "fixed", top: position.top, left: position.left }}
-            className="z-50 w-64 rounded border border-rule bg-surface p-2 text-xs text-ink shadow-lg"
+            className="z-50 w-64 rounded border border-rule bg-surface p-2 text-caption text-ink shadow-lg"
           >
             <div className="max-h-60 overflow-y-auto">
               {options.map((o) => (

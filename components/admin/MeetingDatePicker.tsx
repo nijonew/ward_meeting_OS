@@ -114,7 +114,7 @@ export function MeetingDatePicker({
       <button
         type="button"
         onClick={openPicker}
-        className="w-full min-w-[160px] truncate rounded border border-rule bg-paper px-2 py-1 text-left text-xs text-ink"
+        className="w-full min-w-[160px] truncate rounded border border-rule bg-paper px-2 py-1 text-left text-caption text-ink"
       >
         {triggerLabel}
       </button>
@@ -132,7 +132,7 @@ export function MeetingDatePicker({
               <button type="button" onClick={() => shiftMonth(-1)} className="px-2 text-ink-muted hover:text-ink">
                 &larr;
               </button>
-              <p className="font-display text-sm">
+              <p className="font-display text-body">
                 {new Date(view.year, view.month, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" })}
               </p>
               <button type="button" onClick={() => shiftMonth(1)} className="px-2 text-ink-muted hover:text-ink">
@@ -166,7 +166,7 @@ export function MeetingDatePicker({
                     onClick={() => pickDate(dateStr)}
                     title={matches ? matches.map((o) => o.label).join(", ") : undefined}
                     className={[
-                      "rounded py-1 text-xs",
+                      "rounded py-1 text-caption",
                       matches
                         ? "cursor-pointer bg-ink/5 font-medium text-ink hover:bg-ink/10"
                         : clickable
@@ -192,7 +192,7 @@ export function MeetingDatePicker({
                       onChange(o.value);
                       setOpen(false);
                     }}
-                    className="rounded border border-rule px-2 py-1 text-left text-xs hover:bg-paper"
+                    className="rounded border border-rule px-2 py-1 text-left text-caption hover:bg-paper"
                   >
                     {o.label}
                   </button>
@@ -208,12 +208,12 @@ export function MeetingDatePicker({
                     onChange(null);
                     setOpen(false);
                   }}
-                  className="text-xs text-ink-muted hover:text-ink"
+                  className="text-caption text-ink-muted hover:text-ink"
                 >
                   Clear
                 </button>
               )}
-              <button type="button" onClick={() => setOpen(false)} className="ml-auto text-xs text-ink-muted hover:text-ink">
+              <button type="button" onClick={() => setOpen(false)} className="ml-auto text-caption text-ink-muted hover:text-ink">
                 Cancel
               </button>
             </div>

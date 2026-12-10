@@ -207,7 +207,7 @@ export function MultiPersonSelect({
         <select
           value=""
           onChange={(e) => addPerson(e.target.value)}
-          className="rounded border border-rule bg-paper px-2 py-1 text-xs text-ink"
+          className="rounded border border-rule bg-paper px-2 py-1 text-caption text-ink"
         >
           <option value="">+ Add candidate&hellip;</option>
           {available.map((p) => (

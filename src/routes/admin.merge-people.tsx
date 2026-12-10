@@ -60,7 +60,7 @@ function PersonDetail({ label, person }: { label: string; person: PersonMergeDet
   return (
     <section className="rounded border border-rule bg-surface p-4">
       <h2 className="font-display text-display-s">{label} {person.name}</h2>
-      <dl className="mt-2 grid grid-cols-2 gap-1 text-sm">
+      <dl className="mt-2 grid grid-cols-2 gap-1 text-body">
         {fields.map(([name, value]) => (
           <div key={name} className="contents"><dt>{name}</dt><dd>{value ?? "Unset"}</dd></div>
         ))}
@@ -84,7 +84,7 @@ function ComparePeople({ keepId, removeId }: { keepId: string; removeId: string 
       </div>
       <p>References to {remove.name} will move to {keep.name}. The fields on {keep.name} will be kept as shown.</p>
       {remove.hasLogin && <p className="text-danger">{remove.name}’s login will need to be linked again.</p>}
-      {remove.references.length > 0 && <ul className="grid gap-1 text-sm">
+      {remove.references.length > 0 && <ul className="grid gap-1 text-body">
         {remove.references.map(({ table, column, count }) => (
           <li key={`${table}.${column}`}>{table}.{column} <span className="text-ink-muted">({count})</span></li>
         ))}

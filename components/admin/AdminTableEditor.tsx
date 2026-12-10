@@ -101,7 +101,7 @@ function compareValues(a: string, b: string): number {
  *  CallingPlanningGridForm's identical simplification: a second, fixed
  *  width tier would only fight the resize the moment a column's
  *  dragged width disagreed with it. */
-const INPUT_CLASS = "w-full rounded border border-rule bg-paper px-2 py-1 text-xs text-ink";
+const INPUT_CLASS = "w-full rounded border border-rule bg-paper px-2 py-1 text-caption text-ink";
 
 /** First-visit-only starting width (px) for a column, by type -- see
  *  CallingPlanningGridForm's own 2026-11-28 comment for the full
@@ -772,7 +772,7 @@ export function AdminTableEditor({
   return (
     <div className="rounded border border-rule bg-surface p-6">
       <DualScrollbar>
-      <table className="text-sm" style={{ tableLayout: "fixed", width: totalTableWidth }}>
+      <table className="text-body" style={{ tableLayout: "fixed", width: totalTableWidth }}>
         <colgroup>
           {columns.map((c) => (
             <col key={c.column} style={{ width: widths[c.column] ?? defaultWidthForColumn(c) }} />
@@ -836,11 +836,11 @@ export function AdminTableEditor({
               {columns.map((c) => (
                 <td key={c.column} className="py-2 pr-3">
                   {c.type === "reverse_lookup" ? (
-                    <span className="block w-full whitespace-normal break-words text-xs text-ink-muted">
+                    <span className="block w-full whitespace-normal break-words text-caption text-ink-muted">
                       {reverseLookupValues?.[c.column]?.[row.id] || "—"}
                     </span>
                   ) : c.type === "presence_indicator" ? (
-                    <span className="block text-xs text-ink-muted">{cellText(row, c) || "—"}</span>
+                    <span className="block text-caption text-ink-muted">{cellText(row, c) || "—"}</span>
                   ) : (
                     <AdminCellInput
                       column={c}
@@ -857,7 +857,7 @@ export function AdminTableEditor({
                     type="button"
                     disabled={pending}
                     onClick={() => duplicateRow(row)}
-                    className="text-xs text-ink-muted hover:text-ink"
+                    className="text-caption text-ink-muted hover:text-ink"
                   >
                     Duplicate
                   </button>
@@ -865,7 +865,7 @@ export function AdminTableEditor({
                     type="button"
                     disabled={pending}
                     onClick={() => removeRow(row)}
-                    className="text-xs text-danger/70 hover:text-danger"
+                    className="text-caption text-danger/70 hover:text-danger"
                   >
                     {deleteLabel ?? "Delete"}
                   </button>
@@ -887,7 +887,7 @@ export function AdminTableEditor({
           {duplicatedFrom && (
             <tr aria-hidden="false">
               <td colSpan={columns.length + 1} className="pb-1 pt-3">
-                <p className="text-xs text-ink-muted">
+                <p className="text-caption text-ink-muted">
                   Duplicating a row below -- not yet saved. Change something, then click Add.{" "}
                   <button type="button" onClick={cancelDuplicate} className="underline hover:text-ink">
                     Cancel
@@ -903,7 +903,7 @@ export function AdminTableEditor({
             {columns.map((c) => (
               <td key={c.column} className="py-2 pr-3">
                 {c.type === "reverse_lookup" || c.type === "presence_indicator" ? (
-                  <span className="text-xs text-ink-muted/50">—</span>
+                  <span className="text-caption text-ink-muted/50">—</span>
                 ) : (
                   <AdminCellInput
                     column={c}
@@ -919,7 +919,7 @@ export function AdminTableEditor({
                 type="button"
                 disabled={pending}
                 onClick={addRow}
-                className="w-fit rounded bg-accent px-3 py-1.5 text-xs font-medium text-paper transition-colors hover:bg-accent-deep disabled:opacity-50"
+                className="w-fit rounded bg-accent px-3 py-1.5 text-caption font-medium text-paper transition-colors hover:bg-accent-deep disabled:opacity-50"
               >
                 Add
               </button>
@@ -929,7 +929,7 @@ export function AdminTableEditor({
       </table>
       </DualScrollbar>
       {rows.length > 0 && visibleRows.length === 0 && (
-        <p className="mt-3 text-sm text-ink-muted">No rows match the current filters.</p>
+        <p className="mt-3 text-body text-ink-muted">No rows match the current filters.</p>
       )}
 
       <div className="mt-4 flex items-center gap-3">
@@ -942,15 +942,15 @@ export function AdminTableEditor({
             type="button"
             disabled={!anyDirty || pending}
             onClick={saveAll}
-            className="rounded bg-accent px-4 py-2 text-sm font-medium text-paper transition-colors hover:bg-accent-deep disabled:cursor-not-allowed disabled:opacity-40"
+            className="rounded bg-accent px-4 py-2 text-body font-medium text-paper transition-colors hover:bg-accent-deep disabled:cursor-not-allowed disabled:opacity-40"
           >
             {pending ? "Saving..." : "Save All Changes"}
           </button>
         </HeaderActions>
-        {error && <p className="text-sm text-danger">{error}</p>}
-        {duplicateNotice && !error && <p className="text-sm text-ink">{duplicateNotice}</p>}
-        {!pending && !anyDirty && justSaved && !error && <p className="text-sm text-success">Saved.</p>}
-        {isFetching && !pending && <p className="text-xs text-ink-muted">Refreshing&hellip;</p>}
+        {error && <p className="text-body text-danger">{error}</p>}
+        {duplicateNotice && !error && <p className="text-body text-ink">{duplicateNotice}</p>}
+        {!pending && !anyDirty && justSaved && !error && <p className="text-body text-success">Saved.</p>}
+        {isFetching && !pending && <p className="text-caption text-ink-muted">Refreshing&hellip;</p>}
       </div>
     </div>
   );
@@ -970,7 +970,7 @@ function AdminCellInput({
   if (column.type === "boolean" && column.booleanAsText) {
     const { trueValue, falseValue, checkboxLabel } = column.booleanAsText;
     return (
-      <label className="flex items-center gap-1.5 text-xs text-ink">
+      <label className="flex items-center gap-1.5 text-caption text-ink">
         <input
           type="checkbox"
           checked={value === trueValue}
@@ -1009,7 +1009,7 @@ function AdminCellInput({
               type="button"
               onClick={() => onChange(o.value)}
               className={[
-                "rounded border px-2 py-1 text-xs",
+                "rounded border px-2 py-1 text-caption",
                 active ? "border-accent bg-accent text-paper" : "border-rule text-ink hover:bg-ink/5",
               ].join(" ")}
             >
@@ -1121,7 +1121,7 @@ function AdminCellInput({
             type="button"
             onClick={() => onChange("")}
             title={`Clear ${inputType}`}
-            className="text-xs text-ink-muted hover:text-danger"
+            className="text-caption text-ink-muted hover:text-danger"
           >
             &times;
           </button>

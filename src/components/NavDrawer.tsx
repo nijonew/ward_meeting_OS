@@ -82,7 +82,7 @@ export function NavDrawer({ thisWeekSection }: { thisWeekSection: NavSection }) 
             aria-label="Site navigation"
           >
             <div className="flex items-center justify-between">
-              <span className="font-body text-xs uppercase tracking-wider text-ink-muted">Menu</span>
+              <span className="font-body text-caption uppercase tracking-wider text-ink-muted">Menu</span>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
@@ -105,7 +105,7 @@ export function NavDrawer({ thisWeekSection }: { thisWeekSection: NavSection }) 
                           search={link.search}
                           params={link.params}
                           onClick={() => setOpen(false)}
-                          className="block rounded px-2 py-1.5 text-sm text-ink transition-colors hover:bg-accent-soft"
+                          className="block rounded px-2 py-1.5 text-body text-ink transition-colors hover:bg-accent-soft"
                         >
                           {link.title}
                         </Link>
@@ -114,7 +114,7 @@ export function NavDrawer({ thisWeekSection }: { thisWeekSection: NavSection }) 
                   </ul>
                 </div>
               ))}
-              {isLoading && <p className="text-xs text-ink-muted">Loading&hellip;</p>}
+              {isLoading && <p className="text-caption text-ink-muted">Loading&hellip;</p>}
             </div>
           </nav>
         </>

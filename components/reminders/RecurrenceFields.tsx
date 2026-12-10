@@ -2,7 +2,7 @@ import { useState } from "react";
 import { WEEKDAY_NAMES, NTH_OCCURRENCE_NAMES } from "@/lib/data/announcement-constants";
 import { REMINDER_RECURRENCE_TYPES, MONTH_NAMES } from "@/lib/data/reminder-constants";
 
-const SELECT_CLASS = "rounded border border-rule bg-paper px-2 py-2 text-xs text-ink";
+const SELECT_CLASS = "rounded border border-rule bg-paper px-2 py-2 text-caption text-ink";
 
 export interface ReminderRecurrenceInitial {
   recurring: boolean;
@@ -38,7 +38,7 @@ export function RecurrenceToggle({
   const [recurring, setRecurring] = useState(initial?.recurring ?? false);
   return (
     <div className="flex flex-col gap-3">
-      <label className="flex items-center gap-2 text-sm text-ink">
+      <label className="flex items-center gap-2 text-body text-ink">
         <input type="hidden" name="is_recurring" value="" />
         <input type="checkbox" name="is_recurring" checked={recurring} onChange={(e) => setRecurring(e.target.checked)} />
         This repeats, rather than having one single due date
@@ -90,7 +90,7 @@ function RecurrenceFields({
 
   return (
     <div className="rounded border border-rule px-3 py-2">
-      <label className="text-xs text-ink-muted">
+      <label className="text-caption text-ink-muted">
         How often?
         <select
           name="recurrence_type"
@@ -108,7 +108,7 @@ function RecurrenceFields({
 
       {recurrenceType === "weekly" && (
         <div className="mt-2 flex flex-col gap-2">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+          <div className="flex flex-wrap items-center gap-2 text-caption text-ink-muted">
             Every
             <input
               type="number"
@@ -121,7 +121,7 @@ function RecurrenceFields({
           </div>
           <div className="flex flex-wrap gap-2">
             {WEEKDAY_NAMES.map((d, i) => (
-              <label key={d} className="flex items-center gap-1 text-xs text-ink">
+              <label key={d} className="flex items-center gap-1 text-caption text-ink">
                 <input
                   type="checkbox"
                   name="recurrence_days_of_week"
@@ -137,7 +137,7 @@ function RecurrenceFields({
       )}
 
       {recurrenceType === "monthly_nth_weekday" && (
-        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-caption text-ink-muted">
           The
           <select name="recurrence_nth_occurrence" required defaultValue={initialNthOccurrence} className={SELECT_CLASS}>
             {NTH_OCCURRENCE_NAMES.map((n, i) => (
@@ -158,7 +158,7 @@ function RecurrenceFields({
       )}
 
       {recurrenceType === "monthly_day_of_month" && (
-        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-caption text-ink-muted">
           The
           <input
             type="number"
@@ -175,7 +175,7 @@ function RecurrenceFields({
       )}
 
       {recurrenceType === "annual" && (
-        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-caption text-ink-muted">
           Every
           <select name="recurrence_month" required defaultValue={initialMonth} className={SELECT_CLASS}>
             {MONTH_NAMES.map((m, i) => (

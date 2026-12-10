@@ -65,12 +65,12 @@ function CallingGrid({ options, calling }: { options: PlanningOptions; calling?:
         event.preventDefault();
         if (!add.isPending) add.mutate(new FormData(event.currentTarget));
       }}>
-        <label className="grid gap-1 text-sm">
+        <label className="grid gap-1 text-body">
           Calling
           <SearchableSelect name="calling_id" options={selectOptions} defaultValue={calling ?? ""}
             placeholder="Choose a calling…" required className="rounded border border-rule p-2" />
         </label>
-        <label className="grid gap-1 text-sm">
+        <label className="grid gap-1 text-body">
           Date initiated
           <input type="date" name="date_initiated" defaultValue={options.today} className="rounded border border-rule p-2" />
         </label>

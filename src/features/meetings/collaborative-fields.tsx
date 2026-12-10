@@ -47,7 +47,7 @@ export function CollaborativeFields({ id, agenda, planning }: {
                 personValue={personId ?? ""} guestValue={guestName ?? ""} people={agenda.people} />
             )}
             {kind !== "person_role" && (
-              <label className="grid gap-1 text-sm">Notes
+              <label className="grid gap-1 text-body">Notes
                 <textarea name="text" defaultValue={text ?? ""} maxLength={10000} rows={2}
                   className="rounded border border-rule bg-surface px-2 py-2" />
               </label>

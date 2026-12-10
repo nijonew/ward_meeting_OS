@@ -7,7 +7,7 @@ import { invalidateMeetingCancellationTargets } from "@/src/features/meetings/me
 
 const windowsQuery = queryOptions({ queryKey: ["meeting-cancellations"], queryFn: () => getCancellationWindows() });
 const dates = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
-const fieldClass = "rounded border border-rule bg-paper px-3 py-2 text-base";
+const fieldClass = "rounded border border-rule bg-paper px-3 py-2 text-body";
 
 export const Route = createFileRoute("/meeting-cancellations")({
   loader: async ({ location, context }) => {

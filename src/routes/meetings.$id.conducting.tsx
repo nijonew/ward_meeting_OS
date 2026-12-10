@@ -28,10 +28,10 @@ function ConductingPage() {
     <section className="flex flex-col gap-5">
       <div>
         <h1 className="font-display text-display-l">{script.meetingTitle}</h1>
-        <p className="text-sm text-ink-muted">{formatAnnouncementDate(script.meetingDate)}</p>
+        <p className="text-body text-ink-muted">{formatAnnouncementDate(script.meetingDate)}</p>
       </div>
       {script.specialFormat !== "standard" && (
-        <p className="rounded border border-accent/40 bg-surface px-4 py-3 text-sm">
+        <p className="rounded border border-accent/40 bg-surface px-4 py-3 text-body">
           This meeting is flagged as <strong>{script.specialFormat.replace(/_/g, " ")}</strong>. Review the script before the meeting.
         </p>
       )}

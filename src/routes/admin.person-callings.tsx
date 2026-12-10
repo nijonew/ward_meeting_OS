@@ -75,7 +75,7 @@ function CallingChecklist({ person, callings }: { person: { id: string; name: st
               onChange={(event) => toggle(calling, event.currentTarget.checked)} />
             <span>{calling.name}{!calling.active && <span className="text-ink-muted"> (inactive)</span>}</span>
             {calling.current_holder_id !== person.id && calling.current_holder_name && (
-              <span className="ml-auto text-sm text-ink-muted">Held by {calling.current_holder_name}</span>
+              <span className="ml-auto text-body text-ink-muted">Held by {calling.current_holder_name}</span>
             )}
           </label>
         ))}

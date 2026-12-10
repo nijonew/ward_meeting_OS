@@ -25,7 +25,7 @@ function ArchivedRow({ person }: { person: ArchivedPerson }) {
   const change = usePeopleAdminWrite();
   return (
     <li className="grid gap-2 rounded border border-rule bg-surface p-3">
-      <p>{person.name} <span className="text-sm text-ink-muted">Archived {formatAnnouncementDate(person.archived_at.slice(0, 10))}</span></p>
+      <p>{person.name} <span className="text-body text-ink-muted">Archived {formatAnnouncementDate(person.archived_at.slice(0, 10))}</span></p>
       <div className="flex flex-wrap gap-3">
         <button type="button" disabled={change.isPending} className="underline"
           onClick={() => change.mutate({ action: "restore", id: person.id })}>Restore</button>

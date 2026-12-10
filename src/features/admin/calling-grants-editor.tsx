@@ -114,7 +114,7 @@ function GrantChecklist({ scope, groups, sources }: { scope: GrantScope; groups:
           <legend className="px-1 font-medium">{name}</legend>
           <div className="grid gap-2 sm:grid-cols-2">
             {options.map(({ id, name: label }) => (
-              <label key={id} className="flex items-start gap-2 text-sm">
+              <label key={id} className="flex items-start gap-2 text-body">
                 <input type="checkbox" checked={edits[id] ?? granted.has(id)} onChange={(event) => {
                   const enabled = event.currentTarget.checked;
                   setEdits((previous) => {

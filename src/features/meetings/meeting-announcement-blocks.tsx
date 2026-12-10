@@ -78,7 +78,7 @@ function AnnouncementBlock({ meetingId, row, available, editable }: {
             change.mutate({ action: "add", announcementId }, { onSuccess: () => form.reset() });
           }
         }}>
-          <label className="grid min-w-0 flex-1 gap-1 text-sm">Announcement
+          <label className="grid min-w-0 flex-1 gap-1 text-body">Announcement
             <select name="announcement" defaultValue="" required className="w-full rounded border border-rule bg-surface px-2 py-2">
               <option value="" disabled>Choose an announcement</option>
               {available.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}
@@ -100,7 +100,7 @@ function AnnouncementRow({ item, editable, busy, remove }: {
     <li {...rowProps} className="flex items-center gap-2 border-t border-rule pt-2">
       {editable && <DragHandle {...handleProps} disabled={busy} />}
       <h3 className="flex-1 font-medium">{item.title}</h3>
-      {editable && <button type="button" onClick={remove} disabled={busy} className="text-sm text-danger underline">Remove</button>}
+      {editable && <button type="button" onClick={remove} disabled={busy} className="text-body text-danger underline">Remove</button>}
     </li>
   );
 }

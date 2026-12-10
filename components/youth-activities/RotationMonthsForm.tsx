@@ -55,13 +55,13 @@ export function RotationMonthsForm({
           return (
             <label
               key={monthOfYear}
-              className={`flex items-center justify-between gap-2 rounded px-2 py-1 text-sm ${isCurrent ? "bg-accent-soft" : ""}`}
+              className={`flex items-center justify-between gap-2 rounded px-2 py-1 text-body ${isCurrent ? "bg-accent-soft" : ""}`}
             >
               <span className={isCurrent ? "text-ink" : "text-ink-muted"}>{name}</span>
               <select
                 name={`month_${monthOfYear}`}
                 defaultValue={byMonth.get(monthOfYear) ?? ""}
-                className="rounded border border-rule bg-paper px-2 py-1 text-xs text-ink"
+                className="rounded border border-rule bg-paper px-2 py-1 text-caption text-ink"
               >
                 <option value="">Not yet decided</option>
                 {eligibleClasses.map((c) => (
@@ -79,12 +79,12 @@ export function RotationMonthsForm({
         <button
           type="submit"
           disabled={pending}
-          className="rounded bg-accent px-4 py-2 text-xs font-medium text-paper transition-colors hover:bg-accent-deep disabled:opacity-50"
+          className="rounded bg-accent px-4 py-2 text-caption font-medium text-paper transition-colors hover:bg-accent-deep disabled:opacity-50"
         >
           {pending ? "Saving..." : "Save"}
         </button>
-        {state.error && <p className="text-xs text-danger">{state.error}</p>}
-        {state.success && <p className="text-xs text-ink-muted">Saved.</p>}
+        {state.error && <p className="text-caption text-danger">{state.error}</p>}
+        {state.success && <p className="text-caption text-ink-muted">Saved.</p>}
       </div>
     </form>
   );

@@ -11,12 +11,12 @@ import { RecurrenceToggle } from "@/components/submit/RecurrenceFields";
 import { ImageUploadField } from "@/components/ImageUploadField";
 import { SubmitButton } from "@/components/submit/SubmitButton";
 
-// text-base, not text-sm (2026-10-31, mobile-friendliness pass) -- iOS
+// text-body, not text-body (2026-10-31, mobile-friendliness pass) -- iOS
 // Safari auto-zooms the whole page on focus for any form control whose
-// font-size is under 16px, which text-sm's 14px triggers on every
+// font-size is under 16px, which text-body's 14px triggers on every
 // field in this form.
-const INPUT_CLASS = "rounded border border-rule bg-paper px-3 py-2 text-base text-ink";
-const LABEL_CLASS = "text-xs text-ink-muted";
+const INPUT_CLASS = "rounded border border-rule bg-paper px-3 py-2 text-body text-ink";
+const LABEL_CLASS = "text-caption text-ink-muted";
 
 const STATUS_OPTIONS = [
   { value: "published", label: "Published" },
@@ -40,7 +40,7 @@ function CheckboxGroup({
     <fieldset className="rounded border border-rule px-3 py-2">
       <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
         {options.map((opt) => (
-          <label key={opt} className="flex items-start gap-2 text-sm text-ink">
+          <label key={opt} className="flex items-start gap-2 text-body text-ink">
             <input type="checkbox" name={name} value={opt} defaultChecked={defaultChecked?.has(opt)} className="mt-0.5" />
             {opt}
           </label>

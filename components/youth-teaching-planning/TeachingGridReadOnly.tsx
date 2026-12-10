@@ -65,7 +65,7 @@ export function TeachingGridReadOnly({
   return (
     <div className="mt-4">
       <DualScrollbar>
-        <table className="w-full border-collapse text-sm">
+        <table className="w-full border-collapse text-body">
           <thead>
             <tr>
               <th className="px-2 py-2 text-left font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">
@@ -89,22 +89,22 @@ export function TeachingGridReadOnly({
           <tbody>
             {rows.map((row) => (
               <tr key={row.classDate} className="border-t border-rule-strong/40 even:bg-accent-soft hover:bg-accent/15">
-                <td className="whitespace-nowrap px-2 py-2 align-top text-xs text-ink">{formatDate(row.classDate)}</td>
-                <td className="px-2 py-2 align-top text-xs text-ink">
+                <td className="whitespace-nowrap px-2 py-2 align-top text-caption text-ink">{formatDate(row.classDate)}</td>
+                <td className="px-2 py-2 align-top text-caption text-ink">
                   {row.cancelled ? (
                     <span className="font-mono text-[10px] uppercase tracking-wider text-danger">Cancelled</span>
                   ) : (
                     row.topic || "—"
                   )}
                   {row.cancelled && row.cancellationNote && (
-                    <div className="mt-1 text-xs text-danger">Cancelled: {row.cancellationNote}</div>
+                    <div className="mt-1 text-caption text-danger">Cancelled: {row.cancellationNote}</div>
                   )}
                 </td>
                 {showTeacher && (
-                  <td className="px-2 py-2 align-top text-xs text-ink">{row.cancelled ? "—" : row.teacher || "—"}</td>
+                  <td className="px-2 py-2 align-top text-caption text-ink">{row.cancelled ? "—" : row.teacher || "—"}</td>
                 )}
                 {showNotes && (
-                  <td className="px-2 py-2 align-top text-xs text-ink">{row.notes || "—"}</td>
+                  <td className="px-2 py-2 align-top text-caption text-ink">{row.notes || "—"}</td>
                 )}
               </tr>
             ))}

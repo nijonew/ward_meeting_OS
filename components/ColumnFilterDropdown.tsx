@@ -156,7 +156,7 @@ export function ColumnFilterDropdown({
           <div
             ref={panelRef}
             style={{ position: "fixed", top: position.top, left: position.left }}
-            className="z-50 w-48 rounded border border-rule bg-surface p-2 text-xs normal-case tracking-normal text-ink shadow-lg"
+            className="z-50 w-48 rounded border border-rule bg-surface p-2 text-caption normal-case tracking-normal text-ink shadow-lg"
           >
             <input
               type="text"

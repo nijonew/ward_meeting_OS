@@ -113,6 +113,13 @@
     background-color: var(--color-paper);
     color: var(--color-ink);
     font-family: var(--font-body);
+    /* The `body` step as the document default, so text with no size class
+       of its own lands on the scale instead of the browser's 16px. design.md
+       is explicit that body copy is 0.9375rem and that it stays there even
+       inside dense grids. Set from the same token the `text-body` utility
+       uses, so the two can't drift. */
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
   }
 
   ::selection {

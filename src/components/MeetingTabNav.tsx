@@ -28,7 +28,7 @@ export function MeetingTabNav({ id, meetingType }: { id: string; meetingType: Me
   const tabs = meetingType === "sacrament-meeting" ? SACRAMENT_TABS : COLLABORATIVE_TABS;
 
   return (
-    <nav className="mt-4 flex gap-4 border-b border-rule text-sm" aria-label="Meeting views">
+    <nav className="mt-4 flex gap-4 border-b border-rule text-body" aria-label="Meeting views">
       {tabs.map((tab) => (
         <Link
           key={tab.to}

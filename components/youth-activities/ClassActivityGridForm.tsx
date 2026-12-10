@@ -85,7 +85,7 @@ function DeleteClassActivityButton({
         type="button"
         onClick={onClick}
         disabled={pending}
-        className="text-xs text-danger/70 hover:text-danger disabled:opacity-50"
+        className="text-caption text-danger/70 hover:text-danger disabled:opacity-50"
       >
         {pending ? "Deleting..." : "Delete"}
       </button>
@@ -225,7 +225,7 @@ export function ClassActivityGridForm({
       <fieldset disabled={pending}>
       <div className="mt-4">
         <DualScrollbar>
-        <table className="border-collapse text-sm" style={{ tableLayout: "fixed", width: totalTableWidth }}>
+        <table className="border-collapse text-body" style={{ tableLayout: "fixed", width: totalTableWidth }}>
           <colgroup>
             {COLUMNS.map((c) => (
               <col key={c.key} style={{ width: widths[c.key] }} />
@@ -251,7 +251,7 @@ export function ClassActivityGridForm({
               const prefix = `${row.activityDate}::${row.sourceGroupName}`;
               return (
                 <tr key={JSON.stringify(row)} className="border-t border-rule-strong/40 even:bg-accent-soft hover:bg-accent/15">
-                  <td className="px-2 py-2 align-top text-xs text-ink">
+                  <td className="px-2 py-2 align-top text-caption text-ink">
                     {formatDate(row.activityDate)}
                     {row.isCombined && (
                       <span className="mt-0.5 block font-mono text-[9px] uppercase tracking-wider text-accent">
@@ -265,7 +265,7 @@ export function ClassActivityGridForm({
                       name={`${prefix}::title`}
                       defaultValue={row.title}
                       placeholder="Not yet planned"
-                      className="w-full rounded border border-rule bg-paper px-2 py-1.5 text-xs text-ink"
+                      className="w-full rounded border border-rule bg-paper px-2 py-1.5 text-caption text-ink"
                     />
                   </td>
                   <td className="px-2 py-1.5 align-top">
@@ -273,14 +273,14 @@ export function ClassActivityGridForm({
                       type="text"
                       name={`${prefix}::location`}
                       defaultValue={row.location}
-                      className="w-full rounded border border-rule bg-paper px-2 py-1.5 text-xs text-ink"
+                      className="w-full rounded border border-rule bg-paper px-2 py-1.5 text-caption text-ink"
                     />
                   </td>
                   <td className="px-2 py-1.5 align-top">
                     <select
                       name={`${prefix}::development_category`}
                       defaultValue={row.developmentCategory}
-                      className="w-full rounded border border-rule bg-paper px-2 py-1.5 text-xs text-ink"
+                      className="w-full rounded border border-rule bg-paper px-2 py-1.5 text-caption text-ink"
                     >
                       <option value="">None</option>
                       {YOUTH_DEVELOPMENT_CATEGORIES.map((c) => (
@@ -296,7 +296,7 @@ export function ClassActivityGridForm({
                       name={`${prefix}::planning_group`}
                       defaultValue={row.planningGroup}
                       placeholder={row.isCombined ? "Which class is planning this" : ""}
-                      className="w-full rounded border border-rule bg-paper px-2 py-1.5 text-xs text-ink"
+                      className="w-full rounded border border-rule bg-paper px-2 py-1.5 text-caption text-ink"
                     />
                   </td>
                   <td className="px-2 py-1.5 align-top text-center">
@@ -328,13 +328,13 @@ export function ClassActivityGridForm({
         <button
           type="submit"
           disabled={!dirty || pending}
-          className="rounded bg-accent px-4 py-2 text-sm font-medium text-paper transition-colors hover:bg-accent-deep disabled:cursor-not-allowed disabled:opacity-40"
+          className="rounded bg-accent px-4 py-2 text-body font-medium text-paper transition-colors hover:bg-accent-deep disabled:cursor-not-allowed disabled:opacity-40"
         >
           {pending ? "Saving..." : "Save All Changes"}
         </button>
-        {(state.error || save.isError) && <p role="alert" className="text-sm text-danger">{state.error ?? "Could not save activities."}</p>}
-        {!pending && !dirty && state.success && !state.error && <p className="text-sm text-success">Saved.</p>}
-        {isFetching && !pending && <p className="text-xs text-ink-muted">Refreshing&hellip;</p>}
+        {(state.error || save.isError) && <p role="alert" className="text-body text-danger">{state.error ?? "Could not save activities."}</p>}
+        {!pending && !dirty && state.success && !state.error && <p className="text-body text-success">Saved.</p>}
+        {isFetching && !pending && <p className="text-caption text-ink-muted">Refreshing&hellip;</p>}
       </div>
       </fieldset>
     </form>

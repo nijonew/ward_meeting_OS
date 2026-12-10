@@ -130,7 +130,7 @@ export function SearchableSelect({
   required = false,
   onDirty,
   onValueChange,
-  className = "rounded border border-rule bg-paper px-2 py-1.5 text-sm text-ink",
+  className = "rounded border border-rule bg-paper px-2 py-1.5 text-body text-ink",
 }: {
   name: string;
   options: SearchableSelectOption[];
@@ -304,7 +304,7 @@ export function SearchableSelect({
             ref={panelRef}
             id={panelId}
             style={{ position: "fixed", top: position.top, left: position.left, width: Math.max(position.width, 180) }}
-            className="z-50 max-h-56 overflow-y-auto rounded border border-rule bg-surface p-1 text-sm text-ink shadow-lg"
+            className="z-50 max-h-56 overflow-y-auto rounded border border-rule bg-surface p-1 text-body text-ink shadow-lg"
           >
             {!required && selectedId !== "" && (
               <button
@@ -313,12 +313,12 @@ export function SearchableSelect({
                   e.preventDefault();
                   commit(null);
                 }}
-                className="block w-full rounded px-2 py-1 text-left text-xs text-ink-muted hover:bg-accent-soft"
+                className="block w-full rounded px-2 py-1 text-left text-caption text-ink-muted hover:bg-accent-soft"
               >
                 Clear selection
               </button>
             )}
-            {filtered.length === 0 && <p className="px-2 py-1 text-xs text-ink-muted">No matches</p>}
+            {filtered.length === 0 && <p className="px-2 py-1 text-caption text-ink-muted">No matches</p>}
             {filtered.map((o, i) => (
               <button
                 key={o.id}

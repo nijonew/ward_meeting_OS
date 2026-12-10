@@ -10,7 +10,7 @@ import { invalidateAdminGrid } from "@/src/features/admin/admin-grid-cache";
 import { invalidateWardEventViews, wardEventWorkspaceKey } from "@/src/features/events/event-cache";
 
 const workspaceQuery = queryOptions({ queryKey: wardEventWorkspaceKey, queryFn: () => getWardEventWorkspace() });
-const fieldClass = "rounded border border-rule bg-paper px-3 py-2 text-base";
+const fieldClass = "rounded border border-rule bg-paper px-3 py-2 text-body";
 
 export const Route = createFileRoute("/ward-events")({
   loader: async ({ context }) => { await context.queryClient.fetchQuery(workspaceQuery); },

@@ -54,7 +54,7 @@ function Home() {
               <div className="flex h-full flex-col rounded border border-rule/60 px-5 py-4">
                 <span className="font-display text-display-s text-ink/40">Sacrament Meeting Program</span>
                 {programLoadFailed ? (
-                  <div role="alert" className="mt-2 text-sm text-ink-muted">
+                  <div role="alert" className="mt-2 text-body text-ink-muted">
                     <p>Could not check whether the program is available.</p>
                     <button type="button" className="underline" disabled={isFetching} onClick={() => void refetch()}>Try again</button>
                   </div>
@@ -106,7 +106,7 @@ function Home() {
         </section>
       ))}
 
-      <footer className="mt-auto pt-16 text-xs text-ink-muted">
+      <footer className="mt-auto pt-16 text-caption text-ink-muted">
         Ward OS &mdash; Heritage Ward &mdash; Syracuse Utah Stake
       </footer>
     </>

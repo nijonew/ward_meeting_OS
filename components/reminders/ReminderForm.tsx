@@ -3,11 +3,11 @@ import { RecurrenceToggle } from "@/components/reminders/RecurrenceFields";
 import { LEAD_TIME_UNITS } from "@/lib/data/reminder-constants";
 import { SubmitButton } from "@/components/submit/SubmitButton";
 
-// text-base, not text-sm -- same mobile-friendliness reasoning as
+// text-body, not text-body -- same mobile-friendliness reasoning as
 // AnnouncementForm.tsx's own INPUT_CLASS (iOS Safari auto-zooms the
 // whole page on focus for any control under 16px).
-const INPUT_CLASS = "rounded border border-rule bg-paper px-3 py-2 text-base text-ink";
-const LABEL_CLASS = "text-xs text-ink-muted";
+const INPUT_CLASS = "rounded border border-rule bg-paper px-3 py-2 text-body text-ink";
+const LABEL_CLASS = "text-caption text-ink-muted";
 
 const STATUS_OPTIONS = [
   { value: "active", label: "Active" },
@@ -84,7 +84,7 @@ export function ReminderForm({
           </label>
         )}
 
-        <fieldset className="flex gap-4 text-sm text-ink">
+        <fieldset className="flex gap-4 text-body text-ink">
           <label className="flex items-center gap-2">
             <input type="radio" name="scope" value="personal" checked={scope === "personal"} onChange={() => setScope("personal")} />
             Personal
@@ -167,7 +167,7 @@ export function ReminderForm({
 
         <div className="rounded border border-rule px-3 py-2">
           <p className={LABEL_CLASS}>Remind ahead of the due date? (optional)</p>
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-caption text-ink-muted">
             <input
               type="number"
               name="lead_time_value"

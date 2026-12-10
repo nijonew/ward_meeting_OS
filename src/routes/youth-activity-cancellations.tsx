@@ -50,7 +50,7 @@ function YouthCancellations() {
               </div>
               <fieldset className="grid gap-2">
                 <legend className="font-body text-mono-label uppercase text-ink-muted">Classes</legend>
-                <p className="text-sm">Leave all boxes unchecked to cancel activities for every class.</p>
+                <p className="text-body">Leave all boxes unchecked to cancel activities for every class.</p>
                 {ACTIVITY_CLASSES.map((name) => <label key={name} className="flex gap-2">
                   <input name="group_names" type="checkbox" value={name} />{name}
                 </label>)}

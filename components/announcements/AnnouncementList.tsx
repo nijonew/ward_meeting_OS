@@ -35,7 +35,7 @@ function AnnouncementBody({ a }: { a: PublicAnnouncement }) {
           href={a.link_url}
           target="_blank"
           rel="noopener noreferrer"
-          className="mt-2 inline-flex items-center gap-1 rounded border border-accent/40 bg-accent/10 px-2.5 py-1 text-xs font-semibold text-accent hover:bg-accent/20"
+          className="mt-2 inline-flex items-center gap-1 rounded border border-accent/40 bg-accent/10 px-2.5 py-1 text-caption font-semibold text-accent hover:bg-accent/20"
         >
           Link <span aria-hidden="true">&rarr;</span>
         </a>
@@ -59,7 +59,7 @@ export function AnnouncementList({ announcements }: { announcements: PublicAnnou
   return (
   <div className="rounded border border-rule bg-surface p-6">
     {groups.length === 0 ? (
-      <p className="text-sm text-ink-muted">Nothing posted yet.</p>
+      <p className="text-body text-ink-muted">Nothing posted yet.</p>
     ) : (
       <ul className="flex flex-col gap-4">
         {groups.map((group) => {
@@ -71,9 +71,9 @@ export function AnnouncementList({ announcements }: { announcements: PublicAnnou
             const a = group.items[0];
             const schedule = formatAnnouncementScheduleLine(a);
             return (
-              <li key={a.id} className="rounded border border-rule/60 px-3 py-2 text-sm">
+              <li key={a.id} className="rounded border border-rule/60 px-3 py-2 text-body">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                  <span className="font-display text-base text-ink">
+                  <span className="font-display text-body text-ink">
                     <LinkedText href={a.link_url}>{a.title}</LinkedText>
                   </span>
                   {schedule && (
@@ -88,8 +88,8 @@ export function AnnouncementList({ announcements }: { announcements: PublicAnnou
           }
 
           return (
-            <li key={group.items.map((a) => a.id).join("-")} className="rounded border border-rule/60 px-3 py-2 text-sm">
-              <span className="font-display text-base text-ink">
+            <li key={group.items.map((a) => a.id).join("-")} className="rounded border border-rule/60 px-3 py-2 text-body">
+              <span className="font-display text-body text-ink">
                 <LinkedText href={group.items[0].link_url}>{group.title}</LinkedText>
               </span>
               <ul className="mt-2 flex flex-col gap-3 divide-y divide-rule/40">

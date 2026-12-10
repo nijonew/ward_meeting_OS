@@ -52,7 +52,7 @@ function Login() {
         </button>
         {error && <p role="alert" className="text-danger">{error}</p>}
       </form>
-      <div className="mt-4 flex flex-col gap-2 text-sm underline">
+      <div className="mt-4 flex flex-col gap-2 text-body underline">
         <Link to="/auth/reset-password">Forgot your password?</Link>
         <Link to="/auth/request-access">Request access</Link>
       </div>

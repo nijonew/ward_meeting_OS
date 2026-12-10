@@ -11,7 +11,7 @@ export const categories = {
   prayers: { title: "Prayers", due: "prayer", role: "prayer" },
 } as const;
 
-const fieldClass = "rounded border border-rule bg-paper px-2 py-2 text-base";
+const fieldClass = "rounded border border-rule bg-paper px-2 py-2 text-body";
 
 export function AssignmentHistory({ section }: { section: keyof typeof categories }) {
   const { data } = useSuspenseQuery(historyQuery);

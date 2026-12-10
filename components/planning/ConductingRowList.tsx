@@ -72,12 +72,12 @@ export function ConductingRowList({ rows }: { rows: ConductingRow[] }) {
                   href={row.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-0.5 block text-base leading-relaxed text-ink underline hover:text-accent"
+                  className="mt-0.5 block text-body leading-relaxed text-ink underline hover:text-accent"
                 >
                   {text}
                 </a>
               ) : (
-                <p className="mt-0.5 text-base leading-relaxed text-ink">{text}</p>
+                <p className="mt-0.5 text-body leading-relaxed text-ink">{text}</p>
               ))}
           </div>
         );

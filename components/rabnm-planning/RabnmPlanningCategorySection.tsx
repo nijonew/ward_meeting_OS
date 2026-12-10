@@ -4,7 +4,7 @@ import { MultiPersonSelect } from "@/components/calling-planning/MultiPersonSele
 import type { PersonOption } from "@/lib/data/people";
 import type { RabnmPlanningRow, RabnmPlanningType } from "@/lib/data/sacrament-rabnm-planning";
 
-const INPUT = "rounded border border-rule bg-paper px-2 py-1.5 text-sm text-ink";
+const INPUT = "rounded border border-rule bg-paper px-2 py-1.5 text-body text-ink";
 
 /**
  * Per-category field customization (2026-10-25, the user's own request:
@@ -60,7 +60,7 @@ function ExistingRow({ item, fields, remove }: {
           type="button"
           disabled={removing}
           onClick={() => mutation.mutate()}
-          className="text-xs text-danger/70 hover:text-danger"
+          className="text-caption text-danger/70 hover:text-danger"
         >
           {removing ? "Removing..." : "Remove"}
         </button>
@@ -122,7 +122,7 @@ export function RabnmPlanningCategorySection({
       <h2 className="font-display text-display-m">{label}</h2>
 
       {items.length > 0 ? (
-        <table className="mt-3 w-full text-sm">
+        <table className="mt-3 w-full text-body">
           <thead>
             <tr className="text-left font-mono text-[11px] uppercase tracking-wider text-ink-muted/70">
               {fields.showBabyName && <th className="pb-1.5 pr-3">Baby&rsquo;s Name</th>}
@@ -140,7 +140,7 @@ export function RabnmPlanningCategorySection({
           </tbody>
         </table>
       ) : (
-        <p className="mt-3 text-sm text-ink-muted">None yet.</p>
+        <p className="mt-3 text-body text-ink-muted">None yet.</p>
       )}
 
       <form key={resetKey} onSubmit={submit} className="mt-4 flex flex-wrap items-end gap-3 border-t border-rule/40 pt-4">
@@ -187,7 +187,7 @@ export function RabnmPlanningCategorySection({
         <button
           type="submit"
           disabled={pending}
-          className="rounded border border-rule px-3 py-1.5 text-xs text-ink hover:bg-ink/5 disabled:opacity-50"
+          className="rounded border border-rule px-3 py-1.5 text-caption text-ink hover:bg-ink/5 disabled:opacity-50"
         >
           {pending ? "Adding..." : "+ Add"}
         </button>

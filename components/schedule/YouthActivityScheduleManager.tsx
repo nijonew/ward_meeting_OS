@@ -39,13 +39,13 @@ function RuleForm({
           required
           placeholder="Title (e.g. Wednesday Activity)"
           defaultValue={initialValues?.title}
-          className="rounded border border-rule bg-paper px-3 py-2 text-sm text-ink"
+          className="rounded border border-rule bg-paper px-3 py-2 text-body text-ink"
         />
         <select
           name="group_name"
           required
           defaultValue={initialValues?.group_name ?? ""}
-          className="rounded border border-rule bg-paper px-3 py-2 text-sm text-ink"
+          className="rounded border border-rule bg-paper px-3 py-2 text-body text-ink"
         >
           <option value="" disabled>
             Choose group
@@ -85,25 +85,25 @@ function RuleForm({
         name="location"
         placeholder="Location (optional)"
         defaultValue={initialValues?.location ?? ""}
-        className="rounded border border-rule bg-paper px-3 py-2 text-sm text-ink"
+        className="rounded border border-rule bg-paper px-3 py-2 text-body text-ink"
       />
 
       <div className="flex items-center gap-3">
         <button
           type="submit"
           disabled={pending}
-          className="w-fit rounded bg-accent px-4 py-2 text-xs font-medium text-paper transition-colors hover:bg-accent-deep disabled:opacity-50"
+          className="w-fit rounded bg-accent px-4 py-2 text-caption font-medium text-paper transition-colors hover:bg-accent-deep disabled:opacity-50"
         >
           {pending ? "Saving..." : submitLabel}
         </button>
         {onCancel && (
-          <button type="button" onClick={onCancel} className="text-xs text-ink-muted hover:text-ink">
+          <button type="button" onClick={onCancel} className="text-caption text-ink-muted hover:text-ink">
             Cancel
           </button>
         )}
       </div>
 
-      {state.error && <p className="text-sm text-danger">{state.error}</p>}
+      {state.error && <p className="text-body text-danger">{state.error}</p>}
     </form>
   );
 }
@@ -134,7 +134,7 @@ export function YouthActivityScheduleManager({
       <h2 className="font-display text-display-m">Cadence</h2>
 
       {rules.length > 0 && (
-        <table className="mt-4 w-full min-w-[640px] text-sm">
+        <table className="mt-4 w-full min-w-[640px] text-body">
           <thead>
             <tr className="border-b border-rule text-left font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">
               <th className="pb-2 pr-3">Title</th>
@@ -170,7 +170,7 @@ export function YouthActivityScheduleManager({
                         setMode({ kind: "edit", rule: r });
                         setFormKey((k) => k + 1);
                       }}
-                      className="text-xs text-ink-muted hover:text-ink"
+                      className="text-caption text-ink-muted hover:text-ink"
                     >
                       Edit
                     </button>
@@ -180,11 +180,11 @@ export function YouthActivityScheduleManager({
                         setMode({ kind: "copy", rule: r });
                         setFormKey((k) => k + 1);
                       }}
-                      className="text-xs text-ink-muted hover:text-ink"
+                      className="text-caption text-ink-muted hover:text-ink"
                     >
                       Copy
                     </button>
-                    <button type="button" onClick={() => onDelete(r.id)} className="text-xs text-danger/70 hover:text-danger">
+                    <button type="button" onClick={() => onDelete(r.id)} className="text-caption text-danger/70 hover:text-danger">
                       Delete
                     </button>
                   </span>

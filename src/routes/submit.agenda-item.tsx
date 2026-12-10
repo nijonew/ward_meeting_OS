@@ -6,7 +6,7 @@ import { getAgendaSubmissionOptions, submitAgenda } from "@/src/features/submiss
 import { agendaSubmissionOptionsKey, invalidateAgendaGrids, invalidateAgendaViews } from "@/src/features/meetings/meeting-cache";
 
 const optionsQuery = queryOptions({ queryKey: agendaSubmissionOptionsKey, queryFn: () => getAgendaSubmissionOptions() });
-const fieldClass = "rounded border border-rule bg-surface px-3 py-2 text-base";
+const fieldClass = "rounded border border-rule bg-surface px-3 py-2 text-body";
 
 export const Route = createFileRoute("/submit/agenda-item")({
   loader: async ({ location, context }) => {

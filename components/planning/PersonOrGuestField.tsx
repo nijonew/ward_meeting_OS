@@ -99,7 +99,7 @@ export function PersonOrGuestField({
   }
 
   return (
-    <label className={className ?? (inline ? "flex items-center gap-3 text-sm" : "flex flex-col gap-1 text-sm")}>
+    <label className={className ?? (inline ? "flex items-center gap-3 text-body" : "flex flex-col gap-1 text-body")}>
       {srOnlyLabel ? <span className="sr-only">{label}</span>
         : inline ? <span className="shrink-0">{label}</span>
         : label}

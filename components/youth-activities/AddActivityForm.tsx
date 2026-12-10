@@ -45,7 +45,7 @@ export function AddActivityForm({ groupName, add }: {
 
   return (
     <div className="rounded border border-rule bg-surface p-4">
-      <h3 className="font-display text-base">Add Activity</h3>
+      <h3 className="font-display text-body">Add Activity</h3>
       <form className="mt-3" onSubmit={(event) => {
         event.preventDefault();
         const form = event.currentTarget;
@@ -57,13 +57,13 @@ export function AddActivityForm({ groupName, add }: {
         {groupName ? (
           <input type="hidden" name="group_name" value={groupName} />
         ) : (
-          <label className="text-sm text-ink-muted">
+          <label className="text-body text-ink-muted">
             Group
             <select
               name="group_name"
               required
               defaultValue=""
-              className="mt-1 block w-full rounded border border-rule bg-paper px-3 py-2 text-sm text-ink"
+              className="mt-1 block w-full rounded border border-rule bg-paper px-3 py-2 text-body text-ink"
             >
               <option value="" disabled>
                 Choose group
@@ -78,51 +78,51 @@ export function AddActivityForm({ groupName, add }: {
         )}
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <label className="text-sm text-ink-muted">
+          <label className="text-body text-ink-muted">
             Date
             <input
               type="date"
               name="activity_date"
               required
-              className="mt-1 block w-full rounded border border-rule bg-paper px-3 py-2 text-sm text-ink"
+              className="mt-1 block w-full rounded border border-rule bg-paper px-3 py-2 text-body text-ink"
             />
           </label>
-          <label className="text-sm text-ink-muted">
+          <label className="text-body text-ink-muted">
             Time
             <input
               type="time"
               name="activity_time"
               defaultValue="19:00"
-              className="mt-1 block w-full rounded border border-rule bg-paper px-3 py-2 text-sm text-ink"
+              className="mt-1 block w-full rounded border border-rule bg-paper px-3 py-2 text-body text-ink"
             />
           </label>
         </div>
 
-        <label className="text-sm text-ink-muted">
+        <label className="text-body text-ink-muted">
           Title
           <input
             type="text"
             name="title"
             required
-            className="mt-1 block w-full rounded border border-rule bg-paper px-3 py-2 text-sm text-ink"
+            className="mt-1 block w-full rounded border border-rule bg-paper px-3 py-2 text-body text-ink"
           />
         </label>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <label className="text-sm text-ink-muted">
+          <label className="text-body text-ink-muted">
             Location
             <input
               type="text"
               name="location"
-              className="mt-1 block w-full rounded border border-rule bg-paper px-3 py-2 text-sm text-ink"
+              className="mt-1 block w-full rounded border border-rule bg-paper px-3 py-2 text-body text-ink"
             />
           </label>
-          <label className="text-sm text-ink-muted">
+          <label className="text-body text-ink-muted">
             Development Category
             <select
               name="development_category"
               defaultValue=""
-              className="mt-1 block w-full rounded border border-rule bg-paper px-3 py-2 text-sm text-ink"
+              className="mt-1 block w-full rounded border border-rule bg-paper px-3 py-2 text-body text-ink"
             >
               <option value="">None</option>
               {YOUTH_DEVELOPMENT_CATEGORIES.map((c) => (
@@ -134,12 +134,12 @@ export function AddActivityForm({ groupName, add }: {
           </label>
         </div>
 
-        <label className="text-sm text-ink-muted">
+        <label className="text-body text-ink-muted">
           Planning Group
           <select
             name="planning_group"
             defaultValue=""
-            className="mt-1 block w-full rounded border border-rule bg-paper px-3 py-2 text-sm text-ink"
+            className="mt-1 block w-full rounded border border-rule bg-paper px-3 py-2 text-body text-ink"
           >
             <option value="">None</option>
             {YOUTH_ACTIVITY_GROUPS.map((g) => (

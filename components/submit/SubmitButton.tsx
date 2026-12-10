@@ -22,7 +22,7 @@ export function SubmitButton({ children = "Submit" }: { children?: React.ReactNo
     <button
       type="submit"
       disabled={pending}
-      className="mt-1 w-fit rounded bg-accent px-4 py-2 text-sm font-medium text-paper transition-colors hover:bg-accent-deep disabled:cursor-not-allowed disabled:opacity-60"
+      className="mt-1 w-fit rounded bg-accent px-4 py-2 text-body font-medium text-paper transition-colors hover:bg-accent-deep disabled:cursor-not-allowed disabled:opacity-60"
     >
       {pending ? "Submitting..." : children}
     </button>

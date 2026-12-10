@@ -80,11 +80,11 @@ export function HistoryListCard({
       <div className="rounded border border-accent/30 bg-accent/5 p-3">
         <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted/70">Due</p>
         {duePeople.length === 0 ? (
-          <p className="mt-1 text-xs text-ink-muted">Check someone below to add them here.</p>
+          <p className="mt-1 text-caption text-ink-muted">Check someone below to add them here.</p>
         ) : (
           <ul className="mt-1.5 flex flex-col gap-1">
             {duePeople.map(([personId, name]) => (
-              <li key={personId} className="flex items-center gap-2 text-sm">
+              <li key={personId} className="flex items-center gap-2 text-body">
                 {renderDue(personId, true)}
                 <span className="text-ink">{name}</span>
               </li>
@@ -94,14 +94,14 @@ export function HistoryListCard({
       </div>
 
       <ul className="mt-3 flex flex-col gap-1.5">
-        {entries.length === 0 && <li className="text-sm text-ink-muted">Nothing on record yet.</li>}
+        {entries.length === 0 && <li className="text-body text-ink-muted">Nothing on record yet.</li>}
         {entries.map((e, i) => {
           const isFirstForPerson = e.person_id ? !seenPersonIds.has(e.person_id) : false;
           if (e.person_id) seenPersonIds.add(e.person_id);
           return (
             <li
               key={i}
-              className="flex items-baseline justify-between gap-3 border-b border-rule/40 py-1.5 text-sm last:border-0"
+              className="flex items-baseline justify-between gap-3 border-b border-rule/40 py-1.5 text-body last:border-0"
             >
               <span className="flex items-center gap-2">
                 {e.person_id && isFirstForPerson ? (
@@ -119,7 +119,7 @@ export function HistoryListCard({
                 </span>
               </span>
               <span className="flex shrink-0 items-center gap-2">
-                <span className="text-xs text-ink-muted">{formatHistoryDate(e.date)}</span>
+                <span className="text-caption text-ink-muted">{formatHistoryDate(e.date)}</span>
                 {e.historyImportId && renderRemove(e.historyImportId)}
               </span>
             </li>

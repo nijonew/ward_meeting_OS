@@ -22,7 +22,7 @@ export function FeedbackWidget() {
   if (!open) {
     return (
       <button type="button" onClick={() => setOpen(true)}
-        className="fixed bottom-4 right-4 z-40 rounded-full border border-rule bg-surface px-4 py-2 text-xs text-ink-muted shadow-sm hover:text-ink">
+        className="fixed bottom-4 right-4 z-40 rounded-full border border-rule bg-surface px-4 py-2 text-caption text-ink-muted shadow-sm hover:text-ink">
         Send feedback
       </button>
     );
@@ -36,7 +36,7 @@ export function FeedbackWidget() {
   return (
     <section aria-label="Feedback" className="fixed inset-x-4 bottom-4 z-40 rounded border border-rule bg-surface p-4 shadow-lg sm:left-auto sm:w-80">
       {send.isSuccess ? (
-        <div className="flex items-center justify-between gap-3 text-sm">
+        <div className="flex items-center justify-between gap-3 text-body">
           <p role="status">Feedback sent.</p>
           <button type="button" onClick={close} className="underline">Close</button>
         </div>
@@ -47,21 +47,21 @@ export function FeedbackWidget() {
           form.set("page_path", pathname);
           send.mutate(form);
         }}>
-          <fieldset className="flex gap-4 text-sm">
+          <fieldset className="flex gap-4 text-body">
             <legend className="sr-only">Feedback type</legend>
             <label className="flex items-center gap-1.5"><input type="radio" name="type" value="bug" defaultChecked /> Bug</label>
             <label className="flex items-center gap-1.5"><input type="radio" name="type" value="suggestion" /> Suggestion</label>
           </fieldset>
-          <label className="grid gap-1 text-sm">
+          <label className="grid gap-1 text-body">
             What happened?
             <textarea name="body" required rows={4} maxLength={5000}
               className="rounded border border-rule bg-paper px-3 py-2" />
           </label>
           <ImageUploadField name="image" label="Screenshot (optional)" accept="image/png,image/jpeg,image/webp,image/gif" />
-          {send.isError && <p role="alert" className="text-sm text-danger">{send.error.message}</p>}
+          {send.isError && <p role="alert" className="text-body text-danger">{send.error.message}</p>}
           <div className="flex items-center justify-between gap-3">
-            <button type="button" onClick={close} disabled={send.isPending} className="text-sm underline">Cancel</button>
-            <button type="submit" disabled={send.isPending} className="rounded bg-accent px-3 py-2 text-sm text-paper disabled:opacity-60">
+            <button type="button" onClick={close} disabled={send.isPending} className="text-body underline">Cancel</button>
+            <button type="submit" disabled={send.isPending} className="rounded bg-accent px-3 py-2 text-body text-paper disabled:opacity-60">
               {send.isPending ? "Sending…" : "Send"}
             </button>
           </div>

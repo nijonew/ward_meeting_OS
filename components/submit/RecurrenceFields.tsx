@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ANNOUNCEMENT_RECURRENCE_TYPES, WEEKDAY_NAMES, NTH_OCCURRENCE_NAMES } from "@/lib/data/announcement-constants";
 
-const SELECT_CLASS = "rounded border border-rule bg-paper px-2 py-2 text-xs text-ink";
+const SELECT_CLASS = "rounded border border-rule bg-paper px-2 py-2 text-caption text-ink";
 
 export interface RecurrenceInitial {
   recurring: boolean;
@@ -51,7 +51,7 @@ export function RecurrenceToggle({
   const [recurring, setRecurring] = useState(initial?.recurring ?? false);
   return (
     <div className="flex flex-col gap-3">
-      <label className="flex items-center gap-2 text-sm text-ink">
+      <label className="flex items-center gap-2 text-body text-ink">
         <input type="hidden" name="is_recurring" value="" />
         <input type="checkbox" name="is_recurring" checked={recurring} onChange={(e) => setRecurring(e.target.checked)} />
         This is a recurring item (a weekly/monthly class, etc.), not a single date
@@ -84,7 +84,7 @@ function RecurrenceFields({
 
   return (
     <div className="rounded border border-rule px-3 py-2">
-      <label className="text-xs text-ink-muted">
+      <label className="text-caption text-ink-muted">
         How often?
         <select
           name="recurrence"
@@ -101,7 +101,7 @@ function RecurrenceFields({
       </label>
 
       {recurrence === "weekly" && (
-        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-caption text-ink-muted">
           Every
           <select name="recurrence_day_of_week" required defaultValue={initialDayOfWeek} className={SELECT_CLASS}>
             {WEEKDAY_NAMES.map((d, i) => (
@@ -114,7 +114,7 @@ function RecurrenceFields({
       )}
 
       {recurrence === "monthly_nth_weekday" && (
-        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-caption text-ink-muted">
           The
           <select name="recurrence_nth_occurrence" required defaultValue={initialNthOccurrence} className={SELECT_CLASS}>
             {NTH_OCCURRENCE_NAMES.map((n, i) => (
@@ -135,7 +135,7 @@ function RecurrenceFields({
       )}
 
       {recurrence === "monthly_date" && (
-        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-caption text-ink-muted">
           The
           <input
             type="number"

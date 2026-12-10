@@ -39,7 +39,7 @@ export function BulkMusicEntry({ people, submit }: {
   return (
     <div className="rounded border border-rule bg-surface p-6">
       <h2 className="font-display text-display-m">Bulk Add Music</h2>
-      <p className="mt-1 text-xs text-ink-muted">
+      <p className="mt-1 text-caption text-ink-muted">
         Paste rows copied from a spreadsheet: Date, Type, Hymn Number, Piece Name, Performer,
         Group Name, Accompanist. Hymn Number can be left blank with just a Piece Name, or just a
         number to auto-fill the title from Music Reference -- prefix it with &ldquo;C&rdquo;
@@ -58,26 +58,26 @@ export function BulkMusicEntry({ people, submit }: {
         }}
         rows={8}
         placeholder={"8/9/2026\tOpening Hymn\t19\tCome, Come, Ye Saints\n8/9/2026\tMusical Number\t\tHow Great Thou Art\tJane Doe"}
-        className="mt-3 block w-full rounded border border-rule bg-paper px-3 py-2 font-mono text-xs text-ink"
+        className="mt-3 block w-full rounded border border-rule bg-paper px-3 py-2 font-mono text-caption text-ink"
       />
 
       <button
         type="button"
         onClick={handlePreview}
         disabled={pending || !text.trim()}
-        className="mt-3 rounded border border-rule px-4 py-2 text-sm font-medium text-ink transition-colors hover:bg-ink/5 disabled:opacity-50"
+        className="mt-3 rounded border border-rule px-4 py-2 text-body font-medium text-ink transition-colors hover:bg-ink/5 disabled:opacity-50"
       >
         Preview
       </button>
 
       {parsed && (
         <div className="mt-4">
-          <p className="text-xs text-ink-muted">
+          <p className="text-caption text-ink-muted">
             {validCount} of {parsed.length} row{parsed.length === 1 ? "" : "s"} ready to submit.
           </p>
 
           <div className="mt-2 overflow-x-auto">
-            <table className="w-full min-w-[640px] text-left text-xs">
+            <table className="w-full min-w-[640px] text-left text-caption">
               <thead>
                 <tr className="border-b border-rule text-ink-muted">
                   <th className="py-1.5 pr-3 font-mono uppercase tracking-wider">Date</th>
@@ -131,16 +131,16 @@ export function BulkMusicEntry({ people, submit }: {
             type="button"
             onClick={() => upload.mutate()}
             disabled={validCount === 0 || pending}
-            className="mt-4 rounded bg-accent px-4 py-2 text-sm font-medium text-paper transition-colors hover:bg-accent-deep disabled:opacity-50"
+            className="mt-4 rounded bg-accent px-4 py-2 text-body font-medium text-paper transition-colors hover:bg-accent-deep disabled:opacity-50"
           >
             {pending ? "Submitting..." : `Submit ${validCount} row${validCount === 1 ? "" : "s"}`}
           </button>
         </div>
       )}
 
-      {(upload.isError || result?.error) && <p role="alert" className="mt-3 text-sm text-danger">{result?.error ?? "Could not submit music."}</p>}
+      {(upload.isError || result?.error) && <p role="alert" className="mt-3 text-body text-danger">{result?.error ?? "Could not submit music."}</p>}
       {result?.count !== undefined && (
-        <p className="mt-3 text-sm text-ink">
+        <p className="mt-3 text-body text-ink">
           Submitted {result.count} item{result.count === 1 ? "" : "s"}.
         </p>
       )}

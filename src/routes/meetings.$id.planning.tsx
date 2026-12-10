@@ -191,10 +191,10 @@ function RemoveProgramItemButton({ meetingId, itemId }: { meetingId: string; ite
   return (
     <div className="flex flex-col items-start gap-1">
       <button type="button" onClick={() => mutation.mutate()} disabled={mutation.isPending}
-        className="text-sm text-danger underline">
+        className="text-body text-danger underline">
         {mutation.isPending ? "Removing…" : "Remove"}
       </button>
-      {(mutation.data?.error || mutation.isError) && <p role="alert" className="text-sm">{mutation.data?.error ?? "Could not remove. Try again."}</p>}
+      {(mutation.data?.error || mutation.isError) && <p role="alert" className="text-body">{mutation.data?.error ?? "Could not remove. Try again."}</p>}
     </div>
   );
 }
@@ -285,7 +285,7 @@ function ReadyPlanningPage({ id, data }: { id: string; data: ReadyPlanningData }
     <section className="flex flex-col gap-5">
       <div>
         <h1 className="font-display text-display-l">{data.meeting.title}</h1>
-        <p className="text-sm text-ink-muted">{formatAnnouncementDate(data.meeting.date)}{data.meeting.cancelled && " · Cancelled"}</p>
+        <p className="text-body text-ink-muted">{formatAnnouncementDate(data.meeting.date)}{data.meeting.cancelled && " · Cancelled"}</p>
       </div>
 
       <CombinedSaveAction save={save} />
@@ -303,7 +303,7 @@ function ReadyPlanningPage({ id, data }: { id: string; data: ReadyPlanningData }
       <section className="flex flex-col gap-3">
         <h2 className="font-display text-display-m">Teaching program</h2>
         <PlanningForm id={id} save={(form) => addMeetingProgramItem({ data: form })} submitLabel="Add item">
-          <label className="flex w-full flex-col gap-1 text-sm">
+          <label className="flex w-full flex-col gap-1 text-body">
             Program item
             <select name="item_key" required className="rounded border border-rule bg-surface px-2 py-2">
               <option value="">Choose an item</option>
@@ -341,19 +341,19 @@ function ReadyPlanningPage({ id, data }: { id: string; data: ReadyPlanningData }
                 takes the whole row. */}
             <div className="flex flex-wrap items-end gap-2">
             {item.kind === "intermediate_hymn" && (
-              <label className="flex w-24 shrink-0 flex-col gap-1 text-sm">
+              <label className="flex w-24 shrink-0 flex-col gap-1 text-body">
                 Hymn number
                 <input name="hymn_number" defaultValue={item.hymnNumber} maxLength={32} className="w-full rounded border border-rule bg-surface px-2 py-2" />
               </label>
             )}
-            <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
+            <label className="flex min-w-0 flex-1 flex-col gap-1 text-body">
               Title
               <input name="piece_name" defaultValue={item.title} maxLength={200} className="w-full rounded border border-rule bg-surface px-2 py-2" />
             </label>
             </div>
             {item.kind === "musical_number" && (
               <>
-                <label className="flex w-full flex-col gap-1 text-sm">
+                <label className="flex w-full flex-col gap-1 text-body">
                   Performer
                   <input name="performer" defaultValue={item.performer} maxLength={200} className="rounded border border-rule bg-surface px-2 py-2" />
                 </label>

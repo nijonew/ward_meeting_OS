@@ -137,7 +137,7 @@ function AssignmentGrid({ data, type, userId }: { data: GridData; type: MeetingT
       save.mutate({ action: "save", type, edits: Object.values(edits) }, { onSuccess: () => setEdits({}) });
     }}>
       <DualScrollbar>
-        <table className="table-fixed text-sm" style={{ width: 145 + data.columns.reduce((sum, { key }) => sum + (widths[key] ?? 180), 0) }}>
+        <table className="table-fixed text-body" style={{ width: 145 + data.columns.reduce((sum, { key }) => sum + (widths[key] ?? 180), 0) }}>
           <colgroup>
             <col style={{ width: 145 }} />
             {data.columns.map(({ key }) => <col key={key} style={{ width: widths[key] ?? 180 }} />)}
@@ -147,7 +147,7 @@ function AssignmentGrid({ data, type, userId }: { data: GridData; type: MeetingT
             {data.columns.map(({ key, label, eligibleCallings }) => (
               <th key={key} className="relative p-2 text-left">
                 {label}
-                {!eligibleCallings.length && <span className="block text-xs text-ink-muted">No eligible callings</span>}
+                {!eligibleCallings.length && <span className="block text-caption text-ink-muted">No eligible callings</span>}
                 <ColumnResizeHandle onResize={(delta) => resizeColumn(key, delta, 115)} onReset={() => resetColumn(key)} />
               </th>
             ))}
@@ -203,7 +203,7 @@ function PushAssignments({ label, rotationId, today }: { label: string; rotation
       if (typeof date !== "string" || !date) return;
       change.mutate(rotationId ? { action: "push", rotationId, date } : { action: "fixed", date });
     }}>
-      <label className="grid gap-1 text-sm">Replace assignments starting
+      <label className="grid gap-1 text-body">Replace assignments starting
         <input type="date" name="from_date" min={today} required className="rounded border border-rule p-2" />
       </label>
       <button type="submit" disabled={change.isPending} className="rounded border border-rule p-2">
@@ -260,9 +260,9 @@ function RotationCard({ rotation, callings }: { rotation: RotationRow; callings:
     <article className="grid gap-3 rounded border border-rule bg-surface p-4">
       <div>
         <h3 className="font-display text-display-s">{labelFor(rotation.element_key)}</h3>
-        <p className="text-sm text-ink-muted">{rotation.meeting_type_name}</p>
+        <p className="text-body text-ink-muted">{rotation.meeting_type_name}</p>
       </div>
-      {nextUp && <p className="text-sm">Next up: {nextUp.display_label}</p>}
+      {nextUp && <p className="text-body">Next up: {nextUp.display_label}</p>}
       {rotation.eligibility_source !== "manual" && (
         <button type="button" disabled={busy} className="w-fit underline"
           onClick={() => change.mutate({ action: "sync", rotationId: rotation.id })}>

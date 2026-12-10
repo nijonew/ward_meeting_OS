@@ -310,7 +310,7 @@ export function CollaborativeMeeting({ id, planning = false }: { id: string; pla
                     {item.description}
                   </label>
                 ) : <>{item.description}{item.completed && " · Completed"}</>}
-                {(item.assignee || item.due_date) && <p className="text-sm text-ink-muted">
+                {(item.assignee || item.due_date) && <p className="text-body text-ink-muted">
                   {[item.assignee, item.due_date && `Due ${formatAnnouncementDate(item.due_date)}`].filter(Boolean).join(", ")}
                 </p>}
               </li>

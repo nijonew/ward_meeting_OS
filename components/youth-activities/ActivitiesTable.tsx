@@ -69,7 +69,7 @@ function DeleteActivityButton({
         type="button"
         onClick={onClick}
         disabled={pending}
-        className="text-xs text-danger/70 hover:text-danger disabled:opacity-50"
+        className="text-caption text-danger/70 hover:text-danger disabled:opacity-50"
       >
         {pending ? "Deleting..." : "Delete"}
       </button>
@@ -98,7 +98,7 @@ type ColumnKey = (typeof ALL_COLUMNS)[number]["key"];
  *  get a real, resizable width like every other column here. */
 type ResizableKey = ColumnKey | "confirmed" | "overwrite";
 
-const INPUT_CLASS = "w-full rounded border border-rule bg-paper px-2 py-1.5 text-xs text-ink";
+const INPUT_CLASS = "w-full rounded border border-rule bg-paper px-2 py-1.5 text-caption text-ink";
 
 /** First-visit-only starting widths (px) -- see
  *  CallingPlanningGridForm's own 2026-11-28 comment for the full
@@ -923,13 +923,13 @@ export function ActivitiesTable({
     virtualRows.length > 0 ? virtualizer.getTotalSize() - virtualRows[virtualRows.length - 1].end : 0;
 
   if (allRows.length === 0) {
-    return <p className="text-sm text-ink-muted">Nothing scheduled yet.</p>;
+    return <p className="text-body text-ink-muted">Nothing scheduled yet.</p>;
   }
 
   const table = (
     <div>
       <DualScrollbar>
-      <table className="border-collapse text-sm" style={{ tableLayout: "fixed", width: totalTableWidth }}>
+      <table className="border-collapse text-body" style={{ tableLayout: "fixed", width: totalTableWidth }}>
         <colgroup>
           {resizableColumns.map((c) => (
             <col key={c.key} style={{ width: widths[c.key] ?? DEFAULT_COLUMN_WIDTHS[c.key] }} />
@@ -1019,8 +1019,8 @@ export function ActivitiesTable({
                 ref={virtualizer.measureElement}
                 className={["border-t border-rule-strong/40 align-top hover:bg-accent/15", rowBgClass].join(" ")}
               >
-                <td className="px-2 py-1.5 text-xs text-ink">{formatDate(row.activity_date)}</td>
-                <td className="px-2 py-1.5 text-xs text-ink">
+                <td className="px-2 py-1.5 text-caption text-ink">{formatDate(row.activity_date)}</td>
+                <td className="px-2 py-1.5 text-caption text-ink">
                   {editable ? (
                     <input
                       type="time"
@@ -1034,8 +1034,8 @@ export function ActivitiesTable({
                     "—"
                   )}
                 </td>
-                {showGroupColumn && <td className="px-2 py-1.5 text-xs text-ink">{row.group_name}</td>}
-                <td className="px-2 py-1.5 text-xs text-ink">
+                {showGroupColumn && <td className="px-2 py-1.5 text-caption text-ink">{row.group_name}</td>}
+                <td className="px-2 py-1.5 text-caption text-ink">
                   {editable ? (
                     <input
                       type="text"
@@ -1063,7 +1063,7 @@ export function ActivitiesTable({
                   )}
                 </td>
                 {showPlanningGroupColumn && (
-                  <td className="px-2 py-1.5 text-xs text-ink">
+                  <td className="px-2 py-1.5 text-caption text-ink">
                     {editable ? (
                       <input
                         type="text"
@@ -1077,7 +1077,7 @@ export function ActivitiesTable({
                     )}
                   </td>
                 )}
-                <td className="px-2 py-1.5 text-xs text-ink-muted">
+                <td className="px-2 py-1.5 text-caption text-ink-muted">
                   {editable ? (
                     <textarea
                       value={valueOf(row, "notes")}
@@ -1123,7 +1123,7 @@ export function ActivitiesTable({
                         <button
                           type="button"
                           onClick={() => duplicateRow(row)}
-                          className="text-xs text-ink-muted hover:text-ink"
+                          className="text-caption text-ink-muted hover:text-ink"
                         >
                           Duplicate
                         </button>
@@ -1132,7 +1132,7 @@ export function ActivitiesTable({
                         <button
                           type="button"
                           onClick={() => removePendingRow(row.id)}
-                          className="text-xs text-danger/70 hover:text-danger"
+                          className="text-caption text-danger/70 hover:text-danger"
                         >
                           Remove
                         </button>
@@ -1160,7 +1160,7 @@ export function ActivitiesTable({
       </DualScrollbar>
 
       {visibleRows.length === 0 && (
-        <p className="mt-3 text-sm text-ink-muted">No activities match the current filters.</p>
+        <p className="mt-3 text-body text-ink-muted">No activities match the current filters.</p>
       )}
     </div>
   );
@@ -1179,7 +1179,7 @@ export function ActivitiesTable({
           type="button"
           disabled={!dirty || save.isPending}
           onClick={() => save.mutate(drafts)}
-          className="rounded bg-accent px-4 py-2 text-sm font-medium text-paper transition-colors hover:bg-accent-deep disabled:cursor-not-allowed disabled:opacity-40"
+          className="rounded bg-accent px-4 py-2 text-body font-medium text-paper transition-colors hover:bg-accent-deep disabled:cursor-not-allowed disabled:opacity-40"
         >
           {save.isPending ? "Saving..." : "Save All Changes"}
         </button>
@@ -1189,11 +1189,11 @@ export function ActivitiesTable({
             than flashing away -- see CallingPlanningTable's own
             identical choice. */}
         {status && (!save.isPending || status.tone !== "success") && (
-          <p className={`text-sm ${status.tone === "danger" ? "text-danger" : status.tone === "caution" ? "text-ink" : "text-success"}`}>
+          <p className={`text-body ${status.tone === "danger" ? "text-danger" : status.tone === "caution" ? "text-ink" : "text-success"}`}>
             {status.text}
           </p>
         )}
-        {isFetching && !save.isPending && <p className="text-xs text-ink-muted">Refreshing&hellip;</p>}
+        {isFetching && !save.isPending && <p className="text-caption text-ink-muted">Refreshing&hellip;</p>}
       </div>
     </div>
   );

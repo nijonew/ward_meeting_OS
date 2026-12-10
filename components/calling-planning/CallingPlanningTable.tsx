@@ -163,7 +163,7 @@ const COLUMNS = [
 ] as const;
 type ColumnKey = (typeof COLUMNS)[number]["key"];
 
-const INPUT_CLASS = "w-full rounded border border-rule bg-paper px-2 py-1.5 text-xs text-ink";
+const INPUT_CLASS = "w-full rounded border border-rule bg-paper px-2 py-1.5 text-caption text-ink";
 const STORAGE_KEY = "calling-planning-grid-sort-filter";
 const WIDTHS_STORAGE_KEY = "calling-planning-grid-column-widths";
 
@@ -853,7 +853,7 @@ export function CallingPlanningTable({
   return (
     <div className="mt-4">
       <DualScrollbar>
-        <table className="border-collapse text-sm" style={{ tableLayout: "fixed", width: totalTableWidth }}>
+        <table className="border-collapse text-body" style={{ tableLayout: "fixed", width: totalTableWidth }}>
           <colgroup>
             {COLUMNS.map((c) => (
               <col key={c.key} style={{ width: widths[c.key] }} />
@@ -1021,7 +1021,7 @@ export function CallingPlanningTable({
                         <button
                           type="button"
                           onClick={() => duplicateRow(row.id)}
-                          className="text-xs text-ink-muted hover:text-ink"
+                          className="text-caption text-ink-muted hover:text-ink"
                         >
                           Duplicate
                         </button>
@@ -1029,7 +1029,7 @@ export function CallingPlanningTable({
                           type="button"
                           disabled={deleting}
                           onClick={() => removeRow(row.id)}
-                          className="text-xs text-danger/70 hover:text-danger disabled:opacity-30"
+                          className="text-caption text-danger/70 hover:text-danger disabled:opacity-30"
                         >
                           {isPendingRow ? "Remove" : "Delete"}
                         </button>
@@ -1047,7 +1047,7 @@ export function CallingPlanningTable({
           </tbody>
         </table>
       </DualScrollbar>
-      {visibleRows.length === 0 && <p className="mt-3 text-sm text-ink-muted">No rows match the current filters.</p>}
+      {visibleRows.length === 0 && <p className="mt-3 text-body text-ink-muted">No rows match the current filters.</p>}
 
       <div className="mt-4 flex items-center gap-3">
         {/* In the sticky header -- this grid is long enough that the button
@@ -1058,7 +1058,7 @@ export function CallingPlanningTable({
             type="button"
             disabled={!dirty || save.isPending}
             onClick={() => save.mutate(drafts)}
-            className="rounded bg-accent px-4 py-2 text-sm font-medium text-paper transition-colors hover:bg-accent-deep disabled:cursor-not-allowed disabled:opacity-40"
+            className="rounded bg-accent px-4 py-2 text-body font-medium text-paper transition-colors hover:bg-accent-deep disabled:cursor-not-allowed disabled:opacity-40"
           >
             {save.isPending ? "Saving..." : "Save All Changes"}
           </button>
@@ -1071,13 +1071,13 @@ export function CallingPlanningTable({
             danger message is deliberately left showing through a retry
             rather than flashing away. */}
         {status && (!save.isPending || status.tone !== "success") && (
-          <p className={`text-sm ${status.tone === "danger" ? "text-danger" : status.tone === "caution" ? "text-ink" : "text-success"}`}>
+          <p className={`text-body ${status.tone === "danger" ? "text-danger" : status.tone === "caution" ? "text-ink" : "text-success"}`}>
             {status.text}
           </p>
         )}
         {save.isError && <p role="alert" className="text-danger">{save.error.message}</p>}
         {remove.isError && <p role="alert" className="text-danger">{remove.error.message}</p>}
-        {isFetching && !save.isPending && <p className="text-xs text-ink-muted">Refreshing&hellip;</p>}
+        {isFetching && !save.isPending && <p className="text-caption text-ink-muted">Refreshing&hellip;</p>}
       </div>
     </div>
   );

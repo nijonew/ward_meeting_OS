@@ -58,14 +58,14 @@ export function Calendar({ calendar, items, isVerified, monthLink, itemLink }: C
       </section>
 
       <div className="flex items-center justify-between">
-        {previous ? monthLink(previous, "← Previous", "text-sm text-ink-muted hover:text-ink") : <span />}
+        {previous ? monthLink(previous, "← Previous", "text-body text-ink-muted hover:text-ink") : <span />}
         <div className="flex items-center gap-3">
           <p className="font-display text-lg">{monthLabel}</p>
           {!isCurrentMonth && (
-            monthLink({}, "Today", "text-xs font-mono uppercase tracking-wider text-accent hover:underline")
+            monthLink({}, "Today", "text-caption font-mono uppercase tracking-wider text-accent hover:underline")
           )}
         </div>
-        {next ? monthLink(next, "Next →", "text-sm text-ink-muted hover:text-ink") : <span />}
+        {next ? monthLink(next, "Next →", "text-body text-ink-muted hover:text-ink") : <span />}
       </div>
 
       <div className="overflow-x-auto rounded border border-rule bg-surface">
@@ -117,7 +117,7 @@ export function Calendar({ calendar, items, isVerified, monthLink, itemLink }: C
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-4 text-xs text-ink-muted">
+      <div className="flex flex-wrap gap-4 text-caption text-ink-muted">
         {(Object.keys(KIND_LABELS) as CalendarItemKind[])
           .filter((kind) => (kind !== "youth" && kind !== "meeting") || isVerified)
           .map((kind) => (

@@ -45,7 +45,7 @@ export function SuggestField({
   ).slice(0, MAX_SUGGESTIONS);
 
   return (
-    <label className={className ?? "flex flex-col gap-1 text-sm"}>
+    <label className={className ?? "flex flex-col gap-1 text-body"}>
       {label}
       <div ref={boxRef} className="relative">
         <input
