@@ -188,7 +188,7 @@ export function CollaborativeMeeting({ id, planning = false }: { id: string; pla
             }
           }}>
             <label className="grid gap-1">Past agenda item
-              <select name="source" required defaultValue="" className="rounded border border-rule bg-paper p-2">
+              <select name="source" required defaultValue="" className="rounded border border-rule bg-surface px-2 py-2">
                 <option value="">Choose an item</option>
                 {data.pastAgenda.map(({ id, title, date }) =>
                   <option value={id} key={id}>{title}{date ? `, ${formatAnnouncementDate(date)}` : ""}</option>)}
@@ -231,7 +231,7 @@ export function CollaborativeMeeting({ id, planning = false }: { id: string; pla
                     }}>
                       <label className="grid gap-1">
                         Discussion notes
-                        <textarea name="notes" className="rounded border border-rule bg-surface p-2" defaultValue={item.notes ?? ""} />
+                        <textarea name="notes" className="rounded border border-rule bg-surface px-2 py-2" defaultValue={item.notes ?? ""} />
                       </label>
                       <button className="justify-self-start underline" disabled={updateAgenda.isPending}>Save discussion notes</button>
                     </form>
@@ -256,11 +256,11 @@ export function CollaborativeMeeting({ id, planning = false }: { id: string; pla
               <input type="hidden" name="meeting_id" value={id} />
               <label className="grid gap-1">
                 {data.bishopric ? "Meeting minutes" : "Meeting notes"}
-                <textarea className="rounded border border-rule bg-surface p-2" name="notes" rows={6} defaultValue={notes?.notes ?? ""} />
+                <textarea className="rounded border border-rule bg-surface px-2 py-2" name="notes" rows={6} defaultValue={notes?.notes ?? ""} />
               </label>
               <label className="grid gap-1">
                 Next meeting
-                <input className="rounded border border-rule bg-surface p-2" type="date" name="next_meeting_date" defaultValue={notes?.next_meeting_date ?? ""} />
+                <input className="rounded border border-rule bg-surface px-2 py-2" type="date" name="next_meeting_date" defaultValue={notes?.next_meeting_date ?? ""} />
               </label>
               <button className="justify-self-start rounded bg-accent px-3 py-1 text-paper" disabled={save.isPending}>Save notes</button>
               {(save.isError || save.data?.error) && <p role="alert">{save.data?.error ?? "Could not save notes."}</p>}
@@ -285,16 +285,16 @@ export function CollaborativeMeeting({ id, planning = false }: { id: string; pla
             }}>
               <input name="meeting_id" type="hidden" value={id} />
               <label className="grid gap-1">Action item
-                <input name="description" required maxLength={2000} className="rounded border border-rule p-2" />
+                <input name="description" required maxLength={2000} className="rounded border border-rule bg-surface px-2 py-2" />
               </label>
               <label className="grid gap-1">Assigned to
-                <select name="assigned_to_id" defaultValue="" className="rounded border border-rule p-2">
+                <select name="assigned_to_id" defaultValue="" className="rounded border border-rule bg-surface px-2 py-2">
                   <option value="">Unassigned</option>
                   {data.assignees.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
                 </select>
               </label>
               <label className="grid gap-1">Due date
-                <input name="due_date" type="date" className="rounded border border-rule p-2" />
+                <input name="due_date" type="date" className="rounded border border-rule bg-surface px-2 py-2" />
               </label>
               <button type="submit" disabled={add.isPending} className="rounded border border-rule p-2">Add action item</button>
               {add.isError && <p role="alert" className="text-danger">{add.error.message}</p>}

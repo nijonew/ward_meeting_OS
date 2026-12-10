@@ -70,7 +70,7 @@ export function TemplateEditor({ scope, queryKey, included, available }: {
           if (typeof elementId === "string" && elementId && !edit.isPending) edit.mutate({ action: "add", elementId });
         }}>
           <label className="grid gap-1">Agenda element
-            <select name="element" required defaultValue="" className="rounded border border-rule bg-paper p-2">
+            <select name="element" required defaultValue="" className="rounded border border-rule bg-surface px-2 py-2">
               <option value="" disabled>Choose an element</option>
               {choices.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
             </select>
@@ -108,7 +108,7 @@ function TemplateRow({ item, busy, onEdit }: { item: TemplateElementRow; busy: b
         }}>
           <label className="flex items-center gap-1 text-sm">Slots
             <input type="number" name="slots" min={1} max={item.max_slots ?? 10} defaultValue={item.slot_count ?? 1}
-              required className="w-16 rounded border border-rule bg-paper p-1" />
+              required className="w-16 rounded border border-rule bg-surface px-2 py-2" />
           </label>
           <button type="submit" disabled={busy} className="text-sm underline">Save slots</button>
         </form>

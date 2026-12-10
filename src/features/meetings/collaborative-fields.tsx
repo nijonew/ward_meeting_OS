@@ -35,7 +35,7 @@ export function CollaborativeFields({ id, agenda, planning }: {
             <legend className="font-semibold">{label}</legend>
             {kind !== "free_text" && (
               <label className="grid gap-1 text-sm">Assigned person
-                <select name="person" defaultValue={personId ?? ""} className="rounded border border-rule bg-paper p-2">
+                <select name="person" defaultValue={personId ?? ""} className="rounded border border-rule bg-surface px-2 py-2">
                   <option value="">Unassigned</option>
                   {personId && !agenda.people.some(({ id }) => id === personId) &&
                     <option value={personId}>{name ?? "Current assignment"}</option>}
@@ -46,7 +46,7 @@ export function CollaborativeFields({ id, agenda, planning }: {
             {kind !== "person_role" && (
               <label className="grid gap-1 text-sm">Notes
                 <textarea name="text" defaultValue={text ?? ""} maxLength={10000} rows={2}
-                  className="rounded border border-rule bg-paper p-2" />
+                  className="rounded border border-rule bg-surface px-2 py-2" />
               </label>
             )}
           </fieldset>

@@ -47,7 +47,7 @@ export function TemplatePane({ id, format }: {
           <PlanningForm key={format.current} id={id} formId={format.formId} hideActions
             onStateChange={format.onStateChange} save={format.save}>
             <label className="grid gap-1 text-sm">Meeting format
-              <select name="special_format" defaultValue={format.current} className="rounded border border-rule bg-paper p-2">
+              <select name="special_format" defaultValue={format.current} className="rounded border border-rule bg-surface px-2 py-2">
                 {SPECIAL_FORMATS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
               </select>
             </label>

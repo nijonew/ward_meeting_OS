@@ -285,9 +285,9 @@ function ReadyPlanningPage({ id, data }: { id: string; data: ReadyPlanningData }
       <section className="flex flex-col gap-3">
         <h2 className="font-display text-display-m">Teaching program</h2>
         <PlanningForm id={id} save={(form) => addMeetingProgramItem({ data: form })} submitLabel="Add item">
-          <label className="flex w-full flex-col gap-1">
+          <label className="flex w-full flex-col gap-1 text-sm">
             Program item
-            <select name="item_key" required className="rounded border border-rule px-2 py-1">
+            <select name="item_key" required className="rounded border border-rule bg-surface px-2 py-2">
               <option value="">Choose an item</option>
               {allProgramItemOptions()
                 .filter(({ key }) => key === "intermediate_hymn" || !data.program.some((item) => item.itemKey === key))
@@ -315,24 +315,24 @@ function ReadyPlanningPage({ id, data }: { id: string; data: ReadyPlanningData }
             <input type="hidden" name="slot" value={item.itemKey} />
             <h3 className="font-semibold">{item.label}</h3>
             {item.kind === "intermediate_hymn" && (
-              <label className="flex w-full flex-col gap-1">
+              <label className="flex w-full flex-col gap-1 text-sm">
                 Hymn number
-                <input name="hymn_number" defaultValue={item.hymnNumber} maxLength={32} className="rounded border border-rule px-2 py-1" />
+                <input name="hymn_number" defaultValue={item.hymnNumber} maxLength={32} className="rounded border border-rule bg-surface px-2 py-2" />
               </label>
             )}
-            <label className="flex w-full flex-col gap-1">
+            <label className="flex w-full flex-col gap-1 text-sm">
               Title
-              <input name="piece_name" defaultValue={item.title} maxLength={200} className="rounded border border-rule px-2 py-1" />
+              <input name="piece_name" defaultValue={item.title} maxLength={200} className="rounded border border-rule bg-surface px-2 py-2" />
             </label>
             {item.kind === "musical_number" && (
               <>
-                <label className="flex w-full flex-col gap-1">
+                <label className="flex w-full flex-col gap-1 text-sm">
                   Performer
-                  <input name="performer" defaultValue={item.performer} maxLength={200} className="rounded border border-rule px-2 py-1" />
+                  <input name="performer" defaultValue={item.performer} maxLength={200} className="rounded border border-rule bg-surface px-2 py-2" />
                 </label>
-                <label className="flex w-full flex-col gap-1">
+                <label className="flex w-full flex-col gap-1 text-sm">
                   Accompanist
-                  <select name="accompanist_id" defaultValue={item.accompanistId} className="rounded border border-rule px-2 py-1">
+                  <select name="accompanist_id" defaultValue={item.accompanistId} className="rounded border border-rule bg-surface px-2 py-2">
                     <option value="">Choose a person</option>
                     {data.people.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
                     {item.accompanistId && !data.people.some((person) => person.id === item.accompanistId) &&

@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import type { PersonOption } from "@/lib/data/people";
 
-const inputClass = "w-full rounded border border-rule bg-surface px-2 py-1";
+const inputClass = "w-full rounded border border-rule bg-surface px-2 py-2";
 const MAX_SUGGESTIONS = 20;
 
 /**

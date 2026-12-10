@@ -79,7 +79,7 @@ function AnnouncementBlock({ meetingId, row, available, editable }: {
           }
         }}>
           <label className="grid gap-1 text-sm">Announcement
-            <select name="announcement" defaultValue="" required className="rounded border border-rule bg-paper p-2">
+            <select name="announcement" defaultValue="" required className="rounded border border-rule bg-surface px-2 py-2">
               <option value="" disabled>Choose an announcement</option>
               {available.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}
             </select>

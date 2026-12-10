@@ -50,7 +50,7 @@ function VisitorForm({ meetingId, row, eligible }: {
       <div className="grid gap-2 sm:grid-cols-2">
         <label className="grid gap-1 text-sm">Person
           <select name="person" defaultValue={expected.personId ?? ""} disabled={change.isPending}
-            className="rounded border border-rule bg-paper p-2">
+            className="rounded border border-rule bg-surface px-2 py-2">
             <option value="">Choose a visiting authority</option>
             {trackedPerson && <option value={expected.personId ?? ""}>{row?.displayName || "Current visitor"}</option>}
             {eligible.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
@@ -58,7 +58,7 @@ function VisitorForm({ meetingId, row, eligible }: {
         </label>
         <label className="grid gap-1 text-sm">Or enter a guest name
           <input name="guest" defaultValue={expected.guestName ?? ""} maxLength={200} disabled={change.isPending}
-            className="rounded border border-rule bg-paper p-2" />
+            className="rounded border border-rule bg-surface px-2 py-2" />
         </label>
       </div>
       <div className="flex flex-wrap items-center gap-3">
